@@ -16,6 +16,43 @@ private func pcm(rate: Double, channels: UInt32 = 1, float: Bool = true, bits: U
     mBitsPerChannel: bits, mReserved: 0)
 }
 
+private func feed(_ block: AudioDeviceIOBlock, _ frames: [Float], host: UInt64) {
+  var frames = frames
+  frames.withUnsafeMutableBytes { bytes in
+    var input = AudioBufferList(
+      mNumberBuffers: 1,
+      mBuffers: AudioBuffer(
+        mNumberChannels: 1, mDataByteSize: UInt32(bytes.count), mData: bytes.baseAddress))
+    var output = AudioBufferList()
+    var stamp = AudioTimeStamp()
+    stamp.mHostTime = host
+    stamp.mFlags = .hostTimeValid
+    var now = AudioTimeStamp()
+    var outputTime = AudioTimeStamp()
+    block(&now, &input, &stamp, &output, &outputTime)
+  }
+}
+
+private let pinnedHost: UInt64 = 1_000_000_000
+private let pinnedCallbacks: [(frames: [Float], host: UInt64)] = [
+  ([0, 0.25, -0.25, 0.5], pinnedHost),
+  ([-0.5, 1, -1, 0.125], pinnedHost + 2_000),
+  ([0.75, -0.75, 0.0625, -0.0625], pinnedHost + 48_000_000),
+]
+private let pinnedSamples: [[Int16]] = [
+  [0, 8192, -8192, 16384, -16384, 32767, -32767, 4096],
+  [24575, -24575, 2048, -2048],
+]
+private let pinnedStarts = [pinnedHost, pinnedHost + 48_000_000].map(AudioConvertHostTimeToNanos)
+
+private func identityDrain(_ buffer: TrackBuffer) -> TrackDrain {
+  buffer.drain { samples, _ in Array(samples) }
+}
+
+private func feedThePinnedPattern(_ block: AudioDeviceIOBlock) {
+  for callback in pinnedCallbacks { feed(block, callback.frames, host: callback.host) }
+}
+
 @Suite struct SystemAudioTapTests {
   @Test func aSecondCopyCreatesNoTap() async {
     let calls = MeetingCallCounter()
@@ -91,6 +128,21 @@ private func pcm(rate: Double, channels: UInt32 = 1, float: Bool = true, bits: U
     #expect(
       SystemAudioTap.captureRate(
         inputStreams: [1], format: { _ in pcm(rate: 48_000, float: false, bits: 16) }) == nil)
+  }
+
+  @Test func theRecorderDrainIsPinned() throws {
+    let buffer = try #require(TrackBuffer(rate: 48_000))
+    feedThePinnedPattern(SystemAudioTap.capture(into: buffer))
+    let drained = identityDrain(buffer)
+    #expect(drained.runs.map(\.samples) == pinnedSamples)
+    #expect(drained.runs.map(\.start) == pinnedStarts)
+    #expect(drained.freshRuns == 2)
+  }
+
+  @Test func callbacksCountTheRecorderBuffer() throws {
+    let buffer = try #require(TrackBuffer(rate: 48_000))
+    feedThePinnedPattern(SystemAudioTap.capture(into: buffer))
+    #expect(buffer.callbacks == pinnedCallbacks.count)
   }
 
   @Test func aTapThatNeverStartedDrainsNothing() {

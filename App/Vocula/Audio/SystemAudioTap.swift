@@ -181,7 +181,7 @@ actor SystemAudioTap: MeetingTrackSource {
     }
   }
 
-  private static func capture(into buffer: TrackBuffer) -> AudioDeviceIOBlock {
+  static func capture(into buffer: TrackBuffer) -> AudioDeviceIOBlock {
     { _, input, inputTime, _, _ in
       let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
       guard
