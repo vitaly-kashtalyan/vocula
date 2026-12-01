@@ -145,9 +145,83 @@ private func feedThePinnedPattern(_ block: AudioDeviceIOBlock) {
     #expect(buffer.callbacks == pinnedCallbacks.count)
   }
 
+  @Test func theListenerLeavesTheRecorderDrainIdentical() throws {
+    let recorder = try #require(TrackBuffer(rate: 48_000))
+    let listener = try #require(TrackBuffer(rate: 48_000))
+    feedThePinnedPattern(SystemAudioTap.capture(into: recorder, listener: listener))
+    let drained = identityDrain(recorder)
+    #expect(drained.runs.map(\.samples) == pinnedSamples)
+    #expect(drained.runs.map(\.start) == pinnedStarts)
+    #expect(drained.freshRuns == 2)
+    #expect(identityDrain(listener) == drained)
+  }
+
+  @Test func withAndWithoutTheListenerTheRecorderDrainsMatch() throws {
+    let alone = try #require(TrackBuffer(rate: 48_000))
+    let paired = try #require(TrackBuffer(rate: 48_000))
+    let listener = try #require(TrackBuffer(rate: 48_000))
+    let blocks = [
+      SystemAudioTap.capture(into: alone), SystemAudioTap.capture(into: paired, listener: listener),
+    ]
+    let slice = (0..<480).map { Float(sin(Double($0) * 0.05) * 0.5) }
+    for step in 0..<100 {
+      for block in blocks { feed(block, slice, host: pinnedHost + UInt64(step) * 240_000) }
+    }
+    let expected = MeetingResampler().drain(alone)
+    #expect(!expected.runs.isEmpty)
+    #expect(MeetingResampler().drain(paired) == expected)
+  }
+
+  @Test func eachDrainReturnsItsOwnTrack() throws {
+    let recorder = TrackPair(buffer: try #require(TrackBuffer(rate: 48_000)))
+    let listener = TrackPair(buffer: try #require(TrackBuffer(rate: 48_000)))
+    let tap = SystemAudioTap()
+    tap.install(recorder: recorder, listener: listener)
+    let tone = [Float](repeating: 0.5, count: 4_800)
+    tone.withUnsafeBufferPointer {
+      recorder.buffer.write($0, hostNanos: 1_000_000_000)
+      listener.buffer.write($0, hostNanos: 2_000_000_000)
+    }
+    let source: any SubtitleListenerSource = tap
+    #expect(source.drainListener().runs.map(\.start) == [2_000_000_000])
+    #expect(tap.drain().runs.map(\.start) == [1_000_000_000])
+    #expect(recorder.resampler !== listener.resampler)
+  }
+
+  @Test func callbacksStillCountTheRecorderBuffer() throws {
+    let recorder = TrackPair(buffer: try #require(TrackBuffer(rate: 48_000)))
+    let listener = TrackPair(buffer: try #require(TrackBuffer(rate: 48_000)))
+    let tap = SystemAudioTap()
+    tap.install(recorder: recorder, listener: listener)
+    feedThePinnedPattern(SystemAudioTap.capture(into: recorder.buffer, listener: listener.buffer))
+    feed(SystemAudioTap.capture(into: listener.buffer), [0.5], host: pinnedHost)
+    #expect(tap.callbacks == pinnedCallbacks.count)
+    #expect(listener.buffer.callbacks == pinnedCallbacks.count + 1)
+  }
+
+  @Test func aRateChangeReachesBothBuffers() throws {
+    let recorder = try #require(TrackBuffer(rate: 48_000))
+    let listener = try #require(TrackBuffer(rate: 48_000))
+    SystemAudioTap.RateWatch(
+      aggregate: AudioObjectID(kAudioObjectUnknown), recorder: recorder, listener: listener
+    ).follow(24_000)
+    for buffer in [recorder, listener] {
+      [Float](repeating: 0.5, count: 240).withUnsafeBufferPointer {
+        buffer.write($0, hostNanos: 1_000_000_000)
+      }
+      var rates: [Double] = []
+      _ = buffer.drain { samples, rate in
+        rates.append(rate)
+        return Array(samples)
+      }
+      #expect(rates == [24_000])
+    }
+  }
+
   @Test func aTapThatNeverStartedDrainsNothing() {
     let tap = SystemAudioTap()
     #expect(tap.drain().runs.isEmpty)
+    #expect(tap.drainListener().runs.isEmpty)
     #expect(tap.callbacks == 0)
   }
 
