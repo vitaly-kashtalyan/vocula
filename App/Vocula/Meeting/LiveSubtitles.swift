@@ -19,6 +19,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var status: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability
     var identifiers: @Sendable () async -> [String]
     var detect: @Sendable (String) -> String?
+    var preferredLanguages: @MainActor () -> [String]
     var sleep: @Sendable (Duration) async throws -> Void
     var now: @Sendable () -> UInt64
     var showPanel: @MainActor (LiveSubtitles) -> Void
@@ -31,13 +32,16 @@ final class LiveSubtitles: SubtitleMeetingHooks {
         modelReady: { false }, claimedElsewhere: { true }, networkAllowed: { false },
         fetch: { false }, downloadFraction: { nil }, translate: { text, _, _ in text },
         discard: { _, _ in }, status: { _, _ in .unsupported }, identifiers: { [] },
-        detect: { _ in nil }, sleep: { _ in throw CancellationError() }, now: { 0 },
+        detect: { _ in nil }, preferredLanguages: { [] },
+        sleep: { _ in throw CancellationError() }, now: { 0 },
         showPanel: { _ in }, hidePanel: {}, log: { nil })
     }
   }
 
   private enum Keys {
     static let enabled = "meeting.subtitles.enabled"
+    static let source = "meeting.subtitles.source"
+    static let target = "meeting.subtitles.target"
   }
 
   private static let modelPoll: Duration = .seconds(1)
@@ -54,6 +58,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private(set) var waitingForNetwork = false
   private(set) var choice = SubtitleChoice(
     source: .language(SubtitleLanguages.english), target: nil)
+  private(set) var sources: [SubtitleLanguage] = []
+  private(set) var targets: [SubtitleLanguage] = []
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
@@ -63,6 +69,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private var follower: Task<Void, Never>?
   @ObservationIgnored private var sharedYield = SharedYield()
   @ObservationIgnored private var generation = 0
+  @ObservationIgnored private var subtitler: LiveSubtitler?
+  @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
 
   init(_ environment: Environment = .inert) {
     self.environment = environment
@@ -77,6 +85,19 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   var yieldsToDictation: Bool { sharedYield.isActive(at: environment.now()) }
 
   func setSwitch(_ on: Bool) { handle(.switchSet(on)) }
+
+  func panelClosedByUser() { handle(.panelClosed) }
+
+  func choose(_ choice: SubtitleChoice) async -> (SubtitleLanguage, SubtitleLanguage)? {
+    self.choice = choice
+    let stored = SubtitleLanguages.encode(choice)
+    store([Keys.source: stored.source, Keys.target: stored.target])
+    await subtitler?.choose(choice)
+    guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
+    else { return nil }
+    return SubtitleLanguages.promptPair(
+      for: choice, status: await environment.status(pair.0, pair.1), picked: true)
+  }
 
   func recordingEdge(_ event: SubtitleLifecycle.Event) { handle(event) }
 
@@ -105,6 +126,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     switch effect {
     case .openPanel:
       lines = []
+      _ = readLanguages()
       environment.showPanel(self)
     case .emptyPanel:
       lines = []
@@ -115,16 +137,37 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     case .stopRunning:
       stop()
     case .storeSwitch(let on):
-      store(on, forKey: Keys.enabled)
+      store([Keys.enabled: on])
     }
   }
 
-  private func store(_ value: Any, forKey key: String) {
+  private func store(_ values: [String: Any]) {
     guard SubtitleLifecycle.writesDefaults(isSecondCopy: environment.isSecondCopy),
       let defaults = environment.defaults
     else { return }
-    defaults.set(value, forKey: key)
+    for (key, value) in values { defaults.set(value, forKey: key) }
     defaults.synchronize()
+  }
+
+  private func readLanguages() -> Task<[SubtitleLanguage], Never> {
+    if let languageRead { return languageRead }
+    let identifiers = environment.identifiers
+    let read = Task {
+      let languages = SubtitleLanguages.collapse(await identifiers())
+      restoreChoice(among: languages)
+      return languages
+    }
+    languageRead = read
+    return read
+  }
+
+  private func restoreChoice(among languages: [SubtitleLanguage]) {
+    let defaults = environment.defaults
+    sources = SubtitleLanguages.sources(languages)
+    targets = languages
+    choice = SubtitleLanguages.decode(
+      source: defaults?.string(forKey: Keys.source), target: defaults?.string(forKey: Keys.target),
+      among: languages, preferred: environment.preferredLanguages())
   }
 
   private func start() {
@@ -141,9 +184,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     run = Task {
       await previous?.value
       guard await modelArrived() else { return }
-      let languages = SubtitleLanguages.collapse(await environment.identifiers())
+      let languages = await readLanguages().value
       guard !Task.isCancelled else { return }
-      await LiveSubtitler(dependencies(languages, generation), choice: choice).run()
+      let subtitler = LiveSubtitler(dependencies(languages, generation), choice: choice)
+      self.subtitler = subtitler
+      await subtitler.run()
+      self.subtitler = nil
     }
   }
 

@@ -5,6 +5,8 @@ import Testing
 @testable import VoculaKit
 
 private let enabledKey = "meeting.subtitles.enabled"
+private let sourceKey = "meeting.subtitles.source"
+private let targetKey = "meeting.subtitles.target"
 
 private func sound(_ seconds: Double, level: Int16 = 3_000) -> MeetingRun {
   MeetingRun(start: 0, samples: Array(repeating: level, count: Int((seconds * 16_000).rounded())))
@@ -25,6 +27,8 @@ private final class Probe: @unchecked Sendable {
     var mostAlive = 0
     var holdsLoads = false
     var heldLoads: [CheckedContinuation<Void, Never>] = []
+    var identifierReads = 0
+    var statuses: [String: SubtitleAvailability] = [:]
     weak var recognizer: FakeRecognizer?
   }
 
@@ -67,6 +71,15 @@ private final class Probe: @unchecked Sendable {
     return recognizer
   }
 
+  func identifiers() -> [String] {
+    with { $0.identifierReads += 1 }
+    return ["de", "en", "ru"]
+  }
+
+  func status(_ source: SubtitleLanguage, _ target: SubtitleLanguage) -> SubtitleAvailability {
+    with { $0.statuses["\(source.code)>\(target.code)"] ?? .installed }
+  }
+
   func releaseLoads() {
     let held = with {
       $0.holdsLoads = false
@@ -91,26 +104,31 @@ private final class FakeRecognizer: MeetingRecognizing, @unchecked Sendable {
 
 private final class Sleeper: @unchecked Sendable {
   private let lock = NSLock()
-  private var parked: [UUID: CheckedContinuation<Void, any Error>] = [:]
+  private var parked:
+    [UUID: (duration: Duration, continuation: CheckedContinuation<Void, any Error>)] = [:]
   private var cancelledEarly: Set<UUID> = []
 
   var sleeping: Int { lock.withLock { parked.count } }
 
-  func sleep(for _: Duration) async throws {
+  func sleeping(for duration: Duration) -> Bool {
+    lock.withLock { parked.values.contains { $0.duration == duration } }
+  }
+
+  func sleep(for duration: Duration) async throws {
     let id = UUID()
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation {
         (continuation: CheckedContinuation<Void, any Error>) in
         let cancelled = lock.withLock {
           if cancelledEarly.remove(id) != nil { return true }
-          parked[id] = continuation
+          parked[id] = (duration, continuation)
           return false
         }
         if cancelled { continuation.resume(throwing: CancellationError()) }
       }
     } onCancel: {
       let continuation: CheckedContinuation<Void, any Error>? = lock.withLock {
-        guard let continuation = parked.removeValue(forKey: id) else {
+        guard let continuation = parked.removeValue(forKey: id)?.continuation else {
           cancelledEarly.insert(id)
           return nil
         }
@@ -123,7 +141,7 @@ private final class Sleeper: @unchecked Sendable {
   func fire() {
     let woken = lock.withLock {
       defer { parked = [:] }
-      return Array(parked.values)
+      return parked.values.map(\.continuation)
     }
     woken.forEach { $0.resume() }
   }
@@ -142,6 +160,7 @@ private final class Rig {
   var network = true
   var holdsFetch = false
   var fraction: Double?
+  var preferred: [String] = []
   private(set) var fetches = 0
   private(set) var shown = 0
   private(set) var hidden = 0
@@ -173,8 +192,9 @@ private final class Rig {
       modelReady: { self.ready }, claimedElsewhere: { self.claimed },
       networkAllowed: { self.network }, fetch: { await self.fetch() },
       downloadFraction: { self.fraction },
-      translate: { text, _, _ in text }, discard: { _, _ in },
-      status: { _, _ in .installed }, identifiers: { ["de", "en", "ru"] }, detect: { _ in nil },
+      translate: { text, _, target in "\(target.code):\(text)" }, discard: { _, _ in },
+      status: { probe.status($0, $1) }, identifiers: { probe.identifiers() },
+      detect: { _ in nil }, preferredLanguages: { self.preferred },
       sleep: { try await sleeper.sleep(for: $0) }, now: { 1_000 },
       showPanel: { _ in self.shown += 1 }, hidePanel: { self.hidden += 1 },
       log: { self.log })
@@ -194,6 +214,11 @@ private final class Rig {
   func tick() async {
     sleeper.fire()
     await untilSleeping()
+  }
+
+  func listen() async {
+    sleeper.fire()
+    await until { sleeper.sleeping(for: .milliseconds(300)) }
   }
 
   func finishFetch() {
@@ -439,5 +464,118 @@ struct LiveSubtitlesTests {
     #expect(subtitles.lines.map(\.text) == ["Hello."])
     #expect(!subtitles.running)
     #expect(rig.hidden == 0)
+  }
+}
+
+@MainActor
+@Suite("Live subtitles remember the switch and the languages", .timeLimit(.minutes(1)))
+struct LiveSubtitlesChoiceTests {
+  private let english = SubtitleLanguages.english
+  private let german = SubtitleLanguage(identifier: "de")!
+  private let russian = SubtitleLanguage(identifier: "ru")!
+
+  @Test func closingThePanelTurnsTheSwitchOff() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    let subtitles = rig.subtitles()
+    subtitles.recordingEdge(.recordingStarted)
+    subtitles.panelClosedByUser()
+    #expect(rig.defaults.object(forKey: enabledKey) as? Bool == false)
+    #expect(!subtitles.switchOn)
+    #expect(!subtitles.running)
+    #expect(rig.hidden == 0)
+    await subtitles.run?.value
+  }
+
+  @Test func aSecondCopyWritesNothing() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles(isSecondCopy: true)
+    subtitles.setSwitch(true)
+    _ = await subtitles.choose(SubtitleChoice(source: .detect, target: german))
+    subtitles.recordingEdge(.recordingStarted)
+    subtitles.panelClosedByUser()
+    await subtitles.run?.value
+    for key in [enabledKey, sourceKey, targetKey] {
+      #expect(rig.defaults.object(forKey: key) == nil)
+    }
+  }
+
+  @Test func theChoiceIsStoredAndRestored() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.preferred = ["en-GB", "ru-RU"]
+    let first = rig.subtitles()
+    first.setSwitch(true)
+    first.recordingEdge(.recordingStarted)
+    await until { !first.targets.isEmpty }
+    #expect(first.choice == SubtitleChoice(source: .language(english), target: russian))
+    let picked = SubtitleChoice(source: .detect, target: german)
+    _ = await first.choose(picked)
+    let stored = SubtitleLanguages.encode(picked)
+    #expect(rig.defaults.string(forKey: sourceKey) == stored.source)
+    #expect(rig.defaults.string(forKey: targetKey) == stored.target)
+    await rig.stop(first)
+    let second = rig.subtitles()
+    second.recordingEdge(.recordingStarted)
+    await until { !second.targets.isEmpty }
+    #expect(second.choice == picked)
+    await rig.stop(second)
+  }
+
+  @Test func aPickedSupportedPairAsksForAPrompt() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.probe.with { $0.statuses = ["en>de": .supported] }
+    let subtitles = rig.subtitles()
+    let picked = await subtitles.choose(
+      SubtitleChoice(source: .language(english), target: german))
+    #expect(picked?.0 == english)
+    #expect(picked?.1 == german)
+    let detected = await subtitles.choose(SubtitleChoice(source: .detect, target: german))
+    #expect(detected?.0 == english)
+    #expect(detected?.1 == german)
+    #expect(
+      await subtitles.choose(SubtitleChoice(source: .language(english), target: russian)) == nil)
+    #expect(await subtitles.choose(SubtitleChoice(source: .language(english), target: nil)) == nil)
+  }
+
+  @Test func aChoiceReachesTheRunningSubtitles() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    let subtitles = rig.subtitles()
+    subtitles.recordingEdge(.recordingStarted)
+    await rig.untilSleeping()
+    rig.probe.say("One.")
+    await rig.listen()
+    _ = await subtitles.choose(SubtitleChoice(source: .language(english), target: german))
+    rig.probe.say("Two.")
+    await rig.listen()
+    #expect(subtitles.lines.map(\.text) == ["One.", "de:Two."])
+    await rig.stop(subtitles)
+  }
+
+  @Test func noLanguageListAtInstall() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.ready = false
+    rig.claimed = true
+    let subtitles = LiveSubtitles()
+    subtitles.install(rig.environment())
+    subtitles.pipelineStarted(rig.fanout)
+    #expect(rig.probe.with { $0.identifierReads } == 0)
+    subtitles.recordingEdge(.recordingStarted)
+    await until { !subtitles.targets.isEmpty }
+    #expect(subtitles.targets.map(\.code) == ["de", "en", "ru"])
+    #expect(rig.probe.with { $0.loads } == 0)
+    rig.claimed = false
+    rig.ready = true
+    await rig.listen()
+    #expect(rig.probe.with { $0.loads } == 1)
+    #expect(rig.probe.with { $0.identifierReads } == 1)
+    await rig.stop(subtitles)
   }
 }
