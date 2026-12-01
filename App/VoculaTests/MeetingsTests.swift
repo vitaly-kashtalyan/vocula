@@ -510,6 +510,18 @@ struct MeetingsTests {
     #expect(await rig.header()?.endedBy == .stopped)
   }
 
+  @Test func theRecorderStillReceivesEverySignal() async throws {
+    let rig = Rig()
+    rig.meetings.pipelineStarted(rig.fanout)
+    try await rig.record()
+    rig.fanout.emit(.start(session: 1))
+    rig.fanout.emit(.stop(session: 1, reason: .releasedHold))
+    rig.fanout.emit(.start(session: 2))
+    rig.fanout.emit(.cancel(session: 2, reason: .escape))
+    await finishes(rig.meetings.toggle())
+    #expect(await rig.header()?.dictations.count == 2)
+  }
+
   @Test func aStopRequestsAPass() async throws {
     let rig = Rig()
     try await rig.record()
