@@ -69,6 +69,34 @@ import Testing
     #expect(await listed(MeetingFixture().parts()).map(\.hasAudio) == [false, true, true])
   }
 
+  @Test func theSubtitlesFixtureTouchesNothing() async {
+    let keys = [
+      "meeting.subtitles.enabled", "meeting.subtitles.source", "meeting.subtitles.target",
+    ]
+    let before = keys.map { UserDefaults.standard.object(forKey: $0) as? NSObject }
+    var environment = LiveSubtitles.Environment.fixture(panel: { nil })
+    var shown: [[SubtitleLine]] = []
+    environment.showPanel = { shown.append($0.lines) }
+    let subtitles = LiveSubtitles()
+    subtitles.install(environment)
+    #expect(shown == [MeetingFixture.subtitleLines])
+    #expect(!MeetingFixture.subtitleLines.isEmpty)
+    #expect(environment.defaults == nil)
+    #expect(environment.isSecondCopy)
+    #expect(!environment.modelReady())
+    #expect(await environment.fetch() == false)
+    #expect(environment.downloadFraction() == nil)
+    await #expect(throws: (any Error).self) { _ = try await environment.loadRecognizer() }
+    let german = SubtitleLanguage(identifier: "de")!
+    _ = await subtitles.choose(SubtitleChoice(source: .detect, target: german))
+    _ = await subtitles.choose(SubtitleChoice(source: .language(german), target: nil))
+    #expect(!subtitles.switchOn)
+    #expect(!subtitles.running)
+    #expect(subtitles.run == nil)
+    #expect(subtitles.downloadFraction == nil)
+    #expect(keys.map { UserDefaults.standard.object(forKey: $0) as? NSObject } == before)
+  }
+
   @Test func theFixturePlaysSilenceOnlyForAMeetingWithAudio() async {
     let parts = MeetingFixture().parts()
     let found = await listed(parts)

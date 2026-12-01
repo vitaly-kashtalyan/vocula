@@ -3,6 +3,12 @@ import VoculaKit
 
 @MainActor
 final class MeetingFixture {
+  static let subtitleLines = [
+    SubtitleLine(id: 0, text: "Let's start with the release.", marker: nil),
+    SubtitleLine(id: 1, text: "The build is green.", marker: .notDownloaded),
+    SubtitleLine(id: 2, text: "Then we ship on Friday.", marker: nil),
+  ]
+
   private static let start = Date(timeIntervalSinceReferenceDate: 816_000_000)
 
   private var meetings = [
@@ -73,5 +79,17 @@ final class MeetingFixture {
     else { return .refused }
     meetings.remove(at: index)
     return .done
+  }
+}
+
+extension LiveSubtitles.Environment {
+  @MainActor static func fixture(panel: @escaping @MainActor () -> SubtitlesPanel?) -> Self {
+    var environment = Self.inert
+    environment.isSecondCopy = true
+    environment.identifiers = { ["de", "en", "fr", "ru", "zh-Hans", "zh-Hant"] }
+    environment.fixtureLines = MeetingFixture.subtitleLines
+    environment.showPanel = { panel()?.show($0) }
+    environment.hidePanel = { panel()?.hide() }
+    return environment
   }
 }

@@ -126,7 +126,12 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   func installSubtitles(
     into subtitles: LiveSubtitles, isSecondCopy: Bool = VoculaAppDelegate.isSecondCopy
   ) {
-    guard !isSecondCopy else { return }
+    guard !isSecondCopy else {
+      if Self.isUITesting, ProcessInfo.processInfo.arguments.contains("-VoculaSubtitlesFixture") {
+        subtitles.install(.fixture { [weak self] in self?.subtitlesPanel })
+      }
+      return
+    }
     let store = ModelStore.app()
     let subtitlesDownloader = ModelDownloader(
       store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true })

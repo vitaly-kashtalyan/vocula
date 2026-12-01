@@ -28,6 +28,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var showPanel: @MainActor (LiveSubtitles) -> Void
     var hidePanel: @MainActor () -> Void
     var log: @MainActor () -> DiagnosticLog?
+    var fixtureLines: [SubtitleLine] = []
 
     static var inert: Environment {
       Environment(
@@ -84,6 +85,10 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func install(_ environment: Environment) {
     self.environment = environment
     restoreSwitch()
+    guard !environment.fixtureLines.isEmpty else { return }
+    lines = environment.fixtureLines
+    _ = readLanguages()
+    environment.showPanel(self)
   }
 
   var yieldsToDictation: Bool { sharedYield.isActive(at: environment.now()) }

@@ -39,6 +39,7 @@ struct VoculaApp: App {
           menu: appDelegate.menu, downloader: appDelegate.downloader,
           navigation: settingsNavigation,
           meetings: appDelegate.coordinator.meetings,
+          subtitles: appDelegate.coordinator.subtitles,
           onOpen: { [weak coordinator = appDelegate.coordinator] in
             coordinator?.recheckAccessibility()
           })
@@ -131,6 +132,7 @@ private struct MenuBarContentView: View {
   let downloader: ModelDownloader
   @ObservedObject var navigation: SettingsNavigationModel
   let meetings: Meetings
+  let subtitles: LiveSubtitles
   let onOpen: () -> Void
   @Environment(\.openWindow) private var openWindow
 
@@ -176,6 +178,9 @@ private struct MenuBarContentView: View {
       Button(meetings.status.isRecording ? MenuCopy.stopMeeting : MenuCopy.recordMeeting) {
         meetings.toggle()
       }
+      Toggle(
+        MenuCopy.liveSubtitles,
+        isOn: Binding(get: { subtitles.switchOn }, set: { subtitles.setSwitch($0) }))
       CopyTranscriptMenu(meetings: meetings)
       Divider()
       if let last = menu.lastTranscript {
