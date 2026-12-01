@@ -15181,6 +15181,66 @@
         }
       }
     },
+    "menu.item.liveSubtitles" : {
+      "comment" : "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, while a meeting records, a floating panel shows what the other people on the call say as text, translated if the user chose a language. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Live-Untertitel (Beta)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Live Subtitles (Beta)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Subtítulos en directo (beta)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sous-titres en direct (bêta)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sottotitoli dal vivo (beta)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Napisy na żywo (beta)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Legendas ao vivo (beta)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Живые субтитры (бета)"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Живі субтитри (бета)"
+          }
+        }
+      }
+    },
     "menu.item.microphone" : {
       "comment" : "Menu bar submenu of input devices; must match the sidebar's Microphone.",
       "extractionState" : "extracted_with_value",
@@ -23157,6 +23217,1026 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Клацніть тут, потім утримуйте %@ і скажіть щось"
+          }
+        }
+      }
+    },
+    "subtitles.autoScroll" : {
+      "comment" : "Switch in the footer of the Subtitles panel: when on, the newest subtitle line is kept in view; when off, new lines do not move the scroll position. Drawn on one line beside two language pickers in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it short.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Automatisch scrollen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Auto-Scroll"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desplazamiento automático"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Défilement automatique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Scorrimento automatico"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoprzewijanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rolagem automática"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Автопрокрутка"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Автопрокручування"
+          }
+        }
+      }
+    },
+    "subtitles.empty" : {
+      "comment" : "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call, not the user's microphone. A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vocula hört der Gegenseite zu…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Listening to the other side…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Escuchando a la otra parte…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Écoute de vos interlocuteurs…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In ascolto degli interlocutori…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Słuchanie rozmówców…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ouvindo o outro lado…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Слушаем собеседников…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Слухаємо співрозмовників…"
+          }
+        }
+      }
+    },
+    "subtitles.marker.couldNotTranslate" : {
+      "comment" : "Note drawn with one subtitle line in the Subtitles panel: the line is shown as it was spoken, untranslated, because translating it failed or took too long; later lines are translated again. Lower case in English because it follows the line's text; it wraps with the line.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Übersetzung fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "couldn't translate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "no se pudo traducir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "échec de la traduction"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "traduzione non riuscita"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "nie udało się przetłumaczyć"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "não foi possível traduzir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "не удалось перевести"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "не вдалося перекласти"
+          }
+        }
+      }
+    },
+    "subtitles.marker.notDownloaded" : {
+      "comment" : "Note drawn with one subtitle line in the Subtitles panel: the line is shown as it was spoken, untranslated, because the language to translate it into is not downloaded on this Mac. Lower case in English because it follows the line's text; it wraps with the line.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Übersetzungssprache nicht heruntergeladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "translation language not downloaded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "idioma de traducción no descargado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "langue de traduction non téléchargée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "lingua di traduzione non scaricata"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "język tłumaczenia nie jest pobrany"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "idioma de tradução não baixado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "язык перевода не загружен"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "мову перекладу не завантажено"
+          }
+        }
+      }
+    },
+    "subtitles.marker.unsupported" : {
+      "comment" : "Note drawn with one subtitle line in the Subtitles panel: the line is shown as it was spoken, untranslated, because macOS cannot translate between the spoken language and the chosen one. Lower case in English because it follows the line's text; it wraps with the line.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "diese Sprache kann nicht übersetzt werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "can't translate this language"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "no se puede traducir este idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "impossible de traduire cette langue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "impossibile tradurre questa lingua"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "nie można przetłumaczyć tego języka"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "não é possível traduzir este idioma"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "этот язык нельзя перевести"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "цю мову не можна перекласти"
+          }
+        }
+      }
+    },
+    "subtitles.panel.title" : {
+      "comment" : "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Untertitel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Subtitles"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Subtítulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sous-titres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sottotitoli"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Napisy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Legendas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Субтитры"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Субтитри"
+          }
+        }
+      }
+    },
+    "subtitles.pending" : {
+      "comment" : "Shown in the Subtitles panel under the last subtitle line while a sentence is still being heard and is not shown yet. Only an ellipsis: change it only if this language writes an ellipsis differently.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "…"
+          }
+        }
+      }
+    },
+    "subtitles.source.detect" : {
+      "comment" : "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, where it is cut off when the panel is narrow.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Automatisch erkennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Detect Automatically"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Detectar automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Détecter automatiquement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rileva automaticamente"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wykrywaj automatycznie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Detectar automaticamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Определять автоматически"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Визначати автоматично"
+          }
+        }
+      }
+    },
+    "subtitles.source.label" : {
+      "comment" : "Label of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Detect Automatically. Drawn on one line before the picker, beside a switch and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Speech"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Idioma hablado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Langue parlée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lingua parlata"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Język mowy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Idioma falado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Речь"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Мовлення"
+          }
+        }
+      }
+    },
+    "subtitles.status.cannotRecognise" : {
+      "comment" : "Line in the Subtitles panel after speech recognition failed several times in a row; it disappears once a sentence is recognised again. A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Untertitel können gerade keine Sprache erkennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Subtitles can't recognise speech right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Los subtítulos no pueden reconocer la voz en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les sous-titres ne parviennent pas à reconnaître la parole pour le moment."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Al momento i sottotitoli non riescono a riconoscere il parlato."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Napisy nie mogą teraz rozpoznać mowy."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "As legendas não conseguem reconhecer a fala agora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Субтитры сейчас не могут распознать речь."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Субтитри зараз не можуть розпізнати мовлення."
+          }
+        }
+      }
+    },
+    "subtitles.status.downloadFailed" : {
+      "comment" : "Line in the Subtitles panel when the speech model subtitles use could not be downloaded; the download is tried again the next time subtitles start: at the next meeting, or when Live Subtitles is turned on again. \"Parakeet\" is a product name, never translated. A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Parakeet-Modell konnte nicht heruntergeladen werden. Die Untertitel versuchen es beim nächsten Mal erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Parakeet model couldn't be downloaded. Subtitles will try again next time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No se pudo descargar el modelo Parakeet. Los subtítulos lo intentarán de nuevo la próxima vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le modèle Parakeet n’a pas pu être téléchargé. Les sous-titres réessaieront la prochaine fois."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non è stato possibile scaricare il modello Parakeet. I sottotitoli riproveranno la prossima volta."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nie udało się pobrać modelu Parakeet. Napisy spróbują ponownie następnym razem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não foi possível baixar o modelo Parakeet. As legendas tentarão de novo na próxima vez."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не удалось загрузить модель Parakeet. Субтитры попробуют снова в следующий раз."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не вдалося завантажити модель Parakeet. Субтитри спробують знову наступного разу."
+          }
+        }
+      }
+    },
+    "subtitles.status.downloading" : {
+      "comment" : "Line in the Subtitles panel while the speech model subtitles use downloads; subtitles start once it has arrived. \"Parakeet\" is a product name, never translated. The argument is how much of the model has arrived, already formatted as a percent. A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Parakeet-Modell für Untertitel wird heruntergeladen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading the Parakeet model for subtitles: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Descargando el modelo Parakeet para los subtítulos: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Téléchargement du modèle Parakeet pour les sous-titres : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Download del modello Parakeet per i sottotitoli: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pobieranie modelu Parakeet do napisów: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Baixando o modelo Parakeet para as legendas: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Загрузка модели Parakeet для субтитров: %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Завантаження моделі Parakeet для субтитрів: %@"
+          }
+        }
+      }
+    },
+    "subtitles.status.modelFailed" : {
+      "comment" : "Line in the Subtitles panel when the speech model is on this Mac but could not be opened, so no subtitles appear in this meeting. \"Parakeet\" is a product name, never translated. A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Untertitel konnten das Parakeet-Modell nicht laden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Subtitles couldn't load the Parakeet model."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Los subtítulos no pudieron cargar el modelo Parakeet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les sous-titres n’ont pas pu charger le modèle Parakeet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "I sottotitoli non sono riusciti a caricare il modello Parakeet."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Napisy nie mogły wczytać modelu Parakeet."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "As legendas não conseguiram carregar o modelo Parakeet."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Субтитрам не удалось открыть модель Parakeet."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Субтитрам не вдалося відкрити модель Parakeet."
+          }
+        }
+      }
+    },
+    "subtitles.status.needsLanguage" : {
+      "comment" : "Sentence at the bottom of the Subtitles panel while a language chosen for translation is not on this Mac: it has to be downloaded in macOS's own settings. \"System Settings\", \"General\", \"Language & Region\" and \"Translation Languages\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Laden Sie zum Übersetzen die Sprache unter Systemeinstellungen → Allgemein → Sprache & Region → Übersetzungssprachen herunter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "To translate, download the language in System Settings → General → Language & Region → Translation Languages."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Para traducir, descarga el idioma en Ajustes del Sistema → General → Idioma y región → Idiomas de traducción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pour traduire, téléchargez la langue dans Réglages Système → Général → Langue et région → Langues de traduction."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Per tradurre, scarica la lingua in Impostazioni di Sistema → Generali → Lingua e zona → Lingue di traduzione."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aby tłumaczyć, pobierz język w Ustawienia systemowe → Ogólne → Język i region → Języki tłumaczenia."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Para traduzir, baixe o idioma em Ajustes do Sistema → Geral → Idioma e Região → Idiomas de Tradução."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Чтобы переводить, загрузите язык: Системные настройки → Основные → Язык и регион → Языки перевода."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Щоб перекладати, завантажте мову: Системні параметри → Загальні → Мова й регіон → Мови перекладу."
+          }
+        }
+      }
+    },
+    "subtitles.status.waitingForNetwork" : {
+      "comment" : "Line in the Subtitles panel while the speech model subtitles use is missing and the Mac is on a network that counts its data, such as a phone's hotspot or Low Data Mode: the download waits for Wi-Fi or another network without a data limit. \"Parakeet\" is a product name, never translated. A long translation wraps.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Parakeet-Modell für Untertitel wird über WLAN oder ein anderes Netz ohne Datenlimit heruntergeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Parakeet model for subtitles will download on Wi-Fi or another unmetered network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El modelo Parakeet para los subtítulos se descargará por Wi-Fi o por otra red sin límite de datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le modèle Parakeet pour les sous-titres sera téléchargé en Wi-Fi ou sur un autre réseau sans limite de données."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Il modello Parakeet per i sottotitoli verrà scaricato tramite Wi-Fi o un’altra rete senza limiti di traffico."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Model Parakeet do napisów zostanie pobrany przez Wi-Fi lub inną sieć bez limitu danych."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O modelo Parakeet para as legendas será baixado pelo Wi-Fi ou por outra rede sem limite de dados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Модель Parakeet для субтитров загрузится по Wi-Fi или через другую безлимитную сеть."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Модель Parakeet для субтитрів завантажиться через Wi-Fi або іншу безлімітну мережу."
+          }
+        }
+      }
+    },
+    "subtitles.target.label" : {
+      "comment" : "Label of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value, a language name or Don't Translate, follows it. Drawn on one line before the picker, beside a switch and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Übersetzen in"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate To"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Traducir a"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Traduire en"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Traduci in"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tłumacz na"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Traduzir para"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Переводить на"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Перекладати на"
+          }
+        }
+      }
+    },
+    "subtitles.target.none" : {
+      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, where it is cut off when the panel is narrow.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Don't Translate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No traducir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ne pas traduire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non tradurre"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nie tłumacz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não traduzir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не переводить"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не перекладати"
           }
         }
       }

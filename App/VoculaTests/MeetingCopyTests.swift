@@ -32,6 +32,15 @@ import Testing
       MenuCopy.meetingSheetClose, MenuCopy.meetingsListFailed, MenuCopy.meetingNotSaved,
       MenuCopy.meetingExportFailed,
     ]
+    + [
+      MenuCopy.liveSubtitles, MenuCopy.subtitlesTitle, MenuCopy.subtitlesAutoScroll,
+      MenuCopy.subtitlesSourceLabel, MenuCopy.subtitlesDetect, MenuCopy.subtitlesTargetLabel,
+      MenuCopy.subtitlesDontTranslate, MenuCopy.subtitlesEmpty, MenuCopy.downloading(0.42),
+      MenuCopy.subtitlesWaitingForNetwork, MenuCopy.subtitlesDownloadFailed,
+      MenuCopy.subtitlesModelFailed, MenuCopy.subtitlesCannotRecognise,
+      MenuCopy.subtitlesNeedsLanguage, MenuCopy.subtitlesNotDownloaded,
+      MenuCopy.subtitlesUnsupported, MenuCopy.subtitlesCouldNotTranslate,
+    ]
 
   private func text(_ resource: LocalizedStringResource, in identifier: String) -> String {
     var resource = resource
