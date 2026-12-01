@@ -625,6 +625,17 @@ struct LiveSubtitlesWiringTests {
     #expect(downloader !== delegate.downloader)
   }
 
+  @Test func aFailedSubtitlesFetchLogsItsCause() throws {
+    let delegate = VoculaAppDelegate()
+    var lines: [(String, String)] = []
+    delegate.downloader.diagnose = { lines.append(($0, $1)) }
+    delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
+    let downloader = try #require(delegate.subtitlesDownloader)
+    downloader.diagnose?("model.download", "outcome=failed model=parakeetUltra")
+    #expect(lines.map(\.0) == ["model.download"])
+    #expect(lines.map(\.1) == ["outcome=failed model=parakeetUltra"])
+  }
+
   @Test func aParakeetInstalledBySubtitlesReachesDictation() async {
     let rig = Rig()
     defer { rig.cleanUp() }

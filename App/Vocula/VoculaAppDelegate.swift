@@ -129,6 +129,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
     let store = ModelStore.app()
     let subtitlesDownloader = ModelDownloader(
       store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true })
+    subtitlesDownloader.diagnose = { [weak self] in self?.downloader.diagnose?($0, $1) }
     self.subtitlesDownloader = subtitlesDownloader
     var environment = LiveSubtitles.Environment.live(
       downloader: subtitlesDownloader, store: store,
