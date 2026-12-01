@@ -209,7 +209,7 @@ final class CallOfferPanel {
   }
 }
 
-private final class FirstClickHostingView: NSHostingView<CallOfferView> {
+final class FirstClickHostingView: NSHostingView<CallOfferView> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
