@@ -209,10 +209,6 @@ final class CallOfferPanel {
   }
 }
 
-final class FirstClickHostingView: NSHostingView<CallOfferView> {
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
 struct CallOfferView: View {
   let kind: CallOfferKind
   let app: String?

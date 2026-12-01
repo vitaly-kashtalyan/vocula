@@ -11,4 +11,8 @@ struct FirstClickHostingViewTests {
       rootView: CallOfferView(kind: .start, app: nil, icon: nil, accept: {}, dismiss: {}))
     #expect(host.acceptsFirstMouse(for: nil))
   }
+
+  @Test func anyContentAcceptsTheFirstClick() {
+    #expect(FirstClickHostingView(rootView: EmptyView()).acceptsFirstMouse(for: nil))
+  }
 }
