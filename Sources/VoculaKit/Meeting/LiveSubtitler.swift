@@ -67,7 +67,14 @@ public actor LiveSubtitler {
     }
   }
 
+  private struct Pair: Hashable {
+    let source: SubtitleLanguage
+    let target: SubtitleLanguage
+  }
+
   private static let cadence: Duration = .milliseconds(300)
+  private static let statusBound: Duration = .seconds(1)
+  private static let translationBound: Duration = .seconds(3)
 
   private let deps: Dependencies
   private var choice: SubtitleChoice
@@ -76,6 +83,8 @@ public actor LiveSubtitler {
   private var status: SubtitleStatus?
   private var pending = false
   private var nextLine = 0
+  private var lastDetected: String?
+  private var lastStatus: [Pair: SubtitleAvailability] = [:]
 
   public init(_ dependencies: Dependencies, choice: SubtitleChoice) {
     deps = dependencies
@@ -139,8 +148,72 @@ public actor LiveSubtitler {
   }
 
   private func commit(_ text: String) async {
-    defer { nextLine += 1 }
-    await deps.publish(.line(SubtitleLine(id: nextLine, text: text, marker: nil)))
+    guard await yielded() else { return }
+    let (shown, marker) = await rendered(text, choice: choice)
+    let line = SubtitleLine(id: nextLine, text: shown, marker: marker)
+    nextLine += 1
+    await deps.publish(.line(line))
+  }
+
+  private func rendered(_ text: String, choice: SubtitleChoice) async
+    -> (String, SubtitleMarker?)
+  {
+    let source = SubtitleLanguages.effectiveSource(
+      choice.source, detected: detected(text, for: choice.source), among: deps.languages)
+    guard let target = choice.target, target != source else {
+      await deps.publish(.needsTranslationLanguage(false))
+      return (text, nil)
+    }
+    let pair = Pair(source: source, target: target)
+    let status = await availability(of: pair)
+    await deps.publish(.needsTranslationLanguage(status == .supported))
+    guard let status else { return (text, .couldNotTranslate) }
+    switch SubtitleLanguages.outcome(source: source, target: target, status: status) {
+    case .original: return (text, nil)
+    case .translate: return await translation(of: text, pair)
+    case .notDownloaded: return (text, .notDownloaded)
+    case .unsupported: return (text, .unsupported)
+    }
+  }
+
+  private func detected(_ text: String, for source: SubtitleSourceChoice) -> String? {
+    guard source == .detect else { return nil }
+    let code = SubtitleLanguages.detected(deps.detect(text), length: text.count, last: lastDetected)
+    lastDetected = code
+    return code
+  }
+
+  private func availability(of pair: Pair) async -> SubtitleAvailability? {
+    let status = deps.status
+    let read = Task { await status(pair.source, pair.target) }
+    guard await MeetingBound.wait(for: read, atMost: Self.statusBound, sleep: deps.sleep) else {
+      return lastStatus[pair]
+    }
+    let answer = await read.value
+    lastStatus[pair] = answer
+    return answer
+  }
+
+  private func translation(of text: String, _ pair: Pair) async -> (String, SubtitleMarker?) {
+    let translate = deps.translate
+    let work = Task { () -> Result<String, any Error> in
+      do { return .success(try await translate(text, pair.source, pair.target)) } catch {
+        return .failure(error)
+      }
+    }
+    let code: Int
+    if await MeetingBound.wait(for: work, atMost: Self.translationBound, sleep: deps.sleep) {
+      switch await work.value {
+      case .success(let translated): return (translated, nil)
+      case .failure(let error): code = SubtitleFailures.code(of: error)
+      }
+    } else {
+      work.cancel()
+      code = 0
+    }
+    await deps.discard(pair.source, pair.target)
+    failed(.translate, code: code)
+    return (text, .couldNotTranslate)
   }
 
   private func setPending(_ pending: Bool) async {
