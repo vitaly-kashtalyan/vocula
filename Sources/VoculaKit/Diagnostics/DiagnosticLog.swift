@@ -129,6 +129,7 @@ public final class DiagnosticLog: @unchecked Sendable {
     "meeting.transcribeFailed",
     "meeting.diarizeFailed",
     "meeting.storeFailed",
+    "subtitles.failed",
   ]
 
   enum FieldShape {

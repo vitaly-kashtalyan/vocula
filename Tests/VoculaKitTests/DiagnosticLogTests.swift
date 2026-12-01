@@ -129,7 +129,7 @@ struct DiagnosticLogTests {
     arguments: [
       "audio.input", "session.noSpeech", "tap.rearm",
       "app.launch", "insert.clipboardNotRestored",
-      "permission.accessibility", "language.cycle",
+      "permission.accessibility", "language.cycle", "subtitles.failed",
     ])
   func writtenKindsAreAllowed(kind: String) {
     let log = DiagnosticLog(fileURL: temporaryFile())
