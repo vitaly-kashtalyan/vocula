@@ -6,6 +6,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   let menu = MenuBarController()
   let updater = UpdaterController()
   let downloader: ModelDownloader
+  private(set) var subtitlesDownloader: ModelDownloader?
   lazy var coordinator = AppCoordinator(menu: menu)
   let settingsNavigation = SettingsNavigationModel()
   private var _historyModel: HistoryWindowModel?
@@ -94,6 +95,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       Task { await self?.downloader.refreshStatuses() }
     }
     coordinator.fetchMissingModels = { [weak self] in self?.fetchMissingModels() }
+    installSubtitles(into: coordinator.subtitles)
     Task {
       if Self.isUITesting {
         coordinator.startMonitorOnly()
@@ -114,10 +116,45 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  private static var systemLanguages: [String] {
+  static var systemLanguages: [String] {
     UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[
       InterfaceLanguages.defaultsKey]
       as? [String] ?? []
+  }
+
+  func installSubtitles(
+    into subtitles: LiveSubtitles, isSecondCopy: Bool = VoculaAppDelegate.isSecondCopy
+  ) {
+    guard !isSecondCopy else { return }
+    let store = ModelStore.app()
+    let subtitlesDownloader = ModelDownloader(
+      store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true })
+    self.subtitlesDownloader = subtitlesDownloader
+    var environment = LiveSubtitles.Environment.live(
+      downloader: subtitlesDownloader, store: store,
+      log: { [weak self] in self?.coordinator.diagnosticLog })
+    environment.fetch = Self.reachingDictation(
+      environment.fetch,
+      dictationReady: { [downloader] in
+        await downloader.refreshStatuses()
+        return downloader.allReady
+      },
+      dictationRuns: { [weak self] in self?.coordinator.runsSelectedModel ?? true },
+      modelsDidBecomeReady: { [weak self] in await self?.coordinator.modelsDidBecomeReady() })
+    subtitles.install(environment)
+  }
+
+  static func reachingDictation(
+    _ fetch: @escaping @MainActor () async -> Bool,
+    dictationReady: @escaping @MainActor () async -> Bool,
+    dictationRuns: @escaping @MainActor () -> Bool,
+    modelsDidBecomeReady: @escaping @MainActor () async -> Void
+  ) -> @MainActor () async -> Bool {
+    {
+      guard await fetch() else { return false }
+      if await dictationReady(), !dictationRuns() { await modelsDidBecomeReady() }
+      return true
+    }
   }
 
   private func fetchMissingModels() {

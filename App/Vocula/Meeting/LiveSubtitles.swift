@@ -1,7 +1,9 @@
 import Foundation
+import Network
 import Observation
 import Synchronization
 import VoculaKit
+import VoculaParakeet
 
 @MainActor @Observable
 final class LiveSubtitles: SubtitleMeetingHooks {
@@ -45,6 +47,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private static let modelPoll: Duration = .seconds(1)
+  private static let statusBound: Duration = .seconds(1)
 
   private(set) var switchOn = false
   private(set) var running = false
@@ -95,8 +98,11 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     await subtitler?.choose(choice)
     guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
     else { return nil }
-    return SubtitleLanguages.promptPair(
-      for: choice, status: await environment.status(pair.0, pair.1), picked: true)
+    let status = environment.status
+    let read = Task { await status(pair.0, pair.1) }
+    guard await MeetingBound.wait(for: read, atMost: Self.statusBound, sleep: environment.sleep)
+    else { return nil }
+    return SubtitleLanguages.promptPair(for: choice, status: await read.value, picked: true)
   }
 
   func recordingEdge(_ event: SubtitleLifecycle.Event) { handle(event) }
@@ -280,6 +286,39 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     case .status(let status): self.status = status
     case .needsTranslationLanguage(let shown): footer = shown
     }
+  }
+}
+
+extension LiveSubtitles.Environment {
+  static func live(
+    downloader: ModelDownloader, store: ModelStore,
+    log: @escaping @MainActor () -> DiagnosticLog?
+  ) -> Self {
+    let translator = SubtitleTranslator()
+    let network = NWPathMonitor()
+    network.start(queue: .global(qos: .utility))
+    let model = store.url(for: .parakeetUltra)
+    return Self(
+      defaults: .standard, isSecondCopy: VoculaAppDelegate.isSecondCopy,
+      loadRecognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: model) },
+      modelReady: { store.isReady([.parakeetUltra]) },
+      claimedElsewhere: { ModelDownloader.claims.withLock { $0.contains(.parakeetUltra) } },
+      networkAllowed: {
+        let path = network.currentPath
+        return !path.isExpensive && !path.isConstrained
+      },
+      fetch: { await downloader.downloadOne(.parakeetUltra) },
+      downloadFraction: {
+        downloader.current == .parakeetUltra ? downloader.fraction[.parakeetUltra] : nil
+      },
+      translate: { try await translator.translate($0, from: $1, to: $2) },
+      discard: { await translator.discard(from: $0, to: $1) },
+      status: { await translator.status(from: $0, to: $1) },
+      identifiers: { await SubtitleTranslator.identifiers() },
+      detect: { SubtitleDetector.detect($0) },
+      preferredLanguages: { VoculaAppDelegate.systemLanguages },
+      sleep: { try await Task.sleep(for: $0) }, now: { Meetings.hostNanos() },
+      showPanel: { _ in }, hidePanel: {}, log: log)
   }
 }
 

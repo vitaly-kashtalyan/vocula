@@ -557,6 +557,28 @@ struct LiveSubtitlesChoiceTests {
     await rig.stop(subtitles)
   }
 
+  @Test func aPickWithAHungStatusReadIsBounded() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let hung = Sleeper()
+    var environment = rig.environment()
+    environment.status = { _, _ in
+      try? await hung.sleep(for: .seconds(60))
+      return .supported
+    }
+    let subtitles = LiveSubtitles(environment)
+    let pick = Task {
+      await subtitles.choose(SubtitleChoice(source: .language(english), target: german))
+    }
+    await until { hung.sleeping > 0 }
+    for _ in 0..<100 where !rig.sleeper.sleeping(for: .seconds(1)) { await Task.yield() }
+    let bounded = rig.sleeper.sleeping(for: .seconds(1))
+    #expect(bounded)
+    (bounded ? rig.sleeper : hung).fire()
+    #expect(await pick.value == nil)
+    hung.fire()
+  }
+
   @Test func noLanguageListAtInstall() async {
     let rig = Rig()
     defer { rig.cleanUp() }
@@ -577,5 +599,60 @@ struct LiveSubtitlesChoiceTests {
     #expect(rig.probe.with { $0.loads } == 1)
     #expect(rig.probe.with { $0.identifierReads } == 1)
     await rig.stop(subtitles)
+  }
+}
+
+@MainActor
+private final class DictationSpy {
+  var ready = true
+  var runs = false
+  private(set) var restarts = 0
+
+  func wrap(_ fetch: @escaping @MainActor () async -> Bool) -> @MainActor () async -> Bool {
+    VoculaAppDelegate.reachingDictation(
+      fetch, dictationReady: { self.ready }, dictationRuns: { self.runs },
+      modelsDidBecomeReady: { self.restarts += 1 })
+  }
+}
+
+@MainActor
+@Suite("Live subtitles fetch with their own downloader", .timeLimit(.minutes(1)))
+struct LiveSubtitlesWiringTests {
+  @Test func subtitlesNeverUseDictationsDownloader() throws {
+    let delegate = VoculaAppDelegate()
+    delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
+    let downloader = try #require(delegate.subtitlesDownloader)
+    #expect(downloader !== delegate.downloader)
+  }
+
+  @Test func aParakeetInstalledBySubtitlesReachesDictation() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.ready = false
+    rig.holdsFetch = true
+    let dictation = DictationSpy()
+    var environment = rig.environment()
+    environment.fetch = dictation.wrap(environment.fetch)
+    let subtitles = LiveSubtitles(environment)
+    subtitles.recordingEdge(.recordingStarted)
+    await until { rig.fetches == 1 }
+    #expect(dictation.restarts == 0)
+    rig.ready = true
+    rig.finishFetch()
+    await until { rig.probe.with { $0.loads } == 1 }
+    #expect(dictation.restarts == 1)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aSubtitlesFetchDoesNotDisturbARunningDictation() async {
+    let dictation = DictationSpy()
+    dictation.runs = true
+    #expect(await dictation.wrap { true }())
+    dictation.runs = false
+    dictation.ready = false
+    #expect(await dictation.wrap { true }())
+    #expect(await dictation.wrap { false }() == false)
+    #expect(dictation.restarts == 0)
   }
 }
