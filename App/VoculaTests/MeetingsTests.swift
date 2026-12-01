@@ -134,8 +134,10 @@ private final class ManualSleeper: @unchecked Sendable {
   }
 }
 
-private final class StubTrack: MeetingTrackSource, @unchecked Sendable {
+private final class StubTrack: MeetingTrackSource, SubtitleListenerSource, @unchecked Sendable {
   enum Finish { case immediate, gated, never }
+
+  static let heard = [MeetingRun(start: 7, samples: [3])]
 
   let finishCalled = Latch()
   private let finish: Finish
@@ -143,11 +145,13 @@ private final class StubTrack: MeetingTrackSource, @unchecked Sendable {
   private let lock = NSLock()
   private var stops = 0
   private var returned = false
+  private var listened = 0
 
   init(finish: Finish = .immediate) { self.finish = finish }
 
   var stopCount: Int { lock.withLock { stops } }
   var finishedReturned: Bool { lock.withLock { returned } }
+  var listenerDrains: Int { lock.withLock { listened } }
   var callbacks: Int { 0 }
 
   func openFinish() { gate.open() }
@@ -167,6 +171,11 @@ private final class StubTrack: MeetingTrackSource, @unchecked Sendable {
   }
 
   func drain() -> TrackDrain { TrackDrain() }
+
+  func drainListener() -> TrackDrain {
+    lock.withLock { listened += 1 }
+    return TrackDrain(runs: Self.heard)
+  }
 }
 
 private final class KeySource: @unchecked Sendable {
@@ -198,11 +207,17 @@ private final class KeySource: @unchecked Sendable {
 private final class PowerSpy: @unchecked Sendable {
   private let lock = NSLock()
   private var released = 0
+  private var onWillSleep: (@Sendable () async -> Void)?
 
   var releases: Int { lock.withLock { released } }
 
-  func hold() -> MeetingPowerHold {
-    .held(release: { [self] in lock.withLock { released += 1 } })
+  func hold(onWillSleep: @escaping @Sendable () async -> Void) -> MeetingPowerHold {
+    lock.withLock { self.onWillSleep = onWillSleep }
+    return .held(release: { [self] in lock.withLock { released += 1 } })
+  }
+
+  func sleep() async {
+    await lock.withLock { onWillSleep }?()
   }
 }
 
@@ -363,7 +378,10 @@ private final class Rig {
   let ticks = ManualSleeper()
   let fanout = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
   let passes = PassProbe()
+  let hooks: SpyHooks?
   var spoken: [String] = []
+  var holdsSystems = true
+  private(set) weak var lastSystem: StubTrack?
   let root: URL
   let store: MeetingStore
   let log: DiagnosticLog
@@ -376,19 +394,30 @@ private final class Rig {
   var mic: StubTrack { mics[0] }
   var system: StubTrack { systems[0] }
 
-  lazy var meetings = Meetings(
-    diagnosticLog: { [log] in log },
-    status: MeetingStatusModel(announce: { [weak self] in self?.spoken.append($0) }),
-    makeDependencies: { [weak self] log, recover in
+  lazy var meetings: Meetings = {
+    let status = MeetingStatusModel(announce: { [weak self] in self?.spoken.append($0) })
+    let make: Meetings.MakeDependencies = { [weak self] log, recover in
       self?.dependencies(log: log, recover: recover)
-    },
-    sleep: { [quit] in try await quit.sleep(for: $0) },
-    transcription: passes.parts(store: store))
+    }
+    let sleep: @Sendable (Duration) async throws -> Void = { [quit] in
+      try await quit.sleep(for: $0)
+    }
+    let parts = passes.parts(store: store)
+    guard let hooks else {
+      return Meetings(
+        diagnosticLog: { [log] in log }, status: status, makeDependencies: make, sleep: sleep,
+        transcription: parts)
+    }
+    return Meetings(
+      diagnosticLog: { [log] in log }, status: status, makeDependencies: make, sleep: sleep,
+      transcription: parts, subtitles: hooks)
+  }()
 
-  init(key: KeySource = KeySource(), systemFinish: StubTrack.Finish...) {
+  init(key: KeySource = KeySource(), hooks: SpyHooks? = nil, systemFinish: StubTrack.Finish...) {
     let temporary = FileManager.default.temporaryDirectory
       .appendingPathComponent("vocula-meetings-\(UUID().uuidString)", isDirectory: true)
     self.key = key
+    self.hooks = hooks
     self.temporary = temporary
     systemFinishes = systemFinish
     root = temporary.appendingPathComponent("Meetings", isDirectory: true)
@@ -430,11 +459,12 @@ private final class Rig {
     let system = StubTrack(
       finish: mics.count < systemFinishes.count ? systemFinishes[mics.count] : .immediate)
     mics.append(mic)
-    systems.append(system)
+    if holdsSystems { systems.append(system) }
+    lastSystem = system
     let (key, power, ticks) = (key, power, ticks)
     return MeetingRecorder.Dependencies(
       store: store, cipher: { try key.cipher() }, makeMicrophone: { _ in mic },
-      makeSystemAudio: { system }, holdPower: { _ in power.hold() },
+      makeSystemAudio: { system }, holdPower: { power.hold(onWillSleep: $0) },
       watchDeviceList: { _ in nil }, now: { 1_000 }, sleep: { try await ticks.sleep(for: $0) },
       wallClock: { Date(timeIntervalSinceReferenceDate: 800_000_000) }, publish: { _ in },
       ended: {}, log: log, recover: recover)
@@ -1324,5 +1354,163 @@ struct MeetingsTests {
     let headers = await rig.headers()
     #expect(headers.map(\.state) == [.recorded, .recorded])
     #expect(Set(headers.compactMap(\.endedBy)) == [.stopped, .quit])
+  }
+}
+
+@MainActor
+private final class SpyHooks: SubtitleMeetingHooks {
+  var events: [SubtitleLifecycle.Event] = []
+  var warnings: [[MeetingWarning]] = []
+  var handed: [StreamFanout<DictationSignal>] = []
+  var onEvent: (SubtitleLifecycle.Event) -> Void = { _ in }
+  private var drain: (@Sendable () -> [MeetingRun])?
+
+  func recordingEdge(_ event: SubtitleLifecycle.Event) {
+    events.append(event)
+    onEvent(event)
+  }
+
+  func warningsChanged(_ warnings: [MeetingWarning]) { self.warnings.append(warnings) }
+
+  func pipelineStarted(_ signals: StreamFanout<DictationSignal>) { handed.append(signals) }
+
+  func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun]) { self.drain = drain }
+
+  func drained() -> [MeetingRun]? { drain?() }
+}
+
+@MainActor
+@Suite("Meetings tell subtitles what happened and change nothing else", .timeLimit(.minutes(1)))
+struct MeetingSubtitleHookTests {
+  @Test func aRecordingWithInertSubtitlesBehavesAsBefore() async throws {
+    let rig = Rig()
+    rig.meetings.pipelineStarted(rig.fanout)
+    try await rig.record()
+    #expect(rig.fanout.subscriberCount == 1)
+    await finishes(rig.meetings.toggle())
+    #expect(rig.fanout.subscriberCount == 0)
+  }
+
+  @Test func aStartForwardsRecordingStarted() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    #expect(hooks.events == [.recordingStarted])
+    await finishes(rig.meetings.toggle())
+  }
+
+  @Test func toggleStopForwardsRecordingEnded() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    let stop = rig.meetings.toggle()
+    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    await finishes(stop)
+    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+  }
+
+  @Test func theRecordersFinalPublishForwardsRecordingEnded() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    rig.meetings.apply(MeetingStatus(notice: .autoStopped), of: 1)
+    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    await finishes(rig.meetings.toggle())
+    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+  }
+
+  @Test func sleepForwardsRecordingEnded() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    await rig.power.sleep()
+    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    await finishes(rig.meetings.stopping)
+  }
+
+  @Test func quitForwardsRecordingEnded() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    await rig.meetings.stopForTermination()
+    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+  }
+
+  @Test func aRefusedStartForwardsNothing() async {
+    let hooks = SpyHooks()
+    let rig = Rig(key: KeySource(failure: .failed(step: "key", code: -25308)), hooks: hooks)
+    await finishes(rig.meetings.toggle())
+    await finishes(rig.meetings.stopping)
+    #expect(hooks.events.isEmpty)
+    #expect(hooks.warnings.isEmpty)
+    #expect(hooks.drained() == [])
+  }
+
+  @Test func warningsAreForwarded() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    rig.meetings.apply(
+      MeetingStatus(
+        isRecording: true, startedAt: rig.meetings.status.startedAt, warnings: [.noSystemAudio]),
+      of: 1)
+    #expect(hooks.warnings == [[.noSystemAudio]])
+    await finishes(rig.meetings.toggle())
+    #expect(hooks.warnings == [[.noSystemAudio], []])
+  }
+
+  @Test func pipelineStartedHandsOverTheSignals() {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    rig.meetings.pipelineStarted(rig.fanout)
+    #expect(hooks.handed.count == 1)
+    #expect(hooks.handed.first === rig.fanout)
+    #expect(rig.fanout.subscriberCount == 0)
+  }
+
+  @Test func theListenerIsReadFromTheRecordersTap() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    #expect(hooks.drained() == StubTrack.heard)
+    #expect(rig.system.listenerDrains == 1)
+    #expect(rig.mic.listenerDrains == 0)
+    await finishes(rig.meetings.toggle())
+  }
+
+  @Test func aDrainBeforeTheTapExistsIsEmpty() async {
+    let hooks = SpyHooks()
+    let rig = Rig(key: KeySource(gated: true), hooks: hooks)
+    _ = rig.meetings
+    #expect(hooks.drained() == [])
+    let start = rig.meetings.toggle()
+    await rig.key.called.wait()
+    #expect(hooks.drained() == [])
+    rig.key.open()
+    await finishes(start)
+    await finishes(rig.meetings.toggle())
+  }
+
+  @Test func aStopBetweenThePublishAndTheTapLeavesTheBoxEmpty() async {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    hooks.onEvent = { [weak rig] in
+      if $0 == .recordingStarted { rig?.meetings.toggle() }
+    }
+    await finishes(rig.meetings.toggle())
+    await finishes(rig.meetings.stopping)
+    #expect(hooks.drained() == [])
+    #expect(rig.system.listenerDrains == 0)
+  }
+
+  @Test func theTapIsReleasedAfterTheMeeting() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    rig.holdsSystems = false
+    try await rig.record()
+    #expect(rig.lastSystem != nil)
+    await finishes(rig.meetings.toggle())
+    #expect(hooks.drained() == [])
+    #expect(rig.lastSystem == nil)
   }
 }

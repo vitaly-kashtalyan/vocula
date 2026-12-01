@@ -13,6 +13,8 @@ final class Meetings {
   private let diagnosticLog: @MainActor () -> DiagnosticLog?
   private let makeDependencies: MakeDependencies
   private let sleep: @Sendable (Duration) async throws -> Void
+  private let subtitles: any SubtitleMeetingHooks
+  private let listener = SubtitleListenerBox()
   private var meetingSwitch = MeetingSwitch()
   private var concluded: Int?
   private var recorder: MeetingRecorder?
@@ -36,14 +38,17 @@ final class Meetings {
     status: MeetingStatusModel = MeetingStatusModel(),
     makeDependencies: @escaping MakeDependencies = { Meetings.live(log: $0, recover: $1) },
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-    transcription: MeetingTranscriptionParts = .live
+    transcription: MeetingTranscriptionParts = .live,
+    subtitles: any SubtitleMeetingHooks = InertSubtitles()
   ) {
     self.diagnosticLog = diagnosticLog
     self.status = status
     self.makeDependencies = makeDependencies
     self.sleep = sleep
+    self.subtitles = subtitles
     parts = transcription
     playback = MeetingPlayback(load: transcription.playable, makePlayer: transcription.makePlayer)
+    subtitles.listenerReady { [listener] in listener.drain() }
   }
 
   var holdsAMeeting: Bool { recorder != nil || follower != nil }
@@ -53,16 +58,23 @@ final class Meetings {
     switch meetingSwitch.pressed() {
     case .ignore:
       return nil
-    case .stop:
-      status.update(MeetingStatus())
-      release()
+    case .stop(let meeting):
+      updateStatus(MeetingStatus())
+      release(meeting)
       return stopping
     case .start(let meeting, let recover):
       playback.stop()
-      status.update(MeetingStatus())
+      updateStatus(MeetingStatus())
       guard var dependencies = makeDependencies(diagnosticLog(), recover) else {
         _ = meetingSwitch.ended(meeting)
         return nil
+      }
+      listener.begin(meeting: meeting)
+      let makeSystemAudio = dependencies.makeSystemAudio
+      dependencies.makeSystemAudio = { [listener] in
+        let source = makeSystemAudio()
+        if let tap = source as? any SubtitleListenerSource { listener.set(tap, for: meeting) }
+        return source
       }
       dependencies.publish = { [weak self] in await self?.apply($0, of: meeting) }
       dependencies.ended = { [weak self] in await self?.ended(meeting) }
@@ -177,7 +189,7 @@ final class Meetings {
     }
     let started = new.isRecording && !status.isRecording
     if new.isRecording { meetingSwitch.began(meeting) } else { concluded = meeting }
-    status.update(new)
+    updateStatus(new)
     guard started else { return }
     requestListing()
     parts.fetchDiarizer(diagnosticLog(), { [weak self] in self?.status.update(speakerModel: $0) }) {
@@ -289,6 +301,7 @@ final class Meetings {
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {
     self.signals = signals
     follow(signals)
+    subtitles.pipelineStarted(signals)
   }
 
   func stopForTermination() async {
@@ -336,7 +349,17 @@ final class Meetings {
   }
 
   private func ended(_ meeting: Int) {
-    if meetingSwitch.ended(meeting) { release() }
+    if meetingSwitch.ended(meeting) { release(meeting) }
+  }
+
+  private func updateStatus(_ new: MeetingStatus) {
+    let wasRecording = status.isRecording
+    let warnings = status.warnings
+    status.update(new)
+    if new.warnings != warnings { subtitles.warningsChanged(new.warnings) }
+    if let edge = SubtitleLifecycle.edge(wasRecording: wasRecording, isRecording: new.isRecording) {
+      subtitles.recordingEdge(edge)
+    }
   }
 
   private func follow(_ signals: StreamFanout<DictationSignal>) {
@@ -346,7 +369,8 @@ final class Meetings {
     follower = Task { await recorder.follow(stream) }
   }
 
-  private func release() {
+  private func release(_ meeting: Int) {
+    listener.clear(meeting: meeting)
     let recorder = recorder
     let follower = follower
     let previous = stopping
@@ -429,4 +453,11 @@ final class Meetings {
     lastListingFailure = outcome.isUnreadable ? outcome : nil
     status.update(listing: outcome)
   }
+}
+
+private final class InertSubtitles: SubtitleMeetingHooks {
+  func recordingEdge(_ event: SubtitleLifecycle.Event) {}
+  func warningsChanged(_ warnings: [MeetingWarning]) {}
+  func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {}
+  func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun]) {}
 }
