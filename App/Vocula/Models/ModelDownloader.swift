@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import VoculaKit
 
 enum ModelDownloadError: LocalizedError {
@@ -59,6 +60,7 @@ final class ModelDownloader: NSObject, ObservableObject {
   private let isSecondCopy: Bool
 
   static let automaticRetries = 3
+  static let claims = Mutex<Set<ModelID>>([])
 
   init(
     store: ModelStore, requiredModels: @escaping @Sendable () -> [ModelID],
@@ -136,11 +138,12 @@ final class ModelDownloader: NSObject, ObservableObject {
 
   private func spaceRefusal(for ids: [ModelID]) async -> String? {
     let store = self.store
+    let claimed = Self.claims.withLock { $0 }
     let verdict = await Task.detached(priority: .utility) {
       // Before the verdict, not after: a quit during ditto leaves a staging
       // directory larger than the archive, and refusing for want of room while
       // holding it is a refusal nothing inside the app can lift.
-      for id in ids {
+      for id in ids where !claimed.contains(id) {
         guard let unpacked = store.descriptor(for: id).unpacked else { continue }
         try? FileManager.default.removeItem(
           at: store.directory.appendingPathComponent("\(unpacked).unpacking"))
@@ -275,11 +278,12 @@ final class ModelDownloader: NSObject, ObservableObject {
   }
 
   private func perform(_ id: ModelID, over session: URLSession) async throws -> Bool {
-    guard !isDownloading else { return false }
+    guard !isDownloading, Self.claims.withLock({ $0.insert(id).inserted }) else { return false }
     let store = self.store
     isDownloading = true
     defer {
       isDownloading = false
+      Self.claims.withLock { _ = $0.remove(id) }
       if current == id {
         current = nil
         task = nil

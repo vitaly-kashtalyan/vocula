@@ -53,11 +53,11 @@ private func fields(_ detail: String) -> Set<String> {
 }
 
 private func descriptor(
-  sha256: String, byteSize: Int64,
+  id: ModelID = .largeV3Turbo, sha256: String, byteSize: Int64,
   remoteURL: URL = URL(string: "https://test.invalid/model.bin")!
 ) -> ModelDescriptor {
   ModelDescriptor(
-    id: .largeV3Turbo, family: .whisper, fileName: "test-model.bin",
+    id: id, family: .whisper, fileName: "test-model.bin",
     remoteURL: remoteURL,
     sha256: sha256, byteSize: byteSize,
     version: "test", licence: "test", displayName: "Test model", unpacked: nil, contents: [])
@@ -115,12 +115,17 @@ struct ModelDownloaderTests {
     let store = ModelStore(
       directory: directory, fileSystem: SystemModelFileSystem(),
       manifest: [pinned])
+    return (makeDownloader(for: store, isWanted: isWanted), store, directory)
+  }
+
+  private func makeDownloader(
+    for store: ModelStore, isWanted: @escaping (ModelID) -> Bool = { _ in true }
+  ) -> ModelDownloader {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [StubProtocol.self]
-    let downloader = ModelDownloader(
+    return ModelDownloader(
       store: store, requiredModels: { [.largeV3Turbo] },
       configuration: configuration, isWanted: isWanted, isSecondCopy: false)
-    return (downloader, store, directory)
   }
 
   @Test("a download that matches its pin lands in the models directory, ready")
@@ -676,6 +681,87 @@ struct ModelDownloaderTests {
 
     downloader.cancel()
     await #expect(throws: CancellationError.self) { _ = try await first.value }
+  }
+
+  @Test(
+    "a second instance neither fetches a model another one is fetching nor touches its files",
+    .timeLimit(.minutes(1)))
+  func aSecondInstanceDoesNotFetchAClaimedModel() async throws {
+    StubProtocol.status = 200
+    StubProtocol.hangs = true
+    defer { StubProtocol.hangs = false }
+    let url = uniqueURL()
+    let (zip, model) = try archiveFixture(remoteURL: url)
+    let (first, store, directory) = makeDownloader(pinned: model)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let second = makeDownloader(for: store)
+
+    let fetch = Task { try await first.download(.largeV3Turbo) }
+    try await waitForTheTransfer(to: url)
+    StubProtocol.hangs = false
+    StubProtocol.body = zip
+    let staging = store.directory.appendingPathComponent(
+      "test-archive.unpacking", isDirectory: true)
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+    let progress = first.fraction
+
+    #expect(await second.downloadOne(.largeV3Turbo) == false)
+    #expect(StubProtocol.requests(for: url) == 1)
+    #expect(FileManager.default.fileExists(atPath: staging.path))
+    #expect(second.fraction[.largeV3Turbo] == nil)
+    #expect(second.lastError == nil)
+    #expect(first.fraction == progress)
+
+    first.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await fetch.value }
+  }
+
+  @Test("two instances fetch two different models at once", .timeLimit(.minutes(1)))
+  func twoInstancesFetchDifferentModels() async throws {
+    StubProtocol.status = 200
+    StubProtocol.body = payload
+    StubProtocol.hangs = true
+    defer { StubProtocol.hangs = false }
+    let firstURL = uniqueURL()
+    let secondURL = uniqueURL()
+    let (first, _, firstDirectory) = makeDownloader(
+      pinned: descriptor(
+        sha256: digest(payload), byteSize: Int64(payload.count), remoteURL: firstURL))
+    defer { try? FileManager.default.removeItem(at: firstDirectory) }
+    let (second, _, secondDirectory) = makeDownloader(
+      pinned: descriptor(
+        id: .parakeetUltra, sha256: digest(payload), byteSize: Int64(payload.count),
+        remoteURL: secondURL))
+    defer { try? FileManager.default.removeItem(at: secondDirectory) }
+
+    let firstFetch = Task { try await first.download(.largeV3Turbo) }
+    try await waitForTheTransfer(to: firstURL)
+    let secondFetch = Task { await second.downloadOne(.parakeetUltra) }
+    try await waitForTheTransfer(to: secondURL)
+
+    first.cancel()
+    second.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await firstFetch.value }
+    #expect(await secondFetch.value == false)
+  }
+
+  @Test("once a fetch ends, another instance may fetch the same model", .timeLimit(.minutes(1)))
+  func theClaimIsReleasedWhenTheFetchEnds() async throws {
+    StubProtocol.status = 500
+    StubProtocol.body = Data()
+    let (first, store, directory) = makeDownloader(
+      pinned: descriptor(
+        sha256: digest(payload), byteSize: Int64(payload.count), remoteURL: uniqueURL()))
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    await #expect(throws: ModelDownloadError.self) {
+      try await first.download(.largeV3Turbo)
+    }
+    StubProtocol.status = 200
+    StubProtocol.body = payload
+
+    #expect(await makeDownloader(for: store).downloadOne(.largeV3Turbo))
+    #expect(store.status(of: .largeV3Turbo) == .ready)
   }
 
   @Test(

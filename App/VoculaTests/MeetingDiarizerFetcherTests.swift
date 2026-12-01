@@ -84,6 +84,8 @@ struct MeetingDiarizerFetcherTests {
     fetcher.fetch(log: nil, progress: { _ in }) {}
     #expect(DiarizerStub.requests == 1)
     #expect(fetcher.running != nil)
+    fetcher.downloader.cancel()
+    await fetcher.running?.value
   }
 
   @Test func aFailedFetchIsDiagnosed() async throws {
