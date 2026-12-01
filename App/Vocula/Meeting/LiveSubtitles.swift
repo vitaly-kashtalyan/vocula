@@ -22,6 +22,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var identifiers: @Sendable () async -> [String]
     var detect: @Sendable (String) -> String?
     var preferredLanguages: @MainActor () -> [String]
+    var interfaceLocale: @MainActor () -> Locale = { .interface }
     var sleep: @Sendable (Duration) async throws -> Void
     var now: @Sendable () -> UInt64
     var showPanel: @MainActor (LiveSubtitles) -> Void
@@ -86,6 +87,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   var yieldsToDictation: Bool { sharedYield.isActive(at: environment.now()) }
+
+  var interfaceLocale: Locale { environment.interfaceLocale() }
 
   func setSwitch(_ on: Bool) { handle(.switchSet(on)) }
 
@@ -292,6 +295,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 extension LiveSubtitles.Environment {
   static func live(
     downloader: ModelDownloader, store: ModelStore,
+    panel: @escaping @MainActor () -> SubtitlesPanel?,
     log: @escaping @MainActor () -> DiagnosticLog?
   ) -> Self {
     let translator = SubtitleTranslator()
@@ -318,7 +322,7 @@ extension LiveSubtitles.Environment {
       detect: { SubtitleDetector.detect($0) },
       preferredLanguages: { VoculaAppDelegate.systemLanguages },
       sleep: { try await Task.sleep(for: $0) }, now: { Meetings.hostNanos() },
-      showPanel: { _ in }, hidePanel: {}, log: log)
+      showPanel: { panel()?.show($0) }, hidePanel: { panel()?.hide() }, log: log)
   }
 }
 

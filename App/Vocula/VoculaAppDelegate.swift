@@ -7,6 +7,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   let updater = UpdaterController()
   let downloader: ModelDownloader
   private(set) var subtitlesDownloader: ModelDownloader?
+  private lazy var subtitlesPanel = SubtitlesPanel(isSecondCopy: Self.isSecondCopy)
   lazy var coordinator = AppCoordinator(menu: menu)
   let settingsNavigation = SettingsNavigationModel()
   private var _historyModel: HistoryWindowModel?
@@ -133,6 +134,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
     self.subtitlesDownloader = subtitlesDownloader
     var environment = LiveSubtitles.Environment.live(
       downloader: subtitlesDownloader, store: store,
+      panel: { [weak self] in self?.subtitlesPanel },
       log: { [weak self] in self?.coordinator.diagnosticLog })
     environment.fetch = Self.reachingDictation(
       environment.fetch,
