@@ -746,11 +746,9 @@ struct LiveSubtitlesChoiceTests {
     let subtitles = rig.subtitles()
     let picked = await subtitles.choose(
       SubtitleChoice(source: .language(english), target: german))
-    #expect(picked?.0 == english)
-    #expect(picked?.1 == german)
+    #expect(picked == SubtitlePair(source: english, target: german))
     let detected = await subtitles.choose(SubtitleChoice(source: .detect, target: german))
-    #expect(detected?.0 == english)
-    #expect(detected?.1 == german)
+    #expect(detected == SubtitlePair(source: english, target: german))
     #expect(
       await subtitles.choose(SubtitleChoice(source: .language(english), target: russian)) == nil)
     #expect(await subtitles.choose(SubtitleChoice(source: .language(english), target: nil)) == nil)
@@ -844,7 +842,7 @@ struct LiveSubtitlesChoiceTests {
     let first = subtitles.pick(SubtitleChoice(source: .language(english), target: german))
     let second = subtitles.pick(SubtitleChoice(source: .language(english), target: russian))
     #expect(await first.value == nil)
-    #expect(await second.value?.1 == russian)
+    #expect(await second.value?.target == russian)
     #expect(subtitles.choice.target == russian)
   }
 

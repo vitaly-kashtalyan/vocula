@@ -3,17 +3,12 @@
 import VoculaKit
 
 actor SubtitleTranslator {
-  private struct Pair: Hashable {
-    let source: SubtitleLanguage
-    let target: SubtitleLanguage
-  }
-
-  private var sessions: [Pair: TranslationSession] = [:]
+  private var sessions: [SubtitlePair: TranslationSession] = [:]
 
   func translate(_ text: String, from source: SubtitleLanguage, to target: SubtitleLanguage)
     async throws -> String
   {
-    let pair = Pair(source: source, target: target)
+    let pair = SubtitlePair(source: source, target: target)
     let session =
       sessions[pair]
       ?? TranslationSession(installedSource: Self.language(source), target: Self.language(target))
@@ -35,7 +30,7 @@ actor SubtitleTranslator {
   }
 
   func discard(from source: SubtitleLanguage, to target: SubtitleLanguage) {
-    sessions.removeValue(forKey: Pair(source: source, target: target))?.cancel()
+    sessions.removeValue(forKey: SubtitlePair(source: source, target: target))?.cancel()
   }
 
   func discardAll() {

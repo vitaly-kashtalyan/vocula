@@ -147,8 +147,8 @@ import Testing
   @Test func aPromptOnlyForAPickedSupportedPair() {
     let choice = SubtitleChoice(source: .language(language("de")), target: language("ru"))
     let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
-    #expect(pair?.0.identifier == "de")
-    #expect(pair?.1.identifier == "ru")
+    #expect(pair?.source.identifier == "de")
+    #expect(pair?.target.identifier == "ru")
     #expect(SubtitleLanguages.promptPair(for: choice, status: .supported, picked: false) == nil)
     #expect(SubtitleLanguages.promptPair(for: choice, status: .installed, picked: true) == nil)
     #expect(SubtitleLanguages.promptPair(for: choice, status: .unsupported, picked: true) == nil)
@@ -159,8 +159,7 @@ import Testing
   @Test func promptPairUsesEnglishForDetect() {
     let choice = SubtitleChoice(source: .detect, target: language("ja"))
     let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
-    #expect(pair?.0 == SubtitleLanguages.english)
-    #expect(pair?.1.identifier == "ja")
+    #expect(pair == SubtitlePair(source: SubtitleLanguages.english, target: language("ja")))
   }
 
   @Test func aChoiceRoundTrips() {

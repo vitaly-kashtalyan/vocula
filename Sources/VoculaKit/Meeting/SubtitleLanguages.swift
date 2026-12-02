@@ -48,6 +48,33 @@ public struct SubtitleChoice: Equatable, Sendable {
   }
 }
 
+public struct SubtitlePair: Hashable, Sendable {
+  private static let availabilityBound: Duration = .seconds(1)
+
+  public let source: SubtitleLanguage
+  public let target: SubtitleLanguage
+
+  public init(source: SubtitleLanguage, target: SubtitleLanguage) {
+    self.source = source
+    self.target = target
+  }
+
+  public func availability(
+    reading status:
+      @escaping @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?,
+    sleep: @escaping @Sendable (Duration) async throws -> Void,
+    otherwise fallback: SubtitleAvailability? = nil
+  ) async -> SubtitleAvailability? {
+    let (source, target) = (source, target)
+    let read = Task { await status(source, target) }
+    guard await MeetingBound.wait(for: read, atMost: Self.availabilityBound, sleep: sleep) else {
+      read.cancel()
+      return fallback
+    }
+    return await read.value
+  }
+}
+
 public enum SubtitleLanguages {
   public static let english = SubtitleLanguage(identifier: "en")!
   public static let undetectable: Set<String> = ["et", "lt", "lv", "mt", "sl"]
@@ -122,11 +149,11 @@ public enum SubtitleLanguages {
 
   public static func promptPair(
     for choice: SubtitleChoice, status: SubtitleAvailability, picked: Bool
-  ) -> (SubtitleLanguage, SubtitleLanguage)? {
+  ) -> SubtitlePair? {
     guard picked, status == .supported, let target = choice.target else { return nil }
     switch choice.source {
-    case .language(let source): return (source, target)
-    case .detect: return (english, target)
+    case .language(let source): return SubtitlePair(source: source, target: target)
+    case .detect: return SubtitlePair(source: english, target: target)
     }
   }
 

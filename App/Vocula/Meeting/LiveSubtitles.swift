@@ -58,7 +58,6 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private static let modelPoll: Duration = .seconds(1)
-  private static let statusBound: Duration = .seconds(1)
 
   private(set) var switchOn = false
   private(set) var running = false
@@ -84,7 +83,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var subtitler: LiveSubtitler?
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
-  @ObservationIgnored private var picking: Task<(SubtitleLanguage, SubtitleLanguage)?, Never>?
+  @ObservationIgnored private var picking: Task<SubtitlePair?, Never>?
   @ObservationIgnored private var announcements = SubtitleAnnouncements()
   @ObservationIgnored private var installed = false
   @ObservationIgnored private var failures = SubtitleFailures()
@@ -118,7 +117,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   func panelClosedByUser() { handle(.panelClosed) }
 
-  func pick(_ choice: SubtitleChoice) -> Task<(SubtitleLanguage, SubtitleLanguage)?, Never> {
+  func pick(_ choice: SubtitleChoice) -> Task<SubtitlePair?, Never> {
     picking?.cancel()
     let picked = Task {
       let pair = await choose(choice)
@@ -133,7 +132,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     logFailure(.prepare, code: SubtitleFailures.code(of: error))
   }
 
-  func choose(_ choice: SubtitleChoice) async -> (SubtitleLanguage, SubtitleLanguage)? {
+  func choose(_ choice: SubtitleChoice) async -> SubtitlePair? {
     let previous = self.choice
     self.choice = choice
     var changed: [String: Any] = [:]
@@ -145,12 +144,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     }
     store(changed)
     await subtitler?.choose(choice)
-    guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
-    else { return nil }
-    let status = environment.status
-    let read = Task { await status(pair.0, pair.1) }
-    guard await MeetingBound.wait(for: read, atMost: Self.statusBound, sleep: environment.sleep),
-      let status = await read.value
+    guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true),
+      let status = await pair.availability(reading: environment.status, sleep: environment.sleep)
     else { return nil }
     return SubtitleLanguages.promptPair(for: choice, status: status, picked: true)
   }

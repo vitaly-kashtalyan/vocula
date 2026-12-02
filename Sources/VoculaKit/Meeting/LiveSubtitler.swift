@@ -67,13 +67,7 @@ public actor LiveSubtitler {
     }
   }
 
-  private struct Pair: Hashable {
-    let source: SubtitleLanguage
-    let target: SubtitleLanguage
-  }
-
   private static let cadence: Duration = .milliseconds(300)
-  private static let statusBound: Duration = .seconds(1)
   private static let translationBound: Duration = .seconds(3)
 
   private let deps: Dependencies
@@ -84,7 +78,7 @@ public actor LiveSubtitler {
   private var pending = false
   private var nextLine = 0
   private var lastDetected: String?
-  private var lastStatus: [Pair: SubtitleAvailability] = [:]
+  private var lastStatus: [SubtitlePair: SubtitleAvailability] = [:]
 
   public init(_ dependencies: Dependencies, choice: SubtitleChoice) {
     deps = dependencies
@@ -165,7 +159,7 @@ public actor LiveSubtitler {
       await deps.publish(.needsTranslationLanguage(false))
       return (text, nil)
     }
-    let pair = Pair(source: source, target: target)
+    let pair = SubtitlePair(source: source, target: target)
     let status = await availability(of: pair)
     await deps.publish(.needsTranslationLanguage(status == .supported))
     guard let status else { return (text, .couldNotTranslate) }
@@ -184,19 +178,16 @@ public actor LiveSubtitler {
     return code
   }
 
-  private func availability(of pair: Pair) async -> SubtitleAvailability? {
-    let status = deps.status
-    let read = Task { await status(pair.source, pair.target) }
-    guard await MeetingBound.wait(for: read, atMost: Self.statusBound, sleep: deps.sleep) else {
-      read.cancel()
-      return lastStatus[pair]
-    }
-    let answer = await read.value
+  private func availability(of pair: SubtitlePair) async -> SubtitleAvailability? {
+    let answer = await pair.availability(
+      reading: deps.status, sleep: deps.sleep, otherwise: lastStatus[pair])
     lastStatus[pair] = answer
     return answer
   }
 
-  private func translation(of text: String, _ pair: Pair) async -> (String, SubtitleMarker?)? {
+  private func translation(of text: String, _ pair: SubtitlePair) async -> (
+    String, SubtitleMarker?
+  )? {
     let translate = deps.translate
     let work = Task { () -> Result<String, any Error> in
       do { return .success(try await translate(text, pair.source, pair.target)) } catch {
