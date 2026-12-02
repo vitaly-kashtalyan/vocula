@@ -101,6 +101,7 @@ private struct SubtitlesFooter: View {
       }
       .fixedSize()
       .accessibilityIdentifier("subtitles.source")
+      .accessibilityLabel(Text(MenuCopy.subtitlesSourceLabel))
       Picker(MenuCopy.subtitlesTargetLabel, selection: target) {
         Text(MenuCopy.subtitlesDontTranslate).tag(SubtitleLanguage?.none)
         Divider()
@@ -110,6 +111,7 @@ private struct SubtitlesFooter: View {
       }
       .fixedSize()
       .accessibilityIdentifier("subtitles.target")
+      .accessibilityLabel(Text(MenuCopy.subtitlesTargetLabel))
     }
     .controlSize(.small)
     .padding(.horizontal, 14)
