@@ -285,9 +285,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       var action = fetch.next(
         modelReady: environment.modelReady(), downloaderBusy: environment.claimedElsewhere())
       if action == .fetch {
-        let progress = environment.followFetch { [weak self] in
-          self?.fetch.progress($0, waitingForNetwork: $1)
-        }
+        let progress = environment.followFetch { [weak self] in self?.progressed($0, $1) }
         _ = await environment.fetch()
         progress.cancel()
         guard !Task.isCancelled else { return false }
@@ -305,6 +303,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       do { try await environment.sleep(Self.modelPoll) } catch { return false }
     }
     return false
+  }
+
+  private func progressed(_ fraction: Double?, _ waitingForNetwork: Bool) {
+    var next = fetch
+    next.progress(fraction, waitingForNetwork: waitingForNetwork)
+    if next != fetch { fetch = next }
   }
 
   private func dependencies(_ languages: [SubtitleLanguage], _ generation: Int)

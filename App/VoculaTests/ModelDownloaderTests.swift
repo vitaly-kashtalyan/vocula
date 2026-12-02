@@ -896,6 +896,96 @@ struct ModelDownloaderTests {
     downloader.cancel()
     #expect(await automatic.value == false)
   }
+
+  private func hangingTransfer() async throws -> (ModelDownloader, Task<Bool, any Error>, URL) {
+    StubProtocol.status = 200
+    StubProtocol.body = payload
+    let url = uniqueURL()
+    let (downloader, _, directory) = makeDownloader(
+      pinned: descriptor(sha256: digest(payload), byteSize: Int64(payload.count), remoteURL: url))
+    let transfer = Task { try await downloader.download(.largeV3Turbo) }
+    try await waitForTheTransfer(to: url)
+    return (downloader, transfer, directory)
+  }
+
+  private func written(
+    _ bytes: Int64, of expected: Int64 = 10_000, to downloader: ModelDownloader
+  ) {
+    downloader.urlSession(
+      downloader.session, downloadTask: downloader.session.downloadTask(with: uniqueURL()),
+      didWriteData: 1, totalBytesWritten: bytes, totalBytesExpectedToWrite: expected)
+  }
+
+  @Test(
+    "progress inside one percent, or a wait already over, publishes nothing",
+    .timeLimit(.minutes(1)))
+  func unchangedProgressPublishesNothing() async throws {
+    StubProtocol.hangs = true
+    defer { StubProtocol.hangs = false }
+    let (downloader, transfer, directory) = try await hangingTransfer()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    var changes = 0
+    let watch = downloader.objectWillChange.sink { changes += 1 }
+
+    for bytes in 1...50 { written(Int64(bytes), to: downloader) }
+    downloader.urlSession(
+      downloader.session, task: downloader.session.downloadTask(with: uniqueURL()),
+      didCompleteWithError: nil)
+    written(150, to: downloader)
+    while downloader.fraction[.largeV3Turbo] != 0.015 { await Task.yield() }
+    watch.cancel()
+
+    #expect(changes == 1)
+    downloader.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await transfer.value }
+  }
+
+  @Test(
+    "a transfer of unknown length publishes no fraction yet ends the wait for the network",
+    .timeLimit(.minutes(1)), arguments: [Int64(-1), 0])
+  func anUnknownLengthEndsTheWaitWithoutAFraction(expected: Int64) async throws {
+    StubProtocol.hangs = true
+    defer { StubProtocol.hangs = false }
+    let (downloader, transfer, directory) = try await hangingTransfer()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    var published: [Double?] = []
+    let watch = downloader.$fraction.dropFirst().sink { published.append($0[.largeV3Turbo]) }
+
+    downloader.urlSession(
+      downloader.session,
+      taskIsWaitingForConnectivity: downloader.session.downloadTask(
+        with: uniqueURL()))
+    while !downloader.waitingForConnectivity { await Task.yield() }
+    written(500, of: expected, to: downloader)
+    while downloader.waitingForConnectivity { await Task.yield() }
+    watch.cancel()
+
+    #expect(published.isEmpty)
+    #expect(downloader.fraction[.largeV3Turbo] == 0)
+    downloader.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await transfer.value }
+  }
+
+  @Test(
+    "a known length publishes each new whole percent and nothing in between",
+    .timeLimit(.minutes(1)))
+  func aKnownLengthPublishesEachNewWholePercent() async throws {
+    StubProtocol.hangs = true
+    defer { StubProtocol.hangs = false }
+    let (downloader, transfer, directory) = try await hangingTransfer()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    var published: [Double?] = []
+    let watch = downloader.$fraction.dropFirst().sink { published.append($0[.largeV3Turbo]) }
+
+    for bytes: Int64 in [150, 170, 199, 250, 260] { written(bytes, to: downloader) }
+    while downloader.fraction[.largeV3Turbo] != 0.025 { await Task.yield() }
+    for _ in 0..<100 { await Task.yield() }
+    watch.cancel()
+
+    #expect(published == [0.015, 0.025])
+    downloader.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await transfer.value }
+  }
 }
 
 @MainActor

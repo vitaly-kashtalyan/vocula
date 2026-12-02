@@ -382,6 +382,10 @@ final class ModelDownloader: NSObject, ObservableObject {
     })
   }
 
+  private func setWaitingForConnectivity(_ waiting: Bool) {
+    if waitingForConnectivity != waiting { waitingForConnectivity = waiting }
+  }
+
   func shutdown() {
     session.invalidateAndCancel()
     automaticSession.invalidateAndCancel()
@@ -457,7 +461,7 @@ extension ModelDownloader: URLSessionDownloadDelegate {
       totalBytesExpectedToWrite > 0
       ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : nil
     Task { @MainActor in
-      self.waitingForConnectivity = false
+      self.setWaitingForConnectivity(false)
       guard let value, let id = self.current else { return }
       guard Int(value * 100) != Int((self.fraction[id] ?? -1) * 100) else { return }
       self.fraction[id] = value
@@ -468,7 +472,7 @@ extension ModelDownloader: URLSessionDownloadDelegate {
     _ session: URLSession, task: URLSessionTask,
     didCompleteWithError error: Error?
   ) {
-    Task { @MainActor in self.waitingForConnectivity = false }
+    Task { @MainActor in self.setWaitingForConnectivity(false) }
     guard let error else { return }
     if (error as NSError).code == NSURLErrorCancelled { return }
     let data =
@@ -484,7 +488,7 @@ extension ModelDownloader: URLSessionDownloadDelegate {
   nonisolated func urlSession(
     _ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask
   ) {
-    Task { @MainActor in self.waitingForConnectivity = true }
+    Task { @MainActor in self.setWaitingForConnectivity(true) }
   }
 }
 

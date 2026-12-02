@@ -1,5 +1,7 @@
 import Combine
 import Foundation
+import Observation
+import Synchronization
 import Testing
 
 @testable import Vocula
@@ -458,6 +460,32 @@ struct LiveSubtitlesTests {
     await rig.listen()
     #expect(subtitles.lines.last?.marker == .couldNotTranslate)
     #expect(rig.failures == ["step=translate code=4"])
+    await rig.stop(subtitles)
+  }
+
+  @Test func aRepeatedReportDoesNotRedrawThePanel() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.ready = false
+    rig.holdsFetch = true
+    let subtitles = rig.subtitles()
+    subtitles.recordingEdge(.recordingStarted)
+    await until { rig.watching == 1 }
+    rig.report(0.5)
+    #expect(subtitles.panelLine == .downloading(0.5))
+    let redraws = Mutex(0)
+    withObservationTracking {
+      _ = subtitles.panelLine
+    } onChange: {
+      redraws.withLock { $0 += 1 }
+    }
+    rig.report(0.5)
+    rig.report(0.5, waiting: false)
+    #expect(redraws.withLock { $0 } == 0)
+    rig.report(0.6)
+    #expect(redraws.withLock { $0 } == 1)
+    #expect(subtitles.panelLine == .downloading(0.6))
     await rig.stop(subtitles)
   }
 
