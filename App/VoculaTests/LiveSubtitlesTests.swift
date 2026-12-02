@@ -633,6 +633,57 @@ struct LiveSubtitlesTests {
 }
 
 @MainActor
+@Suite("Live subtitles speak a status once per run", .timeLimit(.minutes(1)))
+struct LiveSubtitlesAnnouncementTests {
+  @Test func aStatusKindThatComesBackIsNotSpokenTwice() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.ready = false
+    rig.holdsFetch = true
+    let subtitles = rig.subtitles()
+    subtitles.recordingEdge(.recordingStarted)
+    await until { rig.fetches == 1 }
+    await until { rig.announced.count == 1 }
+    rig.report(nil, waiting: true)
+    await until { rig.announced.count == 2 }
+    rig.report(0.4)
+    for _ in 0..<100 { await Task.yield() }
+    let downloading = String(localized: MenuCopy.downloading(0))
+    let waiting = String(localized: MenuCopy.subtitlesWaitingForNetwork)
+    #expect(rig.announced == [downloading, waiting])
+    await rig.stop(subtitles)
+    subtitles.recordingEdge(.recordingStarted)
+    await until { rig.fetches == 2 }
+    await until { rig.announced.count >= 3 }
+    #expect(rig.announced == [downloading, waiting, downloading])
+    await rig.stop(subtitles)
+  }
+
+  @Test func theFooterIsSpokenOncePerRun() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.probe.with { $0.statuses = ["en>de": .supported] }
+    let subtitles = rig.subtitles()
+    subtitles.recordingEdge(.recordingStarted)
+    await rig.untilSleeping()
+    _ = await subtitles.choose(
+      SubtitleChoice(
+        source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "de")))
+    for (text, status) in [("One.", true), ("Two.", false), ("Three.", true)] {
+      rig.probe.with { $0.statuses = ["en>de": status ? .supported : .installed] }
+      rig.probe.say(text)
+      await rig.listen()
+      #expect(subtitles.footer == status)
+    }
+    for _ in 0..<100 { await Task.yield() }
+    #expect(rig.announced == [String(localized: MenuCopy.subtitlesNeedsLanguage)])
+    await rig.stop(subtitles)
+  }
+}
+
+@MainActor
 @Suite("Live subtitles remember the switch and the languages", .timeLimit(.minutes(1)))
 struct LiveSubtitlesChoiceTests {
   private let english = SubtitleLanguages.english

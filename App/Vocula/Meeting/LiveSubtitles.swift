@@ -85,7 +85,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private var subtitler: LiveSubtitler?
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
   @ObservationIgnored private var picking: Task<(SubtitleLanguage, SubtitleLanguage)?, Never>?
-  @ObservationIgnored private var shownLine = SubtitlePanelLine.none
+  @ObservationIgnored private var announcements = SubtitleAnnouncements()
   @ObservationIgnored private var installed = false
   @ObservationIgnored private var failures = SubtitleFailures()
   @ObservationIgnored private var watchesLine = false
@@ -244,6 +244,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     footer = false
     fetch = SubtitleModelFetch()
     failures = SubtitleFailures()
+    announcements = SubtitleAnnouncements()
     sharedYield = SharedYield()
     follow()
     let previous = run
@@ -349,21 +350,22 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private func announceLineChanges() {
-    let line = withObservationTracking {
-      panelLine
+    let (line, footerShown) = withObservationTracking {
+      (panelLine, footer)
     } onChange: { [weak self] in
       Task { @MainActor in self?.announceLineChanges() }
     }
-    defer { shownLine = line }
-    guard lifecycle.panelOpen, line.announces, Self.kind(of: line) != Self.kind(of: shownLine),
-      let spoken = MenuCopy.subtitlesLine(line)
-    else { return }
-    environment.announce(String(localized: spoken))
+    guard lifecycle.panelOpen else { return }
+    for speech in announcements.speak(line, footer: footerShown) {
+      if let spoken = Self.spoken(speech) { environment.announce(String(localized: spoken)) }
+    }
   }
 
-  private static func kind(of line: SubtitlePanelLine) -> SubtitlePanelLine {
-    if case .downloading = line { return .downloading(0) }
-    return line
+  private static func spoken(_ speech: SubtitleAnnouncements.Speech) -> LocalizedStringResource? {
+    switch speech {
+    case .line(let line): MenuCopy.subtitlesLine(line)
+    case .footer: MenuCopy.subtitlesNeedsLanguage
+    }
   }
 
   private func receive(_ update: SubtitleUpdate, from generation: Int) {
