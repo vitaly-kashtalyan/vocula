@@ -30,12 +30,7 @@ public struct SubtitleFailures: Sendable {
   public var cannotRecognise: Bool { failedPasses >= Self.troubleAfter }
 
   public static func code(of error: any Error) -> Int {
-    switch error {
-    case MeetingFailure.failed(_, let code): return Int(code)
-    case MeetingStoreError.failed(_, let code): return code
-    default:
-      let bridged = error as NSError
-      return codedDomains.contains(bridged.domain) ? bridged.code : 0
-    }
+    let bridged = error as NSError
+    return codedDomains.contains(bridged.domain) ? bridged.code : MeetingFailure.code(of: error)
   }
 }
