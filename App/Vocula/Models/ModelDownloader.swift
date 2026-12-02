@@ -223,9 +223,8 @@ final class ModelDownloader: NSObject, ObservableObject {
   func downloadOne(_ id: ModelID) async -> Bool {
     lastError = nil
     await refreshStatuses()
-    guard statuses[id] != .ready, !isDownloading, claims.claim(id, by: self) else { return false }
-    defer { claims.release(id, by: self) }
-    if let refusal = await spaceRefusal(for: [id], cleaning: [id]) {
+    guard statuses[id] != .ready, !isDownloading, !claims.isClaimed(id) else { return false }
+    if let refusal = await spaceRefusal(for: [id], cleaning: unclaimed([id])) {
       lastError = refusal
       return false
     }
