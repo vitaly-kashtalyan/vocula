@@ -103,18 +103,6 @@ import Testing
     #expect(fetch == failed)
   }
 
-  @Test func onlyTheSubtitlesModelShowsProgress() {
-    let fractions: [ModelID: Double] = [.parakeetUltra: 0.4, .largeV3Turbo: 0.7]
-    func shown(_ current: ModelID?, _ fractions: [ModelID: Double]) -> Double? {
-      SubtitleModelFetch.downloadFraction(
-        current: current, fractions: fractions, model: .parakeetUltra)
-    }
-    #expect(shown(.parakeetUltra, fractions) == 0.4)
-    #expect(shown(.largeV3Turbo, fractions) == nil)
-    #expect(shown(nil, fractions) == nil)
-    #expect(shown(.parakeetUltra, [:]) == nil)
-  }
-
   @Test func aModelArrivingWhileFetchingStarts() {
     var fetch = SubtitleModelFetch()
     _ = fetch.next(modelReady: false, downloaderBusy: false)

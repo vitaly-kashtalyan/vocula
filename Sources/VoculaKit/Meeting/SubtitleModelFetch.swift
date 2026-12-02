@@ -15,12 +15,6 @@ public struct SubtitleModelFetch: Equatable, Sendable {
 
   public init() {}
 
-  public static func downloadFraction(
-    current: ModelID?, fractions: [ModelID: Double], model: ModelID
-  ) -> Double? {
-    current == model ? fractions[model] : nil
-  }
-
   private var fetching: Bool {
     switch state {
     case .waitingForNetwork, .downloading: true
