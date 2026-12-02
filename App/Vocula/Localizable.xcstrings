@@ -23306,7 +23306,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Écoute de vos interlocuteurs…"
+            "value" : "Écoute des autres participants…"
           }
         },
         "it" : {
@@ -23438,7 +23438,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "język tłumaczenia nie jest pobrany"
+            "value" : "język do tłumaczenia nie jest pobrany"
           }
         },
         "pt-BR" : {
@@ -23768,7 +23768,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Die Untertitel können gerade keine Sprache erkennen."
+            "value" : "Die Untertitel können gerade keine gesprochenen Worte erkennen."
           }
         },
         "en" : {
