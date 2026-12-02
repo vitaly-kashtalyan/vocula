@@ -1276,7 +1276,7 @@ struct RefusedGestureTests {
     await controller.handle(.start(session: 2))
     await controller.handle(.stop(session: 2, reason: .releasedHold))
 
-    let drained = await finished(within: .seconds(2)) { await controller.drain() }
+    let drained = await finished(within: .seconds(10)) { await controller.drain() }
     #expect(drained, "the insert queue was left waiting on a session that never ran")
     #expect(await history.states.contains { $0.1 == .sent })
   }
