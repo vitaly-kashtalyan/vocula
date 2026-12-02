@@ -38,6 +38,11 @@ actor SubtitleTranslator {
     sessions.removeValue(forKey: Pair(source: source, target: target))?.cancel()
   }
 
+  func discardAll() {
+    sessions.values.forEach { $0.cancel() }
+    sessions = [:]
+  }
+
   static func identifiers() async -> [String] {
     await LanguageAvailability().supportedLanguages.map(\.minimalIdentifier)
   }

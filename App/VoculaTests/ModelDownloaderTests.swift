@@ -90,6 +90,15 @@ private func archiveFixture(remoteURL: URL = uniqueURL()) throws -> (Data, Model
   return (data, model)
 }
 
+private struct FullDisk: ModelFileSystem {
+  private let real = SystemModelFileSystem()
+
+  func fileExists(at url: URL) -> Bool { real.fileExists(at: url) }
+  func size(of url: URL) -> Int64? { real.size(of: url) }
+  func availableCapacity(at url: URL) -> Int64? { 0 }
+  func sha256(of url: URL) throws -> String { try real.sha256(of: url) }
+}
+
 @MainActor
 private final class WantedAfter {
   private let allowed: Int
@@ -106,6 +115,8 @@ private final class WantedAfter {
 @MainActor
 @Suite("Model downloader", .serialized)
 struct ModelDownloaderTests {
+  private let claims = ModelClaims()
+
   private func makeDownloader(
     pinned: ModelDescriptor, isWanted: @escaping (ModelID) -> Bool = { _ in true }
   ) -> (ModelDownloader, ModelStore, URL) {
@@ -125,7 +136,7 @@ struct ModelDownloaderTests {
     configuration.protocolClasses = [StubProtocol.self]
     return ModelDownloader(
       store: store, requiredModels: { [.largeV3Turbo] },
-      configuration: configuration, isWanted: isWanted, isSecondCopy: false)
+      configuration: configuration, isWanted: isWanted, isSecondCopy: false, claims: claims)
   }
 
   @Test("a download that matches its pin lands in the models directory, ready")
@@ -648,7 +659,7 @@ struct ModelDownloaderTests {
     configuration.protocolClasses = [StubProtocol.self]
     let downloader = ModelDownloader(
       store: store, requiredModels: { [.largeV3Turbo] },
-      configuration: configuration, isWanted: { _ in true })
+      configuration: configuration, isWanted: { _ in true }, claims: claims)
 
     #expect(await downloader.downloadAutomatically() == false)
     #expect(StubProtocol.requests(for: url) == 0)
@@ -714,6 +725,36 @@ struct ModelDownloaderTests {
 
     first.cancel()
     await #expect(throws: CancellationError.self) { _ = try await fetch.value }
+  }
+
+  @Test(
+    "a model another instance holds is refused before its space is checked",
+    .timeLimit(.minutes(1)))
+  func aClaimedModelIsRefusedBeforeTheSpaceCheck() async throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ModelStore(
+      directory: directory, fileSystem: FullDisk(),
+      manifest: [descriptor(sha256: digest(payload), byteSize: Int64(payload.count))])
+    let holder = makeDownloader(for: store)
+    #expect(claims.claim(.largeV3Turbo, by: holder))
+    defer { claims.release(.largeV3Turbo, by: holder) }
+    let second = makeDownloader(for: store)
+
+    #expect(await second.downloadOne(.largeV3Turbo) == false)
+    #expect(second.lastError == nil)
+  }
+
+  @Test("every downloader shares one register of claims unless given its own")
+  func theClaimsAreSharedByDefault() {
+    let store = ModelStore(
+      directory: FileManager.default.temporaryDirectory, fileSystem: SystemModelFileSystem(),
+      manifest: [])
+    let downloader = ModelDownloader(
+      store: store, requiredModels: { [] }, isWanted: { _ in true }, isSecondCopy: true)
+    #expect(downloader.claims === ModelClaims.shared)
   }
 
   @Test("two instances fetch two different models at once", .timeLimit(.minutes(1)))
@@ -802,7 +843,8 @@ struct ResumeDataTests {
     return (
       ModelDownloader(
         store: store, requiredModels: { [.largeV3Turbo] },
-        configuration: configuration, isWanted: { _ in true }), store, directory
+        configuration: configuration, isWanted: { _ in true }, claims: ModelClaims()), store,
+      directory
     )
   }
 

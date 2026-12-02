@@ -196,7 +196,7 @@ extension MenuCopy {
     defaultValue:
       "Waiting for permission to record other apps. Answer the macOS dialog; your microphone is recorded meanwhile.",
     comment:
-      "Menu line while macOS's own System Audio Recording dialog is unanswered; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
+      "Menu line while macOS's own System Audio Recording dialog is unanswered; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows. Also shown in the Subtitles panel, where it wraps."
   )
   private static let microphoneNotOpened = LocalizedStringResource(
     "meeting.status.microphoneNotOpened",
@@ -214,14 +214,14 @@ extension MenuCopy {
   private static let noSystemAudio = LocalizedStringResource(
     "meeting.status.noSystemAudio", defaultValue: "Vocula hears no other app.",
     comment:
-      "Menu line while the system-audio track delivers nothing; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
+      "Menu line while the system-audio track delivers nothing; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows. Also shown in the Subtitles panel, where it wraps."
   )
   private static let noSystemAudioYet = LocalizedStringResource(
     "meeting.status.noSystemAudioYet",
     defaultValue:
       "Vocula hasn't heard any other app yet. If your call has sound, check System Audio Recording in Privacy & Security.",
     comment:
-      "Menu line after a minute without any sound from other apps; worded to be true whether or not permission was denied. \"System Audio Recording\" and \"Privacy & Security\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). Also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
+      "Menu line after a minute without any sound from other apps; worded to be true whether or not permission was denied. \"System Audio Recording\" and \"Privacy & Security\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). Also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows. Also shown in the Subtitles panel, where it wraps."
   )
   private static let autoStopSoon = LocalizedStringResource(
     "meeting.status.autoStopSoon",
@@ -608,13 +608,13 @@ extension MenuCopy {
   static let subtitlesAutoScroll = LocalizedStringResource(
     "subtitles.autoScroll", defaultValue: "Auto-Scroll",
     comment:
-      "Switch in the footer of the Subtitles panel: when on, the newest subtitle line is kept in view; when off, new lines do not move the scroll position. Drawn on one line beside two language pickers in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it short."
+      "Checkbox in the footer of the Subtitles panel: when checked, the newest subtitle line is kept in view; when unchecked, new lines do not move the scroll position. Drawn on one line beside two language pickers in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it short."
   )
 
   static let subtitlesSourceLabel = LocalizedStringResource(
     "subtitles.source.label", defaultValue: "Speech",
     comment:
-      "Label of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Detect Automatically. Drawn on one line before the picker, beside a switch and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two."
+      "Label of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Detect Automatically. Drawn on one line before the picker, beside a checkbox and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two."
   )
 
   static let subtitlesDetect = LocalizedStringResource(
@@ -626,7 +626,7 @@ extension MenuCopy {
   static let subtitlesTargetLabel = LocalizedStringResource(
     "subtitles.target.label", defaultValue: "Translate To",
     comment:
-      "Label of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value, a language name or Don't Translate, follows it. Drawn on one line before the picker, beside a switch and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two."
+      "Label of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value, a language name or Don't Translate, follows it. Drawn on one line before the picker, beside a checkbox and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two."
   )
 
   static let subtitlesDontTranslate = LocalizedStringResource(
@@ -647,11 +647,24 @@ extension MenuCopy {
       "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call, not the user's microphone. A long translation wraps."
   )
 
+  static func subtitlesLine(_ line: SubtitlePanelLine) -> LocalizedStringResource? {
+    switch line {
+    case .warning(let warning): meetingWarning(warning)
+    case .status(.modelFailed): subtitlesModelFailed
+    case .status(.cannotRecognise): subtitlesCannotRecognise
+    case .downloading(let fraction): downloading(fraction)
+    case .waitingForNetwork: subtitlesWaitingForNetwork
+    case .downloadFailed: subtitlesDownloadFailed
+    case .empty: subtitlesEmpty
+    case .none: nil
+    }
+  }
+
   static func downloading(_ fraction: Double) -> LocalizedStringResource {
-    let percent = fraction.formatted(.percent.precision(.fractionLength(0)).locale(.interface))
+    let done = percent(Int(fraction * 100))
     return LocalizedStringResource(
       "subtitles.status.downloading",
-      defaultValue: "Downloading the Parakeet model for subtitles: \(percent)",
+      defaultValue: "Downloading the Parakeet model for subtitles: \(done)",
       comment:
         "Line in the Subtitles panel while the speech model subtitles use downloads; subtitles start once it has arrived. \"Parakeet\" is a product name, never translated. The argument is how much of the model has arrived, already formatted as a percent. A long translation wraps."
     )

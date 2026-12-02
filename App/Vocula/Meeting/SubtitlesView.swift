@@ -19,6 +19,7 @@ struct SubtitlesView: View {
             }
             if subtitles.pending {
               Text(MenuCopy.subtitlesPending).foregroundStyle(Theme.textSecondary)
+                .accessibilityHidden(true)
             }
             Color.clear.frame(height: 1).id(Self.bottom)
           }
@@ -58,6 +59,7 @@ struct SubtitlesView: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .combine)
   }
 
   private func scrollDown(_ proxy: ScrollViewProxy) {
@@ -67,21 +69,7 @@ struct SubtitlesView: View {
 
   @ViewBuilder
   private var statusLine: some View {
-    switch SubtitlePanelLine.decide(
-      warnings: subtitles.warnings, status: subtitles.status,
-      downloading: subtitles.downloadFraction, waitingForNetwork: subtitles.waitingForNetwork,
-      downloadFailed: subtitles.downloadFailed, hasLines: !subtitles.lines.isEmpty,
-      running: subtitles.running)
-    {
-    case .warning(let warning): Text(MenuCopy.meetingWarning(warning))
-    case .status(.modelFailed): Text(MenuCopy.subtitlesModelFailed)
-    case .status(.cannotRecognise): Text(MenuCopy.subtitlesCannotRecognise)
-    case .downloading(let fraction): Text(MenuCopy.downloading(fraction))
-    case .waitingForNetwork: Text(MenuCopy.subtitlesWaitingForNetwork)
-    case .downloadFailed: Text(MenuCopy.subtitlesDownloadFailed)
-    case .empty: Text(MenuCopy.subtitlesEmpty)
-    case .none: EmptyView()
-    }
+    if let line = MenuCopy.subtitlesLine(subtitles.panelLine) { Text(line) }
   }
 
   private static func marker(_ marker: SubtitleMarker) -> Text {
@@ -107,7 +95,7 @@ private struct SubtitlesFooter: View {
       Picker(MenuCopy.subtitlesSourceLabel, selection: source) {
         Text(MenuCopy.subtitlesDetect).tag(SubtitleSourceChoice.detect)
         Divider()
-        ForEach(named(subtitles.sources), id: \.language) { entry in
+        ForEach(subtitles.sources, id: \.language) { entry in
           Text(verbatim: entry.name).tag(SubtitleSourceChoice.language(entry.language))
         }
       }
@@ -116,7 +104,7 @@ private struct SubtitlesFooter: View {
       Picker(MenuCopy.subtitlesTargetLabel, selection: target) {
         Text(MenuCopy.subtitlesDontTranslate).tag(SubtitleLanguage?.none)
         Divider()
-        ForEach(named(subtitles.targets), id: \.language) { entry in
+        ForEach(subtitles.targets, id: \.language) { entry in
           Text(verbatim: entry.name).tag(SubtitleLanguage?.some(entry.language))
         }
       }
@@ -127,7 +115,7 @@ private struct SubtitlesFooter: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 8)
     .translationTask(prompt) { session in
-      try? await session.prepareTranslation()
+      do { try await session.prepareTranslation() } catch { subtitles.preparationFailed(error) }
     }
   }
 
@@ -143,19 +131,10 @@ private struct SubtitlesFooter: View {
       set: { pick(SubtitleChoice(source: subtitles.choice.source, target: $0)) })
   }
 
-  private func named(_ languages: [SubtitleLanguage]) -> [(
-    language: SubtitleLanguage, name: String
-  )] {
-    let locale = subtitles.interfaceLocale
-    return languages.map {
-      ($0, SubtitleLanguages.name(of: $0, among: subtitles.targets, locale: locale))
-    }
-    .sorted { $0.name.compare($1.name, locale: locale) == .orderedAscending }
-  }
-
   private func pick(_ choice: SubtitleChoice) {
+    let picked = subtitles.pick(choice)
     Task {
-      guard let pair = await subtitles.choose(choice) else { return }
+      guard let pair = await picked.value else { return }
       let wanted = TranslationSession.Configuration(
         source: Locale.Language(identifier: pair.0.identifier),
         target: Locale.Language(identifier: pair.1.identifier))

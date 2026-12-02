@@ -644,7 +644,9 @@ final class AppCoordinator: ObservableObject {
 
   private var isSwitchingModels = false
 
-  var runsSelectedModel: Bool { controller != nil && runningModel == settings.transcriptionModel }
+  var waitsForItsModel: Bool {
+    monitor != nil && (controller == nil || runningModel != settings.transcriptionModel)
+  }
 
   func modelsDidBecomeReady() async {
     guard !isSwitchingModels else { return }

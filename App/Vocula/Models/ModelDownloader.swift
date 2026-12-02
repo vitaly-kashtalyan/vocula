@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import VoculaKit
 
 enum ModelDownloadError: LocalizedError {
@@ -60,16 +59,18 @@ final class ModelDownloader: NSObject, ObservableObject {
   private let isSecondCopy: Bool
 
   static let automaticRetries = 3
-  static let claims = Mutex<Set<ModelID>>([])
+  let claims: ModelClaims
 
   init(
     store: ModelStore, requiredModels: @escaping @Sendable () -> [ModelID],
     configuration: URLSessionConfiguration = .default,
     isWanted: @escaping (ModelID) -> Bool,
     isSecondCopy: Bool = VoculaAppDelegate.isSecondCopy,
-    allowsExpensiveNetworks: Bool = false
+    allowsExpensiveNetworks: Bool = false,
+    claims: ModelClaims = .shared
   ) {
     self.store = store
+    self.claims = claims
     self.requiredModels = requiredModels
     self.isWanted = isWanted
     self.isSecondCopy = isSecondCopy
@@ -136,14 +137,17 @@ final class ModelDownloader: NSObject, ObservableObject {
     }.value
   }
 
-  private func spaceRefusal(for ids: [ModelID]) async -> String? {
+  private func unclaimed(_ ids: [ModelID]) -> [ModelID] {
+    ids.filter { !claims.isClaimed($0) }
+  }
+
+  private func spaceRefusal(for ids: [ModelID], cleaning: [ModelID]) async -> String? {
     let store = self.store
-    let claimed = Self.claims.withLock { $0 }
     let verdict = await Task.detached(priority: .utility) {
       // Before the verdict, not after: a quit during ditto leaves a staging
       // directory larger than the archive, and refusing for want of room while
       // holding it is a refusal nothing inside the app can lift.
-      for id in ids where !claimed.contains(id) {
+      for id in cleaning {
         guard let unpacked = store.descriptor(for: id).unpacked else { continue }
         try? FileManager.default.removeItem(
           at: store.directory.appendingPathComponent("\(unpacked).unpacking"))
@@ -167,7 +171,7 @@ final class ModelDownloader: NSObject, ObservableObject {
     lastError = nil
     await refreshStatuses()
     let ids = requiredModels()
-    if let refusal = await spaceRefusal(for: ids) {
+    if let refusal = await spaceRefusal(for: ids, cleaning: unclaimed(ids)) {
       lastError = refusal
       return
     }
@@ -192,7 +196,7 @@ final class ModelDownloader: NSObject, ObservableObject {
     let ready = await Task.detached(priority: .utility) { store.isReady(ids) }.value
     guard !ready else { return false }
     await refreshStatuses()
-    guard await spaceRefusal(for: ids) == nil else { return false }
+    guard await spaceRefusal(for: ids, cleaning: unclaimed(ids)) == nil else { return false }
     var downloaded = false
     for id in ids where statuses[id] != .ready {
       guard await fetchRetrying(id) else { break }
@@ -218,8 +222,9 @@ final class ModelDownloader: NSObject, ObservableObject {
   func downloadOne(_ id: ModelID) async -> Bool {
     lastError = nil
     await refreshStatuses()
-    guard statuses[id] != .ready else { return false }
-    if let refusal = await spaceRefusal(for: [id]) {
+    guard statuses[id] != .ready, !isDownloading, claims.claim(id, by: self) else { return false }
+    defer { claims.release(id, by: self) }
+    if let refusal = await spaceRefusal(for: [id], cleaning: [id]) {
       lastError = refusal
       return false
     }
@@ -278,12 +283,12 @@ final class ModelDownloader: NSObject, ObservableObject {
   }
 
   private func perform(_ id: ModelID, over session: URLSession) async throws -> Bool {
-    guard !isDownloading, Self.claims.withLock({ $0.insert(id).inserted }) else { return false }
+    guard !isDownloading, claims.claim(id, by: self) else { return false }
     let store = self.store
     isDownloading = true
     defer {
       isDownloading = false
-      Self.claims.withLock { _ = $0.remove(id) }
+      claims.release(id, by: self)
       if current == id {
         current = nil
         task = nil
@@ -472,4 +477,24 @@ extension ModelDownloader: URLSessionDownloadDelegate {
       self.continuation = nil
     }
   }
+}
+
+@MainActor
+final class ModelClaims {
+  static let shared = ModelClaims()
+
+  private var owners: [ModelID: ObjectIdentifier] = [:]
+
+  func claim(_ id: ModelID, by owner: AnyObject) -> Bool {
+    let claimant = ObjectIdentifier(owner)
+    if let holder = owners[id] { return holder == claimant }
+    owners[id] = claimant
+    return true
+  }
+
+  func release(_ id: ModelID, by owner: AnyObject) {
+    if owners[id] == ObjectIdentifier(owner) { owners[id] = nil }
+  }
+
+  func isClaimed(_ id: ModelID) -> Bool { owners[id] != nil }
 }

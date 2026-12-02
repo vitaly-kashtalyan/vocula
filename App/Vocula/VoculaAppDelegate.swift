@@ -6,7 +6,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   let menu = MenuBarController()
   let updater = UpdaterController()
   let downloader: ModelDownloader
-  private(set) var subtitlesDownloader: ModelDownloader?
+  private(set) var subtitleServices: SubtitleServices?
   private lazy var subtitlesPanel = SubtitlesPanel(isSecondCopy: Self.isSecondCopy)
   lazy var coordinator = AppCoordinator(menu: menu)
   let settingsNavigation = SettingsNavigationModel()
@@ -132,13 +132,16 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       }
       return
     }
-    let store = ModelStore.app()
-    let subtitlesDownloader = ModelDownloader(
-      store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true })
-    subtitlesDownloader.diagnose = { [weak self] in self?.downloader.diagnose?($0, $1) }
-    self.subtitlesDownloader = subtitlesDownloader
+    let store = ModelStore.app(manifest: [ModelManifest.descriptor(for: .parakeetUltra)])
+    let services = SubtitleServices { [weak self] in
+      let downloader = ModelDownloader(
+        store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true })
+      downloader.diagnose = { [weak self] in self?.downloader.diagnose?($0, $1) }
+      return downloader
+    }
+    subtitleServices = services
     var environment = LiveSubtitles.Environment.live(
-      downloader: subtitlesDownloader, store: store,
+      services: services, store: store,
       panel: { [weak self] in self?.subtitlesPanel },
       log: { [weak self] in self?.coordinator.diagnosticLog })
     environment.fetch = Self.reachingDictation(
@@ -147,20 +150,22 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
         await downloader.refreshStatuses()
         return downloader.allReady
       },
-      dictationRuns: { [weak self] in self?.coordinator.runsSelectedModel ?? true },
-      modelsDidBecomeReady: { [weak self] in await self?.coordinator.modelsDidBecomeReady() })
+      dictationWaits: { [weak self] in self?.coordinator.waitsForItsModel ?? false },
+      restartDictation: { [weak self] in
+        Task { await self?.coordinator.modelsDidBecomeReady() }
+      })
     subtitles.install(environment)
   }
 
   static func reachingDictation(
     _ fetch: @escaping @MainActor () async -> Bool,
     dictationReady: @escaping @MainActor () async -> Bool,
-    dictationRuns: @escaping @MainActor () -> Bool,
-    modelsDidBecomeReady: @escaping @MainActor () async -> Void
+    dictationWaits: @escaping @MainActor () -> Bool,
+    restartDictation: @escaping @MainActor () -> Void
   ) -> @MainActor () async -> Bool {
     {
       guard await fetch() else { return false }
-      if await dictationReady(), !dictationRuns() { await modelsDidBecomeReady() }
+      if dictationWaits(), await dictationReady() { restartDictation() }
       return true
     }
   }

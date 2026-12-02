@@ -5,6 +5,11 @@ import Synchronization
 import VoculaKit
 import VoculaParakeet
 
+struct NamedSubtitleLanguage: Hashable {
+  let language: SubtitleLanguage
+  let name: String
+}
+
 @MainActor @Observable
 final class LiveSubtitles: SubtitleMeetingHooks {
   struct Environment {
@@ -28,6 +33,9 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var showPanel: @MainActor (LiveSubtitles) -> Void
     var hidePanel: @MainActor () -> Void
     var log: @MainActor () -> DiagnosticLog?
+    var cancelFetch: @MainActor () -> Void = {}
+    var discardAll: @Sendable () async -> Void = {}
+    var announce: @MainActor (String) -> Void = { _ in }
     var fixtureLines: [SubtitleLine] = []
 
     static var inert: Environment {
@@ -53,6 +61,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private(set) var switchOn = false
   private(set) var running = false
+  private(set) var listening = false
   private(set) var lines: [SubtitleLine] = []
   private(set) var pending = false
   private(set) var status: SubtitleStatus?
@@ -63,8 +72,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private(set) var waitingForNetwork = false
   private(set) var choice = SubtitleChoice(
     source: .language(SubtitleLanguages.english), target: nil)
-  private(set) var sources: [SubtitleLanguage] = []
-  private(set) var targets: [SubtitleLanguage] = []
+  private(set) var sources: [NamedSubtitleLanguage] = []
+  private(set) var targets: [NamedSubtitleLanguage] = []
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
@@ -76,6 +85,9 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var subtitler: LiveSubtitler?
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
+  @ObservationIgnored private var picking: Task<(SubtitleLanguage, SubtitleLanguage)?, Never>?
+  @ObservationIgnored private var shownLine = SubtitlePanelLine.none
+  @ObservationIgnored private var watchesLine = false
 
   init(_ environment: Environment = .inert) {
     self.environment = environment
@@ -93,16 +105,44 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   var yieldsToDictation: Bool { sharedYield.isActive(at: environment.now()) }
 
-  var interfaceLocale: Locale { environment.interfaceLocale() }
+  var panelLine: SubtitlePanelLine {
+    SubtitlePanelLine.decide(
+      warnings: warnings, status: status, downloading: downloadFraction,
+      waitingForNetwork: waitingForNetwork, downloadFailed: downloadFailed,
+      hasLines: !lines.isEmpty, listening: listening)
+  }
 
   func setSwitch(_ on: Bool) { handle(.switchSet(on)) }
 
   func panelClosedByUser() { handle(.panelClosed) }
 
+  func pick(_ choice: SubtitleChoice) -> Task<(SubtitleLanguage, SubtitleLanguage)?, Never> {
+    picking?.cancel()
+    let picked = Task {
+      let pair = await choose(choice)
+      return Task.isCancelled ? nil : pair
+    }
+    picking = picked
+    return picked
+  }
+
+  func preparationFailed(_ error: any Error) {
+    guard !(error is CancellationError) else { return }
+    environment.log()?.record(
+      "subtitles.failed", "step=prepare code=\(SubtitleFailures.code(of: error))")
+  }
+
   func choose(_ choice: SubtitleChoice) async -> (SubtitleLanguage, SubtitleLanguage)? {
+    let previous = self.choice
     self.choice = choice
-    let stored = SubtitleLanguages.encode(choice)
-    store([Keys.source: stored.source, Keys.target: stored.target])
+    var changed: [String: Any] = [:]
+    if choice.source != previous.source {
+      changed[Keys.source] = SubtitleLanguages.encode(source: choice.source)
+    }
+    if choice.target != previous.target {
+      changed[Keys.target] = SubtitleLanguages.encode(target: choice.target)
+    }
+    store(changed)
     await subtitler?.choose(choice)
     guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
     else { return nil }
@@ -141,6 +181,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     case .openPanel:
       lines = []
       _ = readLanguages()
+      watchLine()
       environment.showPanel(self)
     case .emptyPanel:
       lines = []
@@ -156,7 +197,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private func store(_ values: [String: Any]) {
-    guard SubtitleLifecycle.writesDefaults(isSecondCopy: environment.isSecondCopy),
+    guard !values.isEmpty,
+      SubtitleLifecycle.writesDefaults(isSecondCopy: environment.isSecondCopy),
       let defaults = environment.defaults
     else { return }
     for (key, value) in values { defaults.set(value, forKey: key) }
@@ -168,7 +210,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     let identifiers = environment.identifiers
     let read = Task {
       let languages = SubtitleLanguages.collapse(await identifiers())
-      restoreChoice(among: languages)
+      if languages.isEmpty { languageRead = nil } else { restoreChoice(among: languages) }
       return languages
     }
     languageRead = read
@@ -177,8 +219,14 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private func restoreChoice(among languages: [SubtitleLanguage]) {
     let defaults = environment.defaults
-    sources = SubtitleLanguages.sources(languages)
-    targets = languages
+    let locale = environment.interfaceLocale()
+    targets = languages.map {
+      NamedSubtitleLanguage(
+        language: $0, name: SubtitleLanguages.name(of: $0, among: languages, locale: locale))
+    }
+    .sorted { $0.name.compare($1.name, locale: locale) == .orderedAscending }
+    let spoken = Set(SubtitleLanguages.sources(languages))
+    sources = targets.filter { spoken.contains($0.language) }
     choice = SubtitleLanguages.decode(
       source: defaults?.string(forKey: Keys.source), target: defaults?.string(forKey: Keys.target),
       among: languages, preferred: environment.preferredLanguages())
@@ -187,6 +235,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func start() {
     generation += 1
     running = true
+    listening = false
     pending = false
     status = nil
     footer = false
@@ -204,15 +253,18 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       self.subtitler = subtitler
       await subtitler.run()
       self.subtitler = nil
+      await environment.discardAll()
     }
   }
 
   private func stop() {
     running = false
+    listening = false
     pending = false
     waitingForNetwork = false
     downloadFraction = nil
     run?.cancel()
+    environment.cancelFetch()
     follower?.cancel()
     follower = nil
   }
@@ -276,14 +328,49 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func dependencies(_ languages: [SubtitleLanguage], _ generation: Int)
     -> LiveSubtitler.Dependencies
   {
-    let (sharedYield, now) = (sharedYield, environment.now)
+    let (sharedYield, now, load) = (sharedYield, environment.now, environment.loadRecognizer)
     return LiveSubtitler.Dependencies(
-      drain: drain, loadRecognizer: environment.loadRecognizer, translate: environment.translate,
+      drain: drain,
+      loadRecognizer: { [weak self] in
+        let recognizer = try await load()
+        await self?.loaded(generation)
+        return recognizer
+      },
+      translate: environment.translate,
       discard: environment.discard, status: environment.status, detect: environment.detect,
       dictationActive: { sharedYield.isActive(at: now()) }, languages: languages,
       sleep: environment.sleep,
       publish: { [weak self] in await self?.receive($0, from: generation) },
       log: environment.log())
+  }
+
+  private func loaded(_ generation: Int) {
+    guard running, generation == self.generation else { return }
+    listening = true
+  }
+
+  private func watchLine() {
+    guard !watchesLine else { return }
+    watchesLine = true
+    announceLineChanges()
+  }
+
+  private func announceLineChanges() {
+    let line = withObservationTracking {
+      panelLine
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.announceLineChanges() }
+    }
+    defer { shownLine = line }
+    guard lifecycle.panelOpen, line.announces, Self.kind(of: line) != Self.kind(of: shownLine),
+      let spoken = MenuCopy.subtitlesLine(line)
+    else { return }
+    environment.announce(String(localized: spoken))
+  }
+
+  private static func kind(of line: SubtitlePanelLine) -> SubtitlePanelLine {
+    if case .downloading = line { return .downloading(0) }
+    return line
   }
 
   private func receive(_ update: SubtitleUpdate, from generation: Int) {
@@ -299,35 +386,78 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
 extension LiveSubtitles.Environment {
   static func live(
-    downloader: ModelDownloader, store: ModelStore,
+    services: SubtitleServices, store: ModelStore,
     panel: @escaping @MainActor () -> SubtitlesPanel?,
     log: @escaping @MainActor () -> DiagnosticLog?
   ) -> Self {
-    let translator = SubtitleTranslator()
-    let network = NWPathMonitor()
-    network.start(queue: .global(qos: .utility))
     let model = store.url(for: .parakeetUltra)
     return Self(
       defaults: .standard, isSecondCopy: VoculaAppDelegate.isSecondCopy,
       loadRecognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: model) },
       modelReady: { store.isReady([.parakeetUltra]) },
-      claimedElsewhere: { ModelDownloader.claims.withLock { $0.contains(.parakeetUltra) } },
-      networkAllowed: {
-        let path = network.currentPath
-        return !path.isExpensive && !path.isConstrained
-      },
-      fetch: { await downloader.downloadOne(.parakeetUltra) },
+      claimedElsewhere: { ModelClaims.shared.isClaimed(.parakeetUltra) },
+      networkAllowed: { services.networkAllowed },
+      fetch: { await services.fetcher().downloadOne(.parakeetUltra) },
       downloadFraction: {
-        downloader.current == .parakeetUltra ? downloader.fraction[.parakeetUltra] : nil
+        services.downloader.flatMap {
+          SubtitleModelFetch.downloadFraction(
+            current: $0.current, fractions: $0.fraction, model: .parakeetUltra)
+        }
       },
-      translate: { try await translator.translate($0, from: $1, to: $2) },
-      discard: { await translator.discard(from: $0, to: $1) },
-      status: { await translator.status(from: $0, to: $1) },
+      translate: { try await services.translating().translate($0, from: $1, to: $2) },
+      discard: { await services.translator?.discard(from: $0, to: $1) },
+      status: { await services.translating().status(from: $0, to: $1) },
       identifiers: { await SubtitleTranslator.identifiers() },
       detect: { SubtitleDetector.detect($0) },
       preferredLanguages: { VoculaAppDelegate.systemLanguages },
       sleep: { try await Task.sleep(for: $0) }, now: { Meetings.hostNanos() },
-      showPanel: { panel()?.show($0) }, hidePanel: { panel()?.hide() }, log: log)
+      showPanel: { panel()?.show($0) }, hidePanel: { panel()?.hide() }, log: log,
+      cancelFetch: { services.downloader?.cancel() },
+      discardAll: { await services.translator?.discardAll() },
+      announce: { Announce.say($0) })
+  }
+}
+
+@MainActor
+final class SubtitleServices {
+  private let makeDownloader: @MainActor () -> ModelDownloader
+  private(set) var downloader: ModelDownloader?
+  private(set) var network: NWPathMonitor?
+  private(set) var translator: SubtitleTranslator?
+  private var path: (isExpensive: Bool, isConstrained: Bool)?
+
+  init(downloader: @escaping @MainActor () -> ModelDownloader) {
+    makeDownloader = downloader
+  }
+
+  var networkAllowed: Bool {
+    if network == nil { watchNetwork() }
+    return SubtitleModelFetch.networkAllowed(
+      isExpensive: path?.isExpensive, isConstrained: path?.isConstrained)
+  }
+
+  func fetcher() -> ModelDownloader {
+    if let downloader { return downloader }
+    let made = makeDownloader()
+    downloader = made
+    return made
+  }
+
+  func translating() -> SubtitleTranslator {
+    if let translator { return translator }
+    let made = SubtitleTranslator()
+    translator = made
+    return made
+  }
+
+  private func watchNetwork() {
+    let monitor = NWPathMonitor()
+    monitor.pathUpdateHandler = { [weak self] path in
+      let known = (isExpensive: path.isExpensive, isConstrained: path.isConstrained)
+      MainActor.assumeIsolated { self?.path = known }
+    }
+    monitor.start(queue: .main)
+    network = monitor
   }
 }
 

@@ -11,12 +11,14 @@ final class MeetingDiarizerFetcher {
   init(
     store: ModelStore = .app(manifest: [ModelManifest.descriptor(for: .speakerDiarizer)]),
     configuration: URLSessionConfiguration = .default,
-    isSecondCopy: Bool = VoculaAppDelegate.isSecondCopy
+    isSecondCopy: Bool = VoculaAppDelegate.isSecondCopy,
+    claims: ModelClaims = .shared
   ) {
     self.store = store
     downloader = ModelDownloader(
       store: store, requiredModels: { [.speakerDiarizer] }, configuration: configuration,
-      isWanted: { _ in true }, isSecondCopy: isSecondCopy, allowsExpensiveNetworks: true)
+      isWanted: { _ in true }, isSecondCopy: isSecondCopy, allowsExpensiveNetworks: true,
+      claims: claims)
   }
 
   func fetch(
