@@ -101,6 +101,15 @@ private struct MenuBarLabelView: View {
   }
 }
 
+struct LiveSubtitlesMenuItem: View {
+  let subtitles: LiveSubtitles
+
+  var body: some View {
+    let on = subtitles.switchOn
+    Toggle(MenuCopy.liveSubtitles, isOn: Binding(get: { on }, set: { subtitles.setSwitch($0) }))
+  }
+}
+
 private struct MenuBarContentView: View {
   @ObservedObject var menu: MenuBarController
   @AppStorage(AppSettings.historyEnabledKey)
@@ -178,9 +187,7 @@ private struct MenuBarContentView: View {
       Button(meetings.status.isRecording ? MenuCopy.stopMeeting : MenuCopy.recordMeeting) {
         meetings.toggle()
       }
-      Toggle(
-        MenuCopy.liveSubtitles,
-        isOn: Binding(get: { subtitles.switchOn }, set: { subtitles.setSwitch($0) }))
+      LiveSubtitlesMenuItem(subtitles: subtitles)
       CopyTranscriptMenu(meetings: meetings)
       Divider()
       if let last = menu.lastTranscript {

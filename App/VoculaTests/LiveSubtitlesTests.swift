@@ -962,6 +962,20 @@ struct LiveSubtitlesWiringTests {
     #expect(!downloader.isWanted(.parakeetUltra))
   }
 
+  @Test func theMenuItemFollowsAProgrammaticChange() {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles()
+    let changed = Mutex(false)
+    withObservationTracking {
+      _ = LiveSubtitlesMenuItem(subtitles: subtitles).body
+    } onChange: {
+      changed.withLock { $0 = true }
+    }
+    subtitles.setSwitch(true)
+    #expect(changed.withLock { $0 })
+  }
+
   @Test func theSubtitlesFollowTheirDownloadersWait() async {
     let store = ModelStore(
       directory: FileManager.default.temporaryDirectory, fileSystem: SystemModelFileSystem(),
