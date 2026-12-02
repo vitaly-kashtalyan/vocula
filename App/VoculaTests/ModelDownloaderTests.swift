@@ -1037,6 +1037,28 @@ struct ModelDownloaderTests {
     downloader.cancel()
     await #expect(throws: CancellationError.self) { _ = try await transfer.value }
   }
+
+  @Test(
+    "a fetch stopped before its transfer frees the claim, and the next one runs",
+    .timeLimit(.minutes(1)))
+  func aFetchStoppedBeforeItsTransferFreesTheClaim() async throws {
+    StubProtocol.status = 200
+    StubProtocol.body = payload
+    let url = uniqueURL()
+    var running = false
+    let (downloader, store, directory) = makeDownloader(
+      pinned: descriptor(sha256: digest(payload), byteSize: Int64(payload.count), remoteURL: url),
+      isWanted: { _ in running })
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    #expect(await downloader.downloadAutomatically() == false)
+    #expect(StubProtocol.requests(for: url) == 0)
+    #expect(!claims.isClaimed(.largeV3Turbo))
+
+    running = true
+    #expect(await downloader.downloadAutomatically())
+    #expect(store.status(of: .largeV3Turbo) == .ready)
+  }
 }
 
 @MainActor

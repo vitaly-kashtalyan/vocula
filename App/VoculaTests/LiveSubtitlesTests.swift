@@ -933,15 +933,33 @@ struct LiveSubtitlesWiringTests {
     #expect(downloader.store.descriptors.map(\.id) == [.parakeetUltra])
   }
 
-  @Test func aFailedSubtitlesFetchLogsItsCause() throws {
+  @Test func aFailedSubtitlesFetchIsLoggedWithoutDictationsDownloader() throws {
     let delegate = VoculaAppDelegate()
     var lines: [(String, String)] = []
     delegate.downloader.diagnose = { lines.append(($0, $1)) }
     delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
     let downloader = try #require(delegate.subtitleServices).fetcher()
-    downloader.diagnose?("model.download", "outcome=failed model=parakeetUltra")
-    #expect(lines.map(\.0) == ["model.download"])
-    #expect(lines.map(\.1) == ["outcome=failed model=parakeetUltra"])
+    let diagnose = try #require(downloader.diagnose)
+    diagnose("model.download", "outcome=failed model=parakeetUltra")
+    #expect(lines.isEmpty)
+  }
+
+  @Test func theSubtitlesFetchIsWantedOnlyWhileTheyRun() async throws {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.ready = false
+    rig.claimed = true
+    let subtitles = LiveSubtitles()
+    subtitles.install(rig.environment())
+    let delegate = VoculaAppDelegate()
+    delegate.installSubtitles(into: subtitles, isSecondCopy: false)
+    let downloader = try #require(delegate.subtitleServices).fetcher()
+    #expect(!downloader.isWanted(.parakeetUltra))
+    subtitles.setSwitch(true)
+    subtitles.recordingEdge(.recordingStarted)
+    #expect(downloader.isWanted(.parakeetUltra))
+    await rig.stop(subtitles)
+    #expect(!downloader.isWanted(.parakeetUltra))
   }
 
   @Test func theSubtitlesFollowTheirDownloadersWait() async {

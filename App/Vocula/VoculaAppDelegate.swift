@@ -133,10 +133,11 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       return
     }
     let store = ModelStore.app(manifest: [ModelManifest.descriptor(for: .parakeetUltra)])
-    let services = SubtitleServices { [weak self] in
+    let services = SubtitleServices { [weak self, weak subtitles] in
       let downloader = ModelDownloader(
-        store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true })
-      downloader.diagnose = { [weak self] in self?.downloader.diagnose?($0, $1) }
+        store: store, requiredModels: { [.parakeetUltra] },
+        isWanted: { _ in subtitles?.running == true })
+      downloader.diagnose = { [weak self] in self?.coordinator.log($0, $1) }
       return downloader
     }
     subtitleServices = services

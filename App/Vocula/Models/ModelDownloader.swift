@@ -51,7 +51,7 @@ final class ModelDownloader: NSObject, ObservableObject {
   let store: ModelStore
   var diagnose: ((String, String) -> Void)?
   private let requiredModels: @Sendable () -> [ModelID]
-  private let isWanted: (ModelID) -> Bool
+  let isWanted: (ModelID) -> Bool
   private var task: URLSessionDownloadTask?
   private var continuation: CheckedContinuation<URL, Error>?
   @Published private(set) var current: ModelID?
