@@ -166,6 +166,7 @@ private final class Rig {
   var ready = true
   var claimed = false
   var holdsFetch = false
+  var logs = true
   var preferred: [String] = []
   private(set) var fetches = 0
   private(set) var watching = 0
@@ -207,7 +208,7 @@ private final class Rig {
       detect: { _ in nil }, preferredLanguages: { self.preferred },
       sleep: { try await sleeper.sleep(for: $0) }, now: { 1_000 },
       showPanel: { _ in self.shown += 1 }, hidePanel: { self.hidden += 1 },
-      log: { self.log })
+      log: { self.logs ? self.log : nil })
     environment.interfaceLocale = { Locale(identifier: "en") }
     environment.followFetch = { report in
       self.reporter = report
@@ -403,6 +404,61 @@ struct LiveSubtitlesTests {
     await rig.stop(subtitles)
     #expect(rig.fanout.subscriberCount == 1)
     _ = recorder
+  }
+
+  @Test func aNewPipelineLiftsTheYield() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    let subtitles = rig.subtitles()
+    let first = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
+    subtitles.pipelineStarted(first)
+    subtitles.recordingEdge(.recordingStarted)
+    await rig.untilSleeping()
+    first.emit(.start(session: 1))
+    await until { subtitles.yieldsToDictation }
+    subtitles.pipelineStarted(rig.fanout)
+    #expect(!subtitles.yieldsToDictation)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aSecondInstallIsRefused() async {
+    let first = Rig()
+    defer { first.cleanUp() }
+    let second = Rig()
+    defer { second.cleanUp() }
+    first.defaults.set(true, forKey: enabledKey)
+    let subtitles = LiveSubtitles()
+    subtitles.install(first.environment())
+    subtitles.install(second.environment())
+    #expect(subtitles.switchOn)
+    subtitles.recordingEdge(.recordingStarted)
+    #expect(first.shown == 1)
+    #expect(second.shown == 0)
+    await first.stop(subtitles)
+  }
+
+  @Test func theRunReadsTheLogWhenItFails() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.logs = false
+    var environment = rig.environment()
+    environment.translate = { _, _, _ in throw NSError(domain: NSCocoaErrorDomain, code: 4) }
+    let subtitles = LiveSubtitles(environment)
+    let probe = rig.probe
+    subtitles.listenerReady { probe.drain() }
+    subtitles.recordingEdge(.recordingStarted)
+    await rig.untilSleeping()
+    rig.logs = true
+    _ = await subtitles.choose(
+      SubtitleChoice(
+        source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "de")))
+    rig.probe.say("One.")
+    await rig.listen()
+    #expect(subtitles.lines.last?.marker == .couldNotTranslate)
+    #expect(rig.failures == ["step=translate code=4"])
+    await rig.stop(subtitles)
   }
 
   @Test func aClaimedModelIsWaitedOutNotFetched() async {
@@ -741,13 +797,19 @@ struct LiveSubtitlesChoiceTests {
     #expect(subtitles.choice.target == russian)
   }
 
-  @Test func aFailedPreparationIsLogged() {
+  @Test func aPreparationFailureIsLoggedOncePerRun() async {
     let rig = Rig()
     defer { rig.cleanUp() }
     let subtitles = rig.subtitles()
     subtitles.preparationFailed(CancellationError())
     subtitles.preparationFailed(NSError(domain: NSCocoaErrorDomain, code: 4))
+    subtitles.preparationFailed(NSError(domain: NSCocoaErrorDomain, code: 5))
     #expect(rig.failures == ["step=prepare code=4"])
+    subtitles.setSwitch(true)
+    subtitles.recordingEdge(.recordingStarted)
+    subtitles.preparationFailed(NSError(domain: NSCocoaErrorDomain, code: 5))
+    #expect(rig.failures == ["step=prepare code=4", "step=prepare code=5"])
+    await rig.stop(subtitles)
   }
 
   @Test func noLanguageListAtInstall() async {

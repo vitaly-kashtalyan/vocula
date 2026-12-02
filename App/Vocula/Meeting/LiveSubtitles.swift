@@ -86,6 +86,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
   @ObservationIgnored private var picking: Task<(SubtitleLanguage, SubtitleLanguage)?, Never>?
   @ObservationIgnored private var shownLine = SubtitlePanelLine.none
+  @ObservationIgnored private var installed = false
+  @ObservationIgnored private var failures = SubtitleFailures()
   @ObservationIgnored private var watchesLine = false
 
   init(_ environment: Environment = .inert) {
@@ -94,6 +96,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   func install(_ environment: Environment) {
+    guard !installed else { return }
+    installed = true
     self.environment = environment
     restoreSwitch()
     guard !environment.fixtureLines.isEmpty else { return }
@@ -126,8 +130,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   func preparationFailed(_ error: any Error) {
     guard !(error is CancellationError) else { return }
-    environment.log()?.record(
-      "subtitles.failed", "step=prepare code=\(SubtitleFailures.code(of: error))")
+    logFailure(.prepare, code: SubtitleFailures.code(of: error))
   }
 
   func choose(_ choice: SubtitleChoice) async -> (SubtitleLanguage, SubtitleLanguage)? {
@@ -158,6 +161,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {
     self.signals = signals
+    sharedYield.pipelineEnded()
     if lifecycle.wantsSignals { follow() }
   }
 
@@ -239,6 +243,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     status = nil
     footer = false
     fetch = SubtitleModelFetch()
+    failures = SubtitleFailures()
     sharedYield = SharedYield()
     follow()
     let previous = run
@@ -297,7 +302,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       case .start:
         return true
       case .showFailed:
-        environment.log()?.record("subtitles.failed", "step=fetch code=0")
+        logFailure(.fetch, code: 0)
       case .wait, .fetch:
         break
       }
@@ -322,7 +327,14 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       dictationActive: { sharedYield.isActive(at: now()) }, languages: languages,
       sleep: environment.sleep,
       publish: { [weak self] in await self?.receive($0, from: generation) },
-      log: { [log = environment.log()] in log })
+      log: { [weak self] in await self?.currentLog() })
+  }
+
+  private func currentLog() -> DiagnosticLog? { environment.log() }
+
+  private func logFailure(_ kind: SubtitleFailures.Kind, code: Int) {
+    guard failures.shouldLog(kind) else { return }
+    environment.log()?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
   }
 
   private func loaded(_ generation: Int) {
