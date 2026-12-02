@@ -31,10 +31,14 @@ final class SubtitlesPanel: NSPanel, NSWindowDelegate {
 
   override var canBecomeKey: Bool { false }
 
-  func show(_ subtitles: LiveSubtitles) {
+  static func content(_ subtitles: LiveSubtitles) -> NSView {
     let host = FirstClickHostingView(rootView: SubtitlesView(subtitles: subtitles))
     host.sizingOptions = [.minSize]
-    contentView = host
+    return host
+  }
+
+  func show(_ subtitles: LiveSubtitles) {
+    contentView = Self.content(subtitles)
     closedByUser = { [weak subtitles] in subtitles?.panelClosedByUser() }
     place()
     orderFrontRegardless()

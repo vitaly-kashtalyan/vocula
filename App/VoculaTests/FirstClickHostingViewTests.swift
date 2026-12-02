@@ -7,9 +7,12 @@ import Testing
 @Suite("A panel that never takes focus still takes the first click")
 struct FirstClickHostingViewTests {
   @Test func theOfferPanelAcceptsTheFirstClick() {
-    let host = FirstClickHostingView(
-      rootView: CallOfferView(kind: .start, app: nil, icon: nil, accept: {}, dismiss: {}))
-    #expect(host.acceptsFirstMouse(for: nil))
+    let content = CallOfferPanel.content(.start, app: nil, icon: nil, accept: {}, dismiss: {})
+    #expect(content.acceptsFirstMouse(for: nil))
+  }
+
+  @Test func theSubtitlesPanelAcceptsTheFirstClick() {
+    #expect(SubtitlesPanel.content(LiveSubtitles()).acceptsFirstMouse(for: nil))
   }
 
   @Test func anyContentAcceptsTheFirstClick() {
