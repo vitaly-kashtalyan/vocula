@@ -15,8 +15,9 @@ public struct SubtitleFailures: Sendable {
 
   public init() {}
 
-  public mutating func shouldLog(_ kind: Kind) -> Bool {
-    logged.insert(kind).inserted
+  public mutating func record(_ kind: Kind, code: Int, in log: DiagnosticLog?) {
+    guard logged.insert(kind).inserted else { return }
+    log?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
   }
 
   public mutating func passFailed() {

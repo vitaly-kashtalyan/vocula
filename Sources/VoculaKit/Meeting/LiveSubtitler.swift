@@ -233,7 +233,7 @@ public actor LiveSubtitler {
   }
 
   private func failed(_ kind: SubtitleFailures.Kind, code: Int) async {
-    guard failures.shouldLog(kind) else { return }
-    await deps.log()?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
+    let log = await deps.log()
+    failures.record(kind, code: code, in: log)
   }
 }

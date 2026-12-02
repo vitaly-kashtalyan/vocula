@@ -334,8 +334,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func currentLog() -> DiagnosticLog? { environment.log() }
 
   private func logFailure(_ kind: SubtitleFailures.Kind, code: Int) {
-    guard failures.shouldLog(kind) else { return }
-    environment.log()?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
+    failures.record(kind, code: code, in: environment.log())
   }
 
   private func loaded(_ generation: Int) {

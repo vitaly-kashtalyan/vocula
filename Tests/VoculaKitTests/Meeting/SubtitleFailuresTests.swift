@@ -7,17 +7,31 @@ import Testing
   private enum Plain: Error { case first, second }
 
   @Test func eachKindLogsOncePerRun() {
+    let log = DiagnosticLog(
+      fileURL: meetingTemporaryDirectory().appendingPathComponent("diagnostics.json"))
     var failures = SubtitleFailures()
     let kinds: [SubtitleFailures.Kind] = [
       .fetch, .fetch, .load, .recognize, .translate, .translate, .prepare, .prepare,
     ]
-    let logged = kinds.map { failures.shouldLog($0) }
-    #expect(logged == [true, false, true, true, true, false, true, false])
-    #expect(SubtitleFailures.Kind.recognize.rawValue == "recognize")
-    #expect(SubtitleFailures.Kind.prepare.rawValue == "prepare")
+    for (code, kind) in kinds.enumerated() { failures.record(kind, code: code, in: log) }
+    failures.record(.load, code: 9, in: nil)
     var nextRun = SubtitleFailures()
-    let again = nextRun.shouldLog(.fetch)
-    #expect(again)
+    nextRun.record(.fetch, code: -5, in: log)
+    #expect(log.recent(100).allSatisfy { $0.kind == "subtitles.failed" })
+    #expect(
+      log.recent(100).reversed().map(\.detail) == [
+        "step=fetch code=0", "step=load code=2", "step=recognize code=3",
+        "step=translate code=4", "step=prepare code=6", "step=fetch code=-5",
+      ])
+  }
+
+  @Test func aFailureWithNoLogIsStillCountedAsLogged() {
+    let log = DiagnosticLog(
+      fileURL: meetingTemporaryDirectory().appendingPathComponent("diagnostics.json"))
+    var failures = SubtitleFailures()
+    failures.record(.translate, code: 1, in: nil)
+    failures.record(.translate, code: 2, in: log)
+    #expect(log.recent(100).isEmpty)
   }
 
   @Test func threeFailedPassesShowTrouble() {
