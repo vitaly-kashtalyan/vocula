@@ -5,18 +5,15 @@ public struct SubtitleModelFetch: Equatable, Sendable {
     case wait, fetch, start, showFailed
   }
 
-  private enum Phase {
-    case idle, fetching, failed
+  public enum State: Equatable, Sendable {
+    case idle, waitingForNetwork
+    case downloading(Double)
+    case failed
   }
 
-  private var phase = Phase.idle
-  public private(set) var waitingForNetwork = false
+  public private(set) var state = State.idle
 
   public init() {}
-
-  public static func networkAllowed(isExpensive: Bool?, isConstrained: Bool?) -> Bool {
-    isExpensive == false && isConstrained == false
-  }
 
   public static func downloadFraction(
     current: ModelID?, fractions: [ModelID: Double], model: ModelID
@@ -24,31 +21,43 @@ public struct SubtitleModelFetch: Equatable, Sendable {
     current == model ? fractions[model] : nil
   }
 
-  public mutating func next(modelReady: Bool, downloaderBusy: Bool, networkAllowed: Bool)
-    -> Action
-  {
-    waitingForNetwork = false
-    if modelReady { return .start }
-    guard phase == .idle, !downloaderBusy else { return .wait }
-    guard networkAllowed else {
-      waitingForNetwork = true
-      return .wait
+  private var fetching: Bool {
+    switch state {
+    case .waitingForNetwork, .downloading: true
+    case .idle, .failed: false
     }
-    phase = .fetching
+  }
+
+  public mutating func next(modelReady: Bool, downloaderBusy: Bool) -> Action {
+    if modelReady {
+      state = .idle
+      return .start
+    }
+    guard state == .idle, !downloaderBusy else { return .wait }
+    state = .downloading(0)
     return .fetch
   }
 
+  public mutating func progress(_ fraction: Double?, waitingForNetwork: Bool) {
+    guard fetching else { return }
+    state = waitingForNetwork ? .waitingForNetwork : .downloading(fraction ?? 0)
+  }
+
   public mutating func fetchReturned(modelReady: Bool, downloaderBusy: Bool) -> Action {
-    guard phase == .fetching else { return .wait }
+    guard fetching else { return .wait }
     if modelReady {
-      phase = .idle
+      state = .idle
       return .start
     }
     if downloaderBusy {
-      phase = .idle
+      state = .idle
       return .wait
     }
-    phase = .failed
+    state = .failed
     return .showFailed
+  }
+
+  public mutating func stop() {
+    if fetching { state = .idle }
   }
 }

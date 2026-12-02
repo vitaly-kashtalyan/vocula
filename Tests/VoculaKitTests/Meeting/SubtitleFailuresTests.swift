@@ -9,11 +9,12 @@ import Testing
   @Test func eachKindLogsOncePerRun() {
     var failures = SubtitleFailures()
     let kinds: [SubtitleFailures.Kind] = [
-      .fetch, .fetch, .load, .recognize, .translate, .translate,
+      .fetch, .fetch, .load, .recognize, .translate, .translate, .prepare, .prepare,
     ]
     let logged = kinds.map { failures.shouldLog($0) }
-    #expect(logged == [true, false, true, true, true, false])
+    #expect(logged == [true, false, true, true, true, false, true, false])
     #expect(SubtitleFailures.Kind.recognize.rawValue == "recognize")
+    #expect(SubtitleFailures.Kind.prepare.rawValue == "prepare")
     var nextRun = SubtitleFailures()
     let again = nextRun.shouldLog(.fetch)
     #expect(again)

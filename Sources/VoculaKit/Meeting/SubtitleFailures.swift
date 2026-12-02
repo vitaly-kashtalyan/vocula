@@ -2,7 +2,7 @@ import Foundation
 
 public struct SubtitleFailures: Sendable {
   public enum Kind: String, Sendable {
-    case fetch, load, recognize, translate
+    case fetch, load, recognize, translate, prepare
   }
 
   private static let troubleAfter = 3

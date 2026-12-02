@@ -13,12 +13,18 @@ public struct SubtitleLifecycle: Equatable, Sendable {
 
   public static let historyLimit = 500
 
-  public internal(set) var switchOn: Bool
-  public internal(set) var recording = false
-  public internal(set) var panelOpen = false
+  public private(set) var switchOn: Bool
+  public private(set) var recording = false
+  public private(set) var panelOpen = false
 
   public init(switchOn: Bool) {
     self.switchOn = switchOn
+  }
+
+  init(switchOn: Bool, recording: Bool, panelOpen: Bool) {
+    self.switchOn = switchOn
+    self.recording = recording
+    self.panelOpen = panelOpen
   }
 
   public var wantsSignals: Bool { recording && switchOn }
@@ -93,12 +99,15 @@ public enum SubtitlePanelLine: Equatable, Sendable {
   ]
 
   public static func decide(
-    warnings: [MeetingWarning], status: SubtitleStatus?, downloading: Double?,
-    waitingForNetwork: Bool, downloadFailed: Bool, hasLines: Bool, listening: Bool
+    warnings: [MeetingWarning], status: SubtitleStatus?, fetch: SubtitleModelFetch.State,
+    hasLines: Bool, listening: Bool
   ) -> SubtitlePanelLine {
-    if let downloading { return .downloading(downloading) }
-    if waitingForNetwork { return .waitingForNetwork }
-    if downloadFailed { return .downloadFailed }
+    switch fetch {
+    case .downloading(let fraction): return .downloading(fraction)
+    case .waitingForNetwork: return .waitingForNetwork
+    case .failed: return .downloadFailed
+    case .idle: break
+    }
     if status == .modelFailed { return .status(.modelFailed) }
     if let warning = shownWarnings.first(where: warnings.contains) { return .warning(warning) }
     if status == .cannotRecognise { return .status(.cannotRecognise) }
@@ -110,5 +119,35 @@ public enum SubtitlePanelLine: Equatable, Sendable {
     case .status, .downloading, .waitingForNetwork, .downloadFailed: true
     case .warning, .empty, .none: false
     }
+  }
+
+  fileprivate var kind: SubtitlePanelLine {
+    if case .downloading = self { return .downloading(0) }
+    return self
+  }
+}
+
+public struct SubtitleAnnouncements: Equatable, Sendable {
+  public enum Speech: Equatable, Sendable {
+    case line(SubtitlePanelLine)
+    case footer
+  }
+
+  private var spokenKinds: [SubtitlePanelLine] = []
+  private var footerSpoken = false
+
+  public init() {}
+
+  public mutating func speak(_ line: SubtitlePanelLine, footer: Bool) -> [Speech] {
+    var speech: [Speech] = []
+    if line.announces, !spokenKinds.contains(line.kind) {
+      spokenKinds.append(line.kind)
+      speech.append(.line(line))
+    }
+    if footer, !footerSpoken {
+      footerSpoken = true
+      speech.append(.footer)
+    }
+    return speech
   }
 }

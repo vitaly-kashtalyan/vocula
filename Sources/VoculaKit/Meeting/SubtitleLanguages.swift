@@ -75,7 +75,7 @@ public enum SubtitleLanguages {
     let shared = languages.filter { $0.code == language.code }.count > 1
     let name =
       shared
-      ? locale.localizedString(forIdentifier: "\(language.code)-\(language.script)")
+      ? locale.localizedString(forIdentifier: stored(language))
       : locale.localizedString(forLanguageCode: language.code)
     return name ?? language.identifier
   }
@@ -132,13 +132,17 @@ public enum SubtitleLanguages {
 
   public static func encode(source: SubtitleSourceChoice) -> String {
     switch source {
-    case .language(let language): language.identifier
+    case .language(let language): stored(language)
     case .detect: detectStored
     }
   }
 
   public static func encode(target: SubtitleLanguage?) -> String {
-    target?.identifier ?? noneStored
+    target.map(stored) ?? noneStored
+  }
+
+  private static func stored(_ language: SubtitleLanguage) -> String {
+    "\(language.code)-\(language.script)"
   }
 
   public static func decode(

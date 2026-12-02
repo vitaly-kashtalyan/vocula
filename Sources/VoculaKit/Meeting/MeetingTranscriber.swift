@@ -140,11 +140,11 @@ public actor MeetingTranscriber {
   private func pass() async throws {
     let cipher: any HistoryCipher
     do { cipher = try await deps.cipher() } catch {
-      throw Stop.pass(step: "key", code: SubtitleFailures.code(of: error))
+      throw Stop.pass(step: "key", code: Self.code(of: error))
     }
     let work: [MeetingWork]
     do { work = try await deps.store.work(cipher: cipher) } catch {
-      throw Stop.pass(step: "list", code: SubtitleFailures.code(of: error))
+      throw Stop.pass(step: "list", code: Self.code(of: error))
     }
     let empty = work.filter { $0.kind == .emptyTranscript }
     let pending = work.filter { $0.kind == .recognize }
@@ -161,7 +161,7 @@ public actor MeetingTranscriber {
     guard let chosen = await deps.model() else { throw Stop.pass(step: "model", code: 0) }
     try checkCancelled()
     do { recognizer = try await deps.makeRecognizer(chosen) } catch {
-      throw Stop.pass(step: "model", code: SubtitleFailures.code(of: error))
+      throw Stop.pass(step: "model", code: Self.code(of: error))
     }
     model = chosen.model
     detector = deps.makeDetector()
@@ -401,7 +401,7 @@ public actor MeetingTranscriber {
       }
     } catch {
       if Task.isCancelled { throw Stop.cancelled }
-      throw Stop.meeting(step: "recognize", code: SubtitleFailures.code(of: error))
+      throw Stop.meeting(step: "recognize", code: Self.code(of: error))
     }
     guard let words else { throw Stop.meeting(step: "recognize", code: 0) }
     tally.pieces += 1
@@ -479,5 +479,13 @@ public actor MeetingTranscriber {
       return .meeting(step: step, code: code)
     }
     return .meeting(step: "read", code: 0)
+  }
+
+  private static func code(of error: any Error) -> Int {
+    switch error {
+    case MeetingStoreError.failed(_, let code): code
+    case MeetingFailure.failed(_, let code): Int(code)
+    default: 0
+    }
   }
 }

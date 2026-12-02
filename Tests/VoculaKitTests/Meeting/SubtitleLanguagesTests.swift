@@ -184,6 +184,47 @@ import Testing
     #expect(regional.target?.identifier == "zh-HK")
   }
 
+  @Test func aStoredChoiceIsCodeAndScript() {
+    #expect(SubtitleLanguages.encode(source: .language(language("pt-BR"))) == "pt-Latn")
+    #expect(SubtitleLanguages.encode(target: language("pt-PT")) == "pt-Latn")
+    #expect(SubtitleLanguages.encode(target: language("pt")) == "pt-Latn")
+    #expect(SubtitleLanguages.encode(target: language("zh-TW")) == "zh-Hant")
+    #expect(SubtitleLanguages.encode(target: language("zh-HK")) == "zh-Hant")
+    #expect(SubtitleLanguages.encode(target: language("zh")) == "zh-Hans")
+    #expect(SubtitleLanguages.encode(source: .detect) == "detect")
+    #expect(SubtitleLanguages.encode(target: nil) == "none")
+  }
+
+  @Test func aStoredChoiceNeverChangesThroughADecode() {
+    let entries = collapsed
+    let spoken =
+      ["detect", "pt-Latn", "ru-Cyrl"]
+      + SubtitleLanguages.sources(entries).map { SubtitleLanguages.encode(source: .language($0)) }
+    for source in spoken {
+      let decoded = SubtitleLanguages.decode(
+        source: source, target: "none", among: entries, preferred: [])
+      #expect(SubtitleLanguages.encode(source: decoded.source) == source)
+    }
+    let written =
+      ["none", "pt-Latn", "zh-Hans", "zh-Hant"]
+      + entries.map { SubtitleLanguages.encode(target: $0) }
+    for target in written {
+      let decoded = SubtitleLanguages.decode(
+        source: "detect", target: target, among: entries, preferred: [])
+      #expect(SubtitleLanguages.encode(target: decoded.target) == target)
+    }
+    for variant in ["pt-BR", "pt-PT", "zh-TW", "zh-HK", "zh-CN"] {
+      let decoded = SubtitleLanguages.decode(
+        source: "detect", target: variant, among: entries, preferred: [])
+      let canonical = SubtitleLanguages.encode(target: decoded.target)
+      #expect(canonical == SubtitleLanguages.encode(target: language(variant)))
+      let again = SubtitleLanguages.decode(
+        source: "detect", target: canonical, among: entries, preferred: [])
+      #expect(again == decoded)
+      #expect(again.target?.identifier == decoded.target?.identifier)
+    }
+  }
+
   @Test func anUnresolvedDefaultIsNotPersistedAsDontTranslate() {
     let entries = collapsed
     let unresolved = SubtitleLanguages.decode(

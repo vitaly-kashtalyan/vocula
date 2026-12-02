@@ -40,6 +40,7 @@ final class SubtitleRig: @unchecked Sendable {
     var translated: [String] = []
     var discarded: [String] = []
     var detections: [String?] = []
+    var cancelled: [String] = []
   }
 
   static let languages = SubtitleLanguages.collapse(["de", "en", "pl", "ru"])
@@ -174,7 +175,7 @@ final class SubtitleRig: @unchecked Sendable {
     }
     guard case .status(let status) = answer else {
       asking.open()
-      await hung.wait()
+      await hang("status")
       return .installed
     }
     return status
@@ -192,8 +193,16 @@ final class SubtitleRig: @unchecked Sendable {
     case .error(let error)?: throw error
     case .hang?:
       translating.open()
-      await hung.wait()
+      await hang("translate")
       return text
+    }
+  }
+
+  private func hang(_ name: String) async {
+    await withTaskCancellationHandler {
+      await hung.wait()
+    } onCancel: {
+      self.with { $0.cancelled.append(name) }
     }
   }
 }
@@ -468,6 +477,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.ticks.untilSleeping()
     #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)])
     #expect(rig.with { $0.discarded } == ["en>de"])
+    #expect(rig.with { $0.cancelled } == ["translate"])
     rig.say("Two.")
     await rig.tick()
     #expect(rig.lines.map(\.text) == ["One.", "de:Two."])
@@ -503,17 +513,22 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(rig.failures.isEmpty)
   }
 
-  @Test func aCancellationErrorIsNotATranslationFailure() async {
+  @Test func aCancellationErrorFromTheTranslatorIsAFailedTranslation() async {
     let rig = SubtitleRig()
-    rig.with { $0.replies = [.error(CancellationError())] }
+    rig.with { $0.replies = [.error(CancellationError()), .error(CancellationError())] }
     let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
-    rig.say("One.")
-    await rig.tick()
-    rig.say("Two.")
-    await rig.tick()
-    #expect(rig.lines == [SubtitleLine(id: 0, text: "de:Two.", marker: nil)])
-    #expect(rig.with { $0.discarded }.isEmpty)
-    #expect(rig.failures.isEmpty)
+    for text in ["One.", "Two.", "Three."] {
+      rig.say(text)
+      await rig.tick()
+    }
+    #expect(
+      rig.lines == [
+        SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate),
+        SubtitleLine(id: 1, text: "Two.", marker: .couldNotTranslate),
+        SubtitleLine(id: 2, text: "de:Three.", marker: nil),
+      ])
+    #expect(rig.with { $0.discarded } == ["en>de", "en>de"])
+    #expect(rig.failures == ["step=translate code=0"])
     await rig.stop(run)
   }
 
@@ -539,6 +554,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
       ? SubtitleLine(id: 1, text: "de:One.", marker: nil)
       : SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)
     #expect(rig.lines.last == expected)
+    #expect(rig.with { $0.cancelled } == ["status"])
     #expect(rig.with { $0.translated } == (answeredBefore ? ["en>de Zero.", "en>de One."] : []))
     await rig.stop(run)
   }

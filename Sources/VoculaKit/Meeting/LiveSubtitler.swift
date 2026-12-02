@@ -188,6 +188,7 @@ public actor LiveSubtitler {
     let status = deps.status
     let read = Task { await status(pair.source, pair.target) }
     guard await MeetingBound.wait(for: read, atMost: Self.statusBound, sleep: deps.sleep) else {
+      read.cancel()
       return lastStatus[pair]
     }
     let answer = await read.value
@@ -207,7 +208,6 @@ public actor LiveSubtitler {
       switch await work.value {
       case .success(let translated): return (translated, nil)
       case .failure(let error):
-        guard !(error is CancellationError) else { return nil }
         code = SubtitleFailures.code(of: error)
       }
     } else {
