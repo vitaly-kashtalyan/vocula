@@ -282,6 +282,24 @@ struct LiveSubtitlesTests {
     await rig.stop(subtitles)
   }
 
+  @Test func historyKeepsTheLast500() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles()
+    subtitles.pipelineStarted(rig.fanout)
+    subtitles.recordingEdge(.recordingStarted)
+    subtitles.setSwitch(true)
+    await rig.untilSleeping()
+    for number in 1...501 {
+      rig.probe.say("Line \(number).")
+      await rig.tick()
+    }
+    #expect(subtitles.lines.count == 500)
+    #expect(subtitles.lines.first?.text == "Line 2.")
+    #expect(subtitles.lines.last?.text == "Line 501.")
+    await rig.stop(subtitles)
+  }
+
   @Test func aRecordingEndCancelsTheRun() async {
     let rig = Rig()
     defer { rig.cleanUp() }
