@@ -75,9 +75,7 @@ public struct ParakeetMeetingDiarizer: MeetingDiarizing {
     }
     let bridged = error as NSError
     if bridged.domain == MLModelErrorDomain { return .failure(.model(code: bridged.code)) }
-    let foundation = [NSCocoaErrorDomain, NSPOSIXErrorDomain, NSOSStatusErrorDomain]
-    let code = foundation.contains(bridged.domain) ? bridged.code : 0
-    return .failure(failure(code, loading: loading))
+    return .failure(failure(SubtitleFailures.code(of: error), loading: loading))
   }
 
   private static func failure(_ code: Int, loading: Bool) -> MeetingDiarizerError {

@@ -94,7 +94,7 @@ public enum SubtitlePanelLine: Equatable, Sendable {
 
   public static func decide(
     warnings: [MeetingWarning], status: SubtitleStatus?, downloading: Double?,
-    waitingForNetwork: Bool, downloadFailed: Bool, hasLines: Bool, running: Bool
+    waitingForNetwork: Bool, downloadFailed: Bool, hasLines: Bool, listening: Bool
   ) -> SubtitlePanelLine {
     if let downloading { return .downloading(downloading) }
     if waitingForNetwork { return .waitingForNetwork }
@@ -102,7 +102,7 @@ public enum SubtitlePanelLine: Equatable, Sendable {
     if status == .modelFailed { return .status(.modelFailed) }
     if let warning = shownWarnings.first(where: warnings.contains) { return .warning(warning) }
     if status == .cannotRecognise { return .status(.cannotRecognise) }
-    return running && !hasLines ? .empty : .none
+    return listening && !hasLines ? .empty : .none
   }
 
   public var announces: Bool {

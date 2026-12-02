@@ -55,7 +55,6 @@ import Testing
     yield.apply(.stop(session: 2, reason: .releasedHold), at: 12 * s)
     yield.pipelineEnded()
     #expect(!yield.isActive(at: 12 * s))
-    #expect(yield.liftsAt() == nil)
   }
 
   @Test func aStaleStopIsIgnored() {
@@ -70,15 +69,5 @@ import Testing
     yield.apply(.stop(session: 3, reason: .releasedHold), at: 31 * s)
     yield.apply(.stop(session: 3, reason: .releasedHold), at: 33 * s)
     #expect(!yield.isActive(at: 34 * s))
-  }
-
-  @Test func liftsAtReportsTheDeadline() {
-    var yield = SubtitleYield()
-    #expect(yield.liftsAt() == nil)
-    yield.apply(.start(session: 1), at: 10 * s)
-    #expect(yield.liftsAt() == 10 * s + SubtitleYield.bound)
-    yield.apply(.stop(session: 1, reason: .releasedHold), at: 12 * s)
-    #expect(yield.liftsAt() == 12 * s + SubtitleYield.tail)
-    #expect(SubtitleYield.tail == 3 * s)
   }
 }

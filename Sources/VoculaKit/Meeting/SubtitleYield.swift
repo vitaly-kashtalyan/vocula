@@ -28,8 +28,4 @@ public struct SubtitleYield: Equatable, Sendable {
   public func isActive(at now: UInt64) -> Bool {
     lifts.values.contains { now < $0 }
   }
-
-  public func liftsAt() -> UInt64? {
-    lifts.values.max()
-  }
 }

@@ -148,15 +148,16 @@ public actor LiveSubtitler {
   }
 
   private func commit(_ text: String) async {
-    guard await yielded() else { return }
-    let (shown, marker) = await rendered(text, choice: choice)
+    guard await yielded(), let (shown, marker) = await rendered(text, choice: choice) else {
+      return
+    }
     let line = SubtitleLine(id: nextLine, text: shown, marker: marker)
     nextLine += 1
     await deps.publish(.line(line))
   }
 
   private func rendered(_ text: String, choice: SubtitleChoice) async
-    -> (String, SubtitleMarker?)
+    -> (String, SubtitleMarker?)?
   {
     let source = SubtitleLanguages.effectiveSource(
       choice.source, detected: detected(text, for: choice.source), among: deps.languages)
@@ -194,7 +195,7 @@ public actor LiveSubtitler {
     return answer
   }
 
-  private func translation(of text: String, _ pair: Pair) async -> (String, SubtitleMarker?) {
+  private func translation(of text: String, _ pair: Pair) async -> (String, SubtitleMarker?)? {
     let translate = deps.translate
     let work = Task { () -> Result<String, any Error> in
       do { return .success(try await translate(text, pair.source, pair.target)) } catch {
@@ -205,12 +206,15 @@ public actor LiveSubtitler {
     if await MeetingBound.wait(for: work, atMost: Self.translationBound, sleep: deps.sleep) {
       switch await work.value {
       case .success(let translated): return (translated, nil)
-      case .failure(let error): code = SubtitleFailures.code(of: error)
+      case .failure(let error):
+        guard !(error is CancellationError) else { return nil }
+        code = SubtitleFailures.code(of: error)
       }
     } else {
       work.cancel()
       code = 0
     }
+    guard !Task.isCancelled else { return nil }
     await deps.discard(pair.source, pair.target)
     failed(.translate, code: code)
     return (text, .couldNotTranslate)

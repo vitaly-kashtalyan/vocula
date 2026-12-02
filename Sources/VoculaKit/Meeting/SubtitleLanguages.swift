@@ -130,13 +130,15 @@ public enum SubtitleLanguages {
     }
   }
 
-  public static func encode(_ choice: SubtitleChoice) -> (source: String, target: String) {
-    let source: String
-    switch choice.source {
-    case .language(let language): source = language.identifier
-    case .detect: source = detectStored
+  public static func encode(source: SubtitleSourceChoice) -> String {
+    switch source {
+    case .language(let language): language.identifier
+    case .detect: detectStored
     }
-    return (source, choice.target?.identifier ?? noneStored)
+  }
+
+  public static func encode(target: SubtitleLanguage?) -> String {
+    target?.identifier ?? noneStored
   }
 
   public static func decode(

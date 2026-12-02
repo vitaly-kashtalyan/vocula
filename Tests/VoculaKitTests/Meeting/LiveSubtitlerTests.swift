@@ -486,6 +486,37 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.stop(run)
   }
 
+  @Test func stoppingDuringATranslationIsNotAFailure() async {
+    let rig = SubtitleRig()
+    rig.with { $0.replies = [.hang] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    rig.ticks.advance(by: .milliseconds(300))
+    await rig.translating.wait()
+    await rig.timers.untilSleeping()
+    run.cancel()
+    rig.timers.advance(by: .seconds(3))
+    await run.value
+    rig.hung.open()
+    #expect(rig.lines.isEmpty)
+    #expect(rig.with { $0.discarded }.isEmpty)
+    #expect(rig.failures.isEmpty)
+  }
+
+  @Test func aCancellationErrorIsNotATranslationFailure() async {
+    let rig = SubtitleRig()
+    rig.with { $0.replies = [.error(CancellationError())] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    rig.say("Two.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "de:Two.", marker: nil)])
+    #expect(rig.with { $0.discarded }.isEmpty)
+    #expect(rig.failures.isEmpty)
+    await rig.stop(run)
+  }
+
   @Test(arguments: [false, true])
   func aHungStatusReadIsBoundedToOneSecond(answeredBefore: Bool) async {
     let rig = SubtitleRig()

@@ -440,6 +440,14 @@ final class TranscriberRig: @unchecked Sendable {
     #expect(rig.published.all.last == .finished(transcribed: 0, failed: 2))
   }
 
+  @Test func aFoundationErrorLogsItsOwnCode() async throws {
+    let rig = TranscriberRig()
+    rig.recognizerLoadError = NSError(domain: NSCocoaErrorDomain, code: 260)
+    try rig.meeting(mic: [rig.speech(at: 0.5, for: 1)])
+    await rig.run()
+    #expect(rig.lines("meeting.transcribeFailed") == ["step=model code=260"])
+  }
+
   @Test func aDetectorThatCannotLoadEndsThePass() async throws {
     let rig = TranscriberRig()
     rig.detectors.always = SpeechDetectorError.modelNotLoaded

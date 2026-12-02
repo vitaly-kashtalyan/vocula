@@ -117,12 +117,12 @@ import Testing
   private func line(
     warnings: [MeetingWarning] = [], status: SubtitleStatus? = nil, downloading: Double? = nil,
     waitingForNetwork: Bool = false, downloadFailed: Bool = false, hasLines: Bool = false,
-    running: Bool = true
+    listening: Bool = true
   ) -> SubtitlePanelLine {
     SubtitlePanelLine.decide(
       warnings: warnings, status: status, downloading: downloading,
       waitingForNetwork: waitingForNetwork, downloadFailed: downloadFailed, hasLines: hasLines,
-      running: running)
+      listening: listening)
   }
 
   @Test func panelLineOrder() {
@@ -139,10 +139,10 @@ import Testing
     #expect(line() == .empty)
   }
 
-  @Test func emptyOnlyWhileRunning() {
-    #expect(line(running: true) == .empty)
-    #expect(line(running: false) == .none)
-    #expect(line(hasLines: true, running: true) == .none)
+  @Test func emptyOnlyWhileTheRecognizerListens() {
+    #expect(line(listening: true) == .empty)
+    #expect(line(listening: false) == .none)
+    #expect(line(hasLines: true, listening: true) == .none)
   }
 
   @Test func otherWarningsAreNotShown() {

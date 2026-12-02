@@ -171,9 +171,10 @@ import Testing
       SubtitleChoice(source: .language(language("en")), target: language("zh")),
     ]
     for choice in choices {
-      let stored = SubtitleLanguages.encode(choice)
       let decoded = SubtitleLanguages.decode(
-        source: stored.source, target: stored.target, among: entries, preferred: ["de"])
+        source: SubtitleLanguages.encode(source: choice.source),
+        target: SubtitleLanguages.encode(target: choice.target), among: entries,
+        preferred: ["de"])
       #expect(decoded == choice)
       #expect(decoded.target?.identifier == choice.target?.identifier)
     }
@@ -181,6 +182,38 @@ import Testing
       source: "ru-RU", target: "zh-TW", among: entries, preferred: [])
     #expect(regional.source == .language(language("ru")))
     #expect(regional.target?.identifier == "zh-HK")
+  }
+
+  @Test func anUnresolvedDefaultIsNotPersistedAsDontTranslate() {
+    let entries = collapsed
+    let unresolved = SubtitleLanguages.decode(
+      source: nil, target: nil, among: entries, preferred: ["en-US"])
+    #expect(unresolved.target == nil)
+    let pickedSource = SubtitleLanguages.encode(source: .language(language("de")))
+    let later = SubtitleLanguages.decode(
+      source: pickedSource, target: nil, among: entries, preferred: ["en-US", "ru-RU"])
+    #expect(later.source == .language(language("de")))
+    #expect(later.target?.identifier == "ru")
+    let dontTranslate = SubtitleLanguages.decode(
+      source: pickedSource, target: SubtitleLanguages.encode(target: nil), among: entries,
+      preferred: ["ru-RU"])
+    #expect(dontTranslate.target == nil)
+  }
+
+  @Test func aDefaultAppearsOnceALanguageIsAdded() {
+    let withoutRussian = collapsed.filter { $0.code != "ru" }
+    let unlisted = SubtitleLanguages.decode(
+      source: nil, target: nil, among: withoutRussian, preferred: ["ru-RU"])
+    #expect(unlisted.target == nil)
+    let listed = SubtitleLanguages.decode(
+      source: nil, target: nil, among: collapsed, preferred: ["ru-RU"])
+    #expect(listed.target?.identifier == "ru")
+    let englishOnly = SubtitleLanguages.decode(
+      source: nil, target: nil, among: collapsed, preferred: ["en-US"])
+    #expect(englishOnly.target == nil)
+    let added = SubtitleLanguages.decode(
+      source: nil, target: nil, among: collapsed, preferred: ["en-US", "fr-FR"])
+    #expect(added.target?.identifier == "fr")
   }
 
   @Test func aStaleStoredChoiceFallsBack() {
