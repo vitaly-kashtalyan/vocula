@@ -63,6 +63,11 @@ struct MeetingChunkTests {
     #expect(MeetingRun.sample(.infinity) == 32767)
   }
 
+  @Test func aDecodedSampleIsTheEncodersInverse() {
+    #expect([-1, 0, 1].map { MeetingRun.value(MeetingRun.sample($0)) } == [-1, 0, 1])
+    #expect(abs(MeetingRun.value(MeetingRun.sample(0.3)) - 0.3) < 1 / 32767)
+  }
+
   @Test func aRunEndsWhereItsNextSampleFalls() {
     #expect(MeetingRun(start: 10, samples: [0, 0]).end == 125_010)
   }

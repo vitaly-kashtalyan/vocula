@@ -13,7 +13,7 @@ enum MeetingPieces {
   }
 
   public static func buffer(carry: [Float], window: [Int16]) -> [Float] {
-    carry + PCMSamples.boostedIfQuiet(window.map { Float($0) / 32767 })
+    carry + PCMSamples.boostedIfQuiet(window.map(MeetingRun.value))
   }
 
   public static func plan(segments: [SpeechSegment], count: Int, isLast: Bool) -> Plan {

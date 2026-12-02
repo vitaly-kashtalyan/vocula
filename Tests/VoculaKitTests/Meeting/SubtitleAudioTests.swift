@@ -18,14 +18,14 @@ import Testing
       MeetingRun(start: 60_000_000_000, samples: [3]),
     ])
     audio.append([MeetingRun(start: 1, samples: [4])])
-    #expect(audio.samples == [1, 2, 3, 4].map { Float($0) / 32768 })
+    #expect(audio.samples == [1, 2, 3, 4].map { Float($0) / 32767 })
     #expect(audio.duration == 4.0 / 16_000)
   }
 
   @Test func int16IsScaledToUnitFloat() {
     var audio = SubtitleAudio()
-    audio.append([MeetingRun(start: 0, samples: [Int16.min, -16384, 0, 16384])])
-    #expect(audio.samples == [-1, -0.5, 0, 0.5])
+    audio.append([MeetingRun(start: 0, samples: [-32767, 0, 32767])])
+    #expect(audio.samples == [-1, 0, 1])
     #expect(audio.peak == 1)
   }
 
@@ -35,8 +35,8 @@ import Testing
     audio.append([run(seconds: 13, value: 2), run(seconds: 1, value: 3)])
     #expect(audio.samples.count == 14 * 16_000)
     #expect(audio.duration == SubtitleAudio.capSeconds)
-    #expect(audio.samples.first == 2.0 / 32768)
-    #expect(audio.samples.last == 3.0 / 32768)
+    #expect(audio.samples.first == 2.0 / 32767)
+    #expect(audio.samples.last == 3.0 / 32767)
   }
 
   @Test func dropIsClamped() {
@@ -47,7 +47,7 @@ import Testing
     audio.drop(seconds: .nan)
     #expect(audio.samples.count == 16_000)
     audio.drop(seconds: 0.5)
-    #expect(audio.samples == Array(repeating: 2.0 / 32768, count: 8_000))
+    #expect(audio.samples == Array(repeating: 2.0 / 32767, count: 8_000))
     audio.drop(seconds: 100)
     #expect(audio.samples.isEmpty)
     audio.append([run(seconds: 1, value: 1)])

@@ -65,7 +65,7 @@ private final class ContentionRig: @unchecked Sendable {
   }
 
   private func nextChunk() -> MeetingRun {
-    let count = Int(Double(SubtitleAudio.rate) * (Self.chunk / .seconds(1)))
+    let count = Int(Double(MeetingRecording.sampleRate) * (Self.chunk / .seconds(1)))
     let samples = (0..<count).map { voices[(fed + $0) % voices.count] }
     defer { fed += count }
     return MeetingRun(start: UInt64(fed) * MeetingRun.nanosPerSample, samples: samples)
@@ -101,7 +101,7 @@ struct SubtitleContentionTests {
   @Test("Dictation's transcription takes no longer while subtitles run on a second Parakeet")
   func dictationIsNotSlowedBySubtitles() async throws {
     let phrase = try fixture("en-phrase")
-    let hold = Duration.seconds(Double(phrase.count) / Double(SubtitleAudio.rate))
+    let hold = Duration.seconds(Double(phrase.count) / Double(MeetingRecording.sampleRate))
     let rig = ContentionRig(voices: try fixture("two-voices").map(MeetingRun.sample))
     let engine = ParakeetEngine(modelDirectory: modelDirectory)
     let recognizer = CountedRecognizer(
