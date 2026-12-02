@@ -168,10 +168,20 @@ final class ModelDownloader: NSObject, ObservableObject {
     }
   }
 
+  private func admits(_ ids: [ModelID]) -> Bool {
+    guard !isDownloading else { return false }
+    guard !ids.contains(where: claims.isClaimed) else {
+      lastError = String(localized: ModelScreenCopy.busyElsewhere)
+      return false
+    }
+    return true
+  }
+
   func downloadMissing() async {
+    let ids = requiredModels()
+    guard admits(ids) else { return }
     lastError = nil
     await refreshStatuses()
-    let ids = requiredModels()
     if let refusal = await spaceRefusal(for: ids, cleaning: unclaimed(ids)) {
       lastError = refusal
       return
@@ -221,6 +231,7 @@ final class ModelDownloader: NSObject, ObservableObject {
 
   @discardableResult
   func downloadOne(_ id: ModelID) async -> Bool {
+    guard admits([id]) else { return false }
     lastError = nil
     await refreshStatuses()
     guard statuses[id] != .ready, !isDownloading, !claims.isClaimed(id) else { return false }

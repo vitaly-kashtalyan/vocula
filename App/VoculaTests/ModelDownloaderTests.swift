@@ -720,7 +720,7 @@ struct ModelDownloaderTests {
     #expect(StubProtocol.requests(for: url) == 1)
     #expect(FileManager.default.fileExists(atPath: staging.path))
     #expect(second.fraction[.largeV3Turbo] == nil)
-    #expect(second.lastError == nil)
+    #expect(second.lastError == String(localized: ModelScreenCopy.busyElsewhere))
     #expect(first.fraction == progress)
 
     first.cancel()
@@ -744,7 +744,7 @@ struct ModelDownloaderTests {
     let second = makeDownloader(for: store)
 
     #expect(await second.downloadOne(.largeV3Turbo) == false)
-    #expect(second.lastError == nil)
+    #expect(second.lastError == String(localized: ModelScreenCopy.busyElsewhere))
   }
 
   @Test(
@@ -983,6 +983,57 @@ struct ModelDownloaderTests {
     watch.cancel()
 
     #expect(published == [0.015, 0.025])
+    downloader.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await transfer.value }
+  }
+
+  @Test(
+    "a Models download refused for another instance's fetch says so",
+    .timeLimit(.minutes(1)), arguments: ["one", "all"])
+  func aClaimHeldElsewhereIsSaid(entry: String) async throws {
+    StubProtocol.status = 200
+    StubProtocol.body = payload
+    let url = uniqueURL()
+    let (holder, store, directory) = makeDownloader(
+      pinned: descriptor(sha256: digest(payload), byteSize: Int64(payload.count), remoteURL: url))
+    defer { try? FileManager.default.removeItem(at: directory) }
+    #expect(claims.claim(.largeV3Turbo, by: holder))
+    defer { claims.release(.largeV3Turbo, by: holder) }
+    let second = makeDownloader(for: store)
+
+    await fetch(.largeV3Turbo, through: entry, second)
+
+    #expect(second.lastError == String(localized: ModelScreenCopy.busyElsewhere))
+    #expect(StubProtocol.requests(for: url) == 0)
+  }
+
+  @Test(
+    "a request refused while this downloader is busy leaves the error on screen",
+    .timeLimit(.minutes(1)), arguments: ["one", "all"])
+  func aBusyDownloaderKeepsTheErrorOnScreen(entry: String) async throws {
+    StubProtocol.status = 500
+    StubProtocol.body = Data()
+    let url = uniqueURL()
+    let (downloader, _, directory) = makeDownloader(
+      pinned: descriptor(sha256: digest(payload), byteSize: Int64(payload.count), remoteURL: url))
+    defer { try? FileManager.default.removeItem(at: directory) }
+    #expect(await downloader.downloadOne(.largeV3Turbo) == false)
+    let shown = try #require(downloader.lastError)
+    StubProtocol.status = 200
+    StubProtocol.body = payload
+    StubProtocol.hangs = true
+    defer { StubProtocol.hangs = false }
+    let transfer = Task { try await downloader.download(.largeV3Turbo) }
+    var waits = 0
+    while StubProtocol.requests(for: url) < 2, waits < 500 {
+      try await Task.sleep(for: .milliseconds(10))
+      waits += 1
+    }
+    try #require(downloader.isDownloading)
+
+    await fetch(.largeV3Turbo, through: entry, downloader)
+
+    #expect(downloader.lastError == shown)
     downloader.cancel()
     await #expect(throws: CancellationError.self) { _ = try await transfer.value }
   }

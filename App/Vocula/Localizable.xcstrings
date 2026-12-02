@@ -18241,6 +18241,66 @@
         }
       }
     },
+    "models.status.busyElsewhere" : {
+      "comment" : "Shown in red under the download buttons on Settings → Models when the model the user asked for is already being downloaded for the Live Subtitles (Beta) menu item; nothing was started. Live Subtitles is that menu item's name, without its (Beta). The line wraps; nothing clips it.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses Modell wird gerade für Live-Untertitel heruntergeladen. Versuchen Sie es erneut, wenn der Download abgeschlossen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This model is being downloaded for Live Subtitles. Try again when it finishes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este modelo se está descargando para Subtítulos en directo. Inténtalo de nuevo cuando termine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce modèle est en cours de téléchargement pour Sous-titres en direct. Réessayez une fois le téléchargement terminé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Questo modello è in fase di download per Sottotitoli dal vivo. Riprova al termine del download."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ten model jest właśnie pobierany dla Napisów na żywo. Spróbuj ponownie, gdy pobieranie się zakończy."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este modelo está sendo baixado para Legendas ao vivo. Tente de novo quando o download terminar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Эта модель сейчас загружается для живых субтитров. Попробуйте снова, когда загрузка завершится."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ця модель зараз завантажується для живих субтитрів. Спробуйте ще раз, коли завантаження завершиться."
+          }
+        }
+      }
+    },
     "models.status.damaged" : {
       "comment" : "Under a model's name when its checksum did not match. First argument is a formatted file size, second is the upstream model version. It is an instruction: the user should download it again.",
       "extractionState" : "extracted_with_value",

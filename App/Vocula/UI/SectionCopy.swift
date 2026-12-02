@@ -597,6 +597,12 @@ enum ModelScreenCopy {
   static let requiredForTranscription = LocalizedStringResource(
     "models.required", defaultValue: "Required for transcription.",
     comment: "Says the speech detector is not optional.")
+  static let busyElsewhere = LocalizedStringResource(
+    "models.status.busyElsewhere",
+    defaultValue: "This model is being downloaded for Live Subtitles. Try again when it finishes.",
+    comment:
+      "Shown in red under the download buttons on Settings → Models when the model the user asked for is already being downloaded for the Live Subtitles (Beta) menu item; nothing was started. Live Subtitles is that menu item's name, without its (Beta). The line wraps; nothing clips it."
+  )
   static let downloadMissing = LocalizedStringResource(
     "models.downloadMissing", defaultValue: "Download what is missing",
     comment: "Fetches every model that is not already present.")
