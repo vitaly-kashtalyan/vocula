@@ -140,34 +140,11 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       return downloader
     }
     subtitleServices = services
-    var environment = LiveSubtitles.Environment.live(
-      services: services, store: store,
-      panel: { [weak self] in self?.subtitlesPanel },
-      log: { [weak self] in self?.coordinator.diagnosticLog })
-    environment.fetch = Self.reachingDictation(
-      environment.fetch,
-      dictationReady: { [downloader] in
-        await downloader.refreshStatuses()
-        return downloader.allReady
-      },
-      dictationWaits: { [weak self] in self?.coordinator.waitsForItsModel ?? false },
-      restartDictation: { [weak self] in
-        Task { await self?.coordinator.modelsDidBecomeReady() }
-      })
-    subtitles.install(environment)
-  }
-
-  static func reachingDictation(
-    _ fetch: @escaping @MainActor () async -> Bool,
-    dictationReady: @escaping @MainActor () async -> Bool,
-    dictationWaits: @escaping @MainActor () -> Bool,
-    restartDictation: @escaping @MainActor () -> Void
-  ) -> @MainActor () async -> Bool {
-    {
-      guard await fetch() else { return false }
-      if dictationWaits(), await dictationReady() { restartDictation() }
-      return true
-    }
+    subtitles.install(
+      .live(
+        services: services, store: store,
+        panel: { [weak self] in self?.subtitlesPanel },
+        log: { [weak self] in self?.coordinator.diagnosticLog }))
   }
 
   private func fetchMissingModels() {

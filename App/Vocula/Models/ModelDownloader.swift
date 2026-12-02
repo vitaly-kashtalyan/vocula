@@ -46,6 +46,7 @@ final class ModelDownloader: NSObject, ObservableObject {
   @Published private(set) var fraction: [ModelID: Double] = [:]
   @Published private(set) var lastError: String?
   @Published private(set) var isDownloading = false
+  @Published private(set) var waitingForConnectivity = false
 
   let store: ModelStore
   var diagnose: ((String, String) -> Void)?
@@ -453,10 +454,12 @@ extension ModelDownloader: URLSessionDownloadDelegate {
     totalBytesWritten: Int64,
     totalBytesExpectedToWrite: Int64
   ) {
-    guard totalBytesExpectedToWrite > 0 else { return }
-    let value = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+    let value =
+      totalBytesExpectedToWrite > 0
+      ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : nil
     Task { @MainActor in
-      guard let id = self.current else { return }
+      self.waitingForConnectivity = false
+      guard let value, let id = self.current else { return }
       guard Int(value * 100) != Int((self.fraction[id] ?? -1) * 100) else { return }
       self.fraction[id] = value
     }
@@ -466,6 +469,7 @@ extension ModelDownloader: URLSessionDownloadDelegate {
     _ session: URLSession, task: URLSessionTask,
     didCompleteWithError error: Error?
   ) {
+    Task { @MainActor in self.waitingForConnectivity = false }
     guard let error else { return }
     if (error as NSError).code == NSURLErrorCancelled { return }
     let data =
@@ -476,6 +480,12 @@ extension ModelDownloader: URLSessionDownloadDelegate {
       self.continuation?.resume(throwing: ModelDownloadError.transport(error))
       self.continuation = nil
     }
+  }
+
+  nonisolated func urlSession(
+    _ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask
+  ) {
+    Task { @MainActor in self.waitingForConnectivity = true }
   }
 }
 

@@ -747,6 +747,30 @@ struct ModelDownloaderTests {
     #expect(second.lastError == nil)
   }
 
+  @Test(
+    "a transfer waiting for connectivity says so until data arrives or it ends",
+    .timeLimit(.minutes(1)))
+  func theWaitForConnectivityIsPublished() async {
+    let (downloader, _, directory) = makeDownloader(
+      pinned: descriptor(sha256: digest(payload), byteSize: Int64(payload.count)))
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let session = downloader.automaticSession!
+    let task = session.downloadTask(with: uniqueURL())
+    #expect(!downloader.waitingForConnectivity)
+
+    downloader.urlSession(session, taskIsWaitingForConnectivity: task)
+    while !downloader.waitingForConnectivity { await Task.yield() }
+    downloader.urlSession(
+      session, downloadTask: task, didWriteData: 1, totalBytesWritten: 1,
+      totalBytesExpectedToWrite: 10)
+    while downloader.waitingForConnectivity { await Task.yield() }
+
+    downloader.urlSession(session, taskIsWaitingForConnectivity: task)
+    while !downloader.waitingForConnectivity { await Task.yield() }
+    downloader.urlSession(session, task: task, didCompleteWithError: nil)
+    while downloader.waitingForConnectivity { await Task.yield() }
+  }
+
   @Test("every downloader shares one register of claims unless given its own")
   func theClaimsAreSharedByDefault() {
     let store = ModelStore(

@@ -22,7 +22,7 @@ actor SubtitleTranslator {
   }
 
   func status(from source: SubtitleLanguage, to target: SubtitleLanguage) async
-    -> SubtitleAvailability
+    -> SubtitleAvailability?
   {
     let status = await LanguageAvailability().status(
       from: Self.language(source), to: Self.language(target))
@@ -30,7 +30,7 @@ actor SubtitleTranslator {
     case .installed: return .installed
     case .supported: return .supported
     case .unsupported: return .unsupported
-    @unknown default: return .unsupported
+    @unknown default: return nil
     }
   }
 
