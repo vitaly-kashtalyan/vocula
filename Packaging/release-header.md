@@ -3,10 +3,13 @@ where your cursor already was — in any application, in any of the 100 language
 Whisper knows.
 
 No account, no subscription, no server, and nothing you say ever leaves your
-Mac. That is checkable rather than promised: the app reaches the network in two
-places, both of them this repository's own releases — it fetches the speech
-model at launch when it is missing (and the clean-up model, if you ask for it), and asks once a day
-whether a newer version exists.
+Mac. That is checkable rather than promised: the app reaches the network for two
+things, both from this repository's own releases — it fetches a model when one it
+needs is missing (the speech model at launch, the speaker separation model when a
+meeting starts recording, Parakeet when a meeting starts with Live Subtitles on,
+and the clean-up model if you ask for it), and asks once a day whether a newer
+version exists. Picking a subtitle translation language this Mac lacks lets
+macOS offer to download it from Apple.
 
 ### Install
 
