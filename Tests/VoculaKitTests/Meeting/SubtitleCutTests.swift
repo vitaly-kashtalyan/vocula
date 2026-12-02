@@ -77,6 +77,18 @@ import Testing
     #expect(cut == SubtitleCut(committed: "early", dropSeconds: 3.0, pending: true))
   }
 
+  @Test func anEllipsisEndsASentence() {
+    let cut = SubtitleCut(words: [w("Well…", 2.0), w("so", 3.5)], duration: 4, quietTail: false)
+    #expect(cut == SubtitleCut(committed: "Well…", dropSeconds: 2.0, pending: true))
+  }
+
+  @Test(arguments: ["”", "»", "\"", ")"])
+  func aClosingQuoteDoesNotHideTheSentenceEnd(closer: String) {
+    let words = [w("Stop", 0.6), w("now.\(closer)", 1.4)]
+    let cut = SubtitleCut(words: words, duration: 2, quietTail: true)
+    #expect(cut == SubtitleCut(committed: "Stop now.\(closer)", dropSeconds: 2, pending: false))
+  }
+
   @Test func joinGluesPunctuation() {
     let words = ["Hello", ",", "world", "?", "Yes", "!", "a", ";", "b", ":", "c", "."]
       .map { TimedText(start: 0, end: 0, text: $0) }

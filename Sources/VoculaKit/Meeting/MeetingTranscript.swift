@@ -33,6 +33,15 @@ public struct TimedText: Equatable, Sendable {
     self.end = max(start, end)
     self.text = text
   }
+
+  private static let sentenceEnds: Set<Character> = [
+    ".", "?", "!", "…", ";", "。", "？", "！", "؟", "।",
+  ]
+  private static let closers: Set<Character> = ["\"", "'", "»", "”", "’", ")", "]"]
+
+  var endsSentence: Bool {
+    text.last { !Self.closers.contains($0) }.map(Self.sentenceEnds.contains) ?? false
+  }
 }
 
 public struct MeetingUtterance: Codable, Equatable, Sendable {
