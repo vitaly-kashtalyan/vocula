@@ -59,6 +59,10 @@ struct MeetingDiarizerFetcherTests {
     #expect(MeetingDiarizerFetcher().store.descriptors.map(\.id) == [.speakerDiarizer])
   }
 
+  @Test func itSharesTheProcessWideClaims() {
+    #expect(MeetingDiarizerFetcher(isSecondCopy: true).downloader.claims === ModelClaims.shared)
+  }
+
   @Test func aHotspotIsUsedButLowDataModeIsWaitedOut() throws {
     let automatic = try fetcher(secondCopy: true).downloader.automaticSession.configuration
     #expect(automatic.waitsForConnectivity)

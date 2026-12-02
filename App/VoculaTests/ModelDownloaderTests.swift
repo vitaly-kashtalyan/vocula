@@ -771,6 +771,52 @@ struct ModelDownloaderTests {
     while downloader.waitingForConnectivity { await Task.yield() }
   }
 
+  @Test(
+    "a model another instance holds keeps its staging folder, whichever way this one fetches",
+    .timeLimit(.minutes(1)), arguments: ["one", "automatic", "all"])
+  func aClaimedModelsStagingIsLeftAlone(entry: String) async throws {
+    let url = uniqueURL()
+    let (_, model) = try archiveFixture(remoteURL: url)
+    let (holder, store, directory) = makeDownloader(pinned: model)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    #expect(claims.claim(.largeV3Turbo, by: holder))
+    defer { claims.release(.largeV3Turbo, by: holder) }
+    let staging = store.directory.appendingPathComponent(
+      "test-archive.unpacking", isDirectory: true)
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+
+    await fetch(.largeV3Turbo, through: entry, makeDownloader(for: store))
+
+    #expect(FileManager.default.fileExists(atPath: staging.path))
+    #expect(StubProtocol.requests(for: url) == 0)
+  }
+
+  @Test(
+    "a staging folder nobody holds is cleaned before the space check, whichever way",
+    .timeLimit(.minutes(1)), arguments: ["one", "automatic", "all"])
+  func anUnclaimedModelsStagingIsStillCleaned(entry: String) async throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let (_, model) = try archiveFixture()
+    let store = ModelStore(directory: directory, fileSystem: FullDisk(), manifest: [model])
+    let staging = directory.appendingPathComponent("test-archive.unpacking", isDirectory: true)
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+
+    await fetch(.largeV3Turbo, through: entry, makeDownloader(for: store))
+
+    #expect(!FileManager.default.fileExists(atPath: staging.path))
+  }
+
+  private func fetch(_ id: ModelID, through entry: String, _ downloader: ModelDownloader) async {
+    switch entry {
+    case "one": _ = await downloader.downloadOne(id)
+    case "automatic": _ = await downloader.downloadAutomatically()
+    default: await downloader.downloadMissing()
+    }
+  }
+
   @Test("every downloader shares one register of claims unless given its own")
   func theClaimsAreSharedByDefault() {
     let store = ModelStore(
