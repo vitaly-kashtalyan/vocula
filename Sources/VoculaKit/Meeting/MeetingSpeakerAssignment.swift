@@ -9,11 +9,6 @@ enum MeetingSpeakerAssignment {
   static let longestSentence = 50
   static let longestFlip = 2
 
-  private static let sentenceEnds: Set<Character> = [
-    ".", "?", "!", "…", ";", "。", "？", "！", "؟", "।",
-  ]
-  private static let closers: Set<Character> = ["\"", "'", "»", "”", "’", ")", "]"]
-
   private enum Found: Equatable {
     case speaker(String)
     case pause
@@ -67,9 +62,7 @@ enum MeetingSpeakerAssignment {
         current = []
       }
       current.append(index)
-      if let last = words[index].text.last(where: { !closers.contains($0) }),
-        sentenceEnds.contains(last)
-      {
+      if words[index].endsSentence {
         out.append(current)
         current = []
       }

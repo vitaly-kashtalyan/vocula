@@ -22,6 +22,14 @@ public enum MeetingFailure: Error, Equatable, Sendable {
   case secondCopy
   case notOpened
   case failed(step: String, code: Int32)
+
+  static func code(of error: any Error) -> Int {
+    switch error {
+    case MeetingStoreError.failed(_, let code): code
+    case MeetingFailure.failed(_, let code): Int(code)
+    default: 0
+    }
+  }
 }
 
 public enum MeetingTrack: String, Codable, CaseIterable, Sendable {

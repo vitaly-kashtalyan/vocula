@@ -6,6 +6,8 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   let menu = MenuBarController()
   let updater = UpdaterController()
   let downloader: ModelDownloader
+  private(set) var subtitleServices: SubtitleServices?
+  private lazy var subtitlesPanel = SubtitlesPanel(isSecondCopy: Self.isSecondCopy)
   lazy var coordinator = AppCoordinator(menu: menu)
   let settingsNavigation = SettingsNavigationModel()
   private var _historyModel: HistoryWindowModel?
@@ -94,6 +96,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       Task { await self?.downloader.refreshStatuses() }
     }
     coordinator.fetchMissingModels = { [weak self] in self?.fetchMissingModels() }
+    installSubtitles(into: coordinator.subtitles)
     Task {
       if Self.isUITesting {
         coordinator.startMonitorOnly()
@@ -114,10 +117,35 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  private static var systemLanguages: [String] {
+  static var systemLanguages: [String] {
     UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[
       InterfaceLanguages.defaultsKey]
       as? [String] ?? []
+  }
+
+  func installSubtitles(
+    into subtitles: LiveSubtitles, isSecondCopy: Bool = VoculaAppDelegate.isSecondCopy
+  ) {
+    guard !isSecondCopy else {
+      if Self.isUITesting, ProcessInfo.processInfo.arguments.contains("-VoculaSubtitlesFixture") {
+        subtitles.install(.fixture { [weak self] in self?.subtitlesPanel })
+      }
+      return
+    }
+    let store = ModelStore.app(manifest: [ModelManifest.descriptor(for: .parakeetUltra)])
+    let services = SubtitleServices { [weak self, weak subtitles] in
+      let downloader = ModelDownloader(
+        store: store, requiredModels: { [.parakeetUltra] },
+        isWanted: { _ in subtitles?.running == true })
+      downloader.diagnose = { [weak self] in self?.coordinator.log($0, $1) }
+      return downloader
+    }
+    subtitleServices = services
+    subtitles.install(
+      .live(
+        services: services, store: store,
+        panel: { [weak self] in self?.subtitlesPanel },
+        log: { [weak self] in self?.coordinator.diagnosticLog }))
   }
 
   private func fetchMissingModels() {

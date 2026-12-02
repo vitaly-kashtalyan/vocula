@@ -151,24 +151,29 @@ final class CallOfferPanel {
   private var panel: NSPanel?
   private var hiding: Task<Void, Never>?
 
+  static func content(
+    _ kind: CallOfferKind, app: String?, icon: NSImage?, accept: @escaping () -> Void,
+    dismiss: @escaping () -> Void
+  ) -> NSView {
+    FirstClickHostingView(
+      rootView: CallOfferView(kind: kind, app: app, icon: icon, accept: accept, dismiss: dismiss))
+  }
+
   func show(
     _ kind: CallOfferKind, app: String?, icon: NSImage?, decline: @escaping () -> Void = {},
     accept: @escaping () -> Void
   ) {
     close()
-    let host = FirstClickHostingView(
-      rootView: CallOfferView(
-        kind: kind,
-        app: app,
-        icon: icon,
-        accept: { [weak self] in
-          self?.close()
-          accept()
-        },
-        dismiss: { [weak self] in
-          self?.close()
-          decline()
-        }))
+    let host = Self.content(
+      kind, app: app, icon: icon,
+      accept: { [weak self] in
+        self?.close()
+        accept()
+      },
+      dismiss: { [weak self] in
+        self?.close()
+        decline()
+      })
     let size = host.fittingSize
     let panel = NSPanel(
       contentRect: NSRect(origin: .zero, size: size),
@@ -207,10 +212,6 @@ final class CallOfferPanel {
     panel?.orderOut(nil)
     panel = nil
   }
-}
-
-private final class FirstClickHostingView: NSHostingView<CallOfferView> {
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 struct CallOfferView: View {

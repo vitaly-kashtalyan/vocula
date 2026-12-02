@@ -89,9 +89,11 @@ final class AppCoordinator: ObservableObject {
   @Published private(set) var bindingModel: BindingSettingsModel?
   private var refusalDismissTask: Task<Void, Never>?
   private var refusalDedup = RefusalDedup()
-  private var diagnosticLog: DiagnosticLog?
+  private(set) var diagnosticLog: DiagnosticLog?
   private var runningModel: ModelID?
-  private(set) lazy var meetings = Meetings(diagnosticLog: { [weak self] in self?.diagnosticLog })
+  let subtitles = LiveSubtitles()
+  private(set) lazy var meetings = Meetings(
+    diagnosticLog: { [weak self] in self?.diagnosticLog }, subtitles: subtitles)
   private(set) lazy var callWatch = CallWatch(meetings: meetings)
 
   private static var launchDetail: String {

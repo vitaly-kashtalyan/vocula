@@ -52,11 +52,15 @@ struct MeetingDiarizerFetcherTests {
       directory: root, fileSystem: SystemModelFileSystem(),
       manifest: [ModelManifest.descriptor(for: .speakerDiarizer)])
     return MeetingDiarizerFetcher(
-      store: store, configuration: configuration, isSecondCopy: secondCopy)
+      store: store, configuration: configuration, isSecondCopy: secondCopy, claims: ModelClaims())
   }
 
   @Test func itLooksAtTheDiarizerOnly() {
     #expect(MeetingDiarizerFetcher().store.descriptors.map(\.id) == [.speakerDiarizer])
+  }
+
+  @Test func itSharesTheProcessWideClaims() {
+    #expect(MeetingDiarizerFetcher(isSecondCopy: true).downloader.claims === ModelClaims.shared)
   }
 
   @Test func aHotspotIsUsedButLowDataModeIsWaitedOut() throws {

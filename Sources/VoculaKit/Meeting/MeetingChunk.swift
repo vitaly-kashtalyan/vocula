@@ -19,6 +19,10 @@ public struct MeetingRun: Equatable, Sendable {
     guard !value.isNaN else { return 0 }
     return Int16((min(max(value, -1), 1) * 32767).rounded())
   }
+
+  public static func value(_ sample: Int16) -> Float {
+    Float(sample) / 32767
+  }
 }
 
 public struct MeetingChunk: Equatable, Sendable {

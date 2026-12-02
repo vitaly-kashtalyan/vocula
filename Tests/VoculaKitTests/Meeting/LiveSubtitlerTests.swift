@@ -1,0 +1,637 @@
+import Foundation
+import Testing
+
+@testable import VoculaKit
+
+private func sound(_ seconds: Double, level: Int16 = 3_000) -> MeetingRun {
+  MeetingRun(start: 0, samples: Array(repeating: level, count: Int((seconds * 16_000).rounded())))
+}
+
+private func said(_ text: String, ending end: Double) -> TimedText {
+  TimedText(start: max(0, end - 0.4), end: end, text: text)
+}
+
+final class SubtitleRig: @unchecked Sendable {
+  enum Answer {
+    case status(SubtitleAvailability)
+    case unknown
+    case hang
+  }
+  enum Reply {
+    case error(any Error)
+    case hang
+  }
+
+  struct State {
+    var queued: [[MeetingRun]] = []
+    var drains = 0
+    var dictating = false
+    var dictateOnPass = false
+    var passes: [Result<[TimedText], any Error>] = []
+    var heard: [Int] = []
+    var pinned: [LanguageSelection] = []
+    var loads = 0
+    var drainsAtLoad: [Int] = []
+    var loadError: (any Error)?
+    weak var recognizer: SubtitleRecognizer?
+    var updates: [SubtitleUpdate] = []
+    var answers: [Answer] = []
+    var asked = 0
+    var replies: [Reply] = []
+    var translated: [String] = []
+    var discarded: [String] = []
+    var detections: [String?] = []
+    var cancelled: [String] = []
+    var logging = true
+  }
+
+  static let languages = SubtitleLanguages.collapse(["de", "en", "pl", "ru"])
+  static let english = SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil)
+  static let toGerman = SubtitleChoice(
+    source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "de"))
+
+  let ticks = TestClock()
+  let timers = TestClock()
+  let hung = Gate()
+  let translating = Latch()
+  let asking = Latch()
+  let log = DiagnosticLog(
+    fileURL: meetingTemporaryDirectory().appendingPathComponent("diagnostics.json"))
+  private let lock = NSLock()
+  private var state = State()
+
+  func with<T>(_ body: (inout State) throws -> T) rethrows -> T {
+    try lock.withLock { try body(&state) }
+  }
+
+  var updates: [SubtitleUpdate] { with { $0.updates } }
+
+  var lines: [SubtitleLine] {
+    updates.compactMap { if case .line(let line) = $0 { line } else { nil } }
+  }
+
+  var pendings: [Bool] {
+    updates.compactMap { if case .pending(let pending) = $0 { pending } else { nil } }
+  }
+
+  var statuses: [SubtitleStatus?] {
+    updates.compactMap { if case .status(let status) = $0 { .some(status) } else { nil } }
+  }
+
+  var footers: [Bool] {
+    updates.compactMap { if case .needsTranslationLanguage(let shown) = $0 { shown } else { nil } }
+  }
+
+  var failures: [String] {
+    log.recent(100).reversed().filter { $0.kind == "subtitles.failed" }.map(\.detail)
+  }
+
+  func hear(_ runs: MeetingRun...) { with { $0.queued.append(runs) } }
+
+  func say(_ text: String) {
+    with {
+      $0.queued.append([sound(1), sound(0.5, level: 0)])
+      $0.passes.append(.success([said(text, ending: 0.9)]))
+    }
+  }
+
+  func fail(code: Int = -50) {
+    with {
+      $0.queued.append([sound(1.5)])
+      $0.passes.append(.failure(NSError(domain: NSOSStatusErrorDomain, code: code)))
+    }
+  }
+
+  func subtitler(_ choice: SubtitleChoice = english) -> LiveSubtitler {
+    let ticks = ticks
+    let timers = timers
+    return LiveSubtitler(
+      .init(
+        drain: { self.drain() },
+        loadRecognizer: { try self.load() },
+        translate: { try await self.translate($0, from: $1, to: $2) },
+        discard: { source, target in
+          self.with { $0.discarded.append("\(source.code)>\(target.code)") }
+        },
+        status: { _, _ in await self.status() },
+        detect: { _ in self.with { $0.detections.isEmpty ? nil : $0.detections.removeFirst() } },
+        dictationActive: { self.with { $0.dictating } },
+        languages: Self.languages,
+        sleep: { try await ($0 == .milliseconds(300) ? ticks : timers).sleep(for: $0) },
+        publish: { update in self.with { $0.updates.append(update) } },
+        log: { [log] in self.with { $0.logging } ? log : nil }),
+      choice: choice)
+  }
+
+  func start(_ subtitler: LiveSubtitler) async -> Task<Void, Never> {
+    let task = Task { await subtitler.run() }
+    await ticks.untilSleeping()
+    return task
+  }
+
+  func tick() async {
+    await ticks.untilSleeping()
+    ticks.advance(by: .milliseconds(300))
+    await ticks.untilSleeping()
+  }
+
+  func stop(_ task: Task<Void, Never>) async {
+    task.cancel()
+    await task.value
+    hung.open()
+  }
+
+  fileprivate func recognized(_ samples: [Float], _ languages: LanguageSelection) throws
+    -> [TimedText]
+  {
+    try with { state in
+      state.heard.append(samples.count)
+      state.pinned.append(languages)
+      if state.dictateOnPass { state.dictating = true }
+      return try state.passes.isEmpty ? [] : state.passes.removeFirst().get()
+    }
+  }
+
+  private func drain() -> [MeetingRun] {
+    with { state in
+      state.drains += 1
+      return state.queued.isEmpty ? [] : state.queued.removeFirst()
+    }
+  }
+
+  private func load() throws -> any MeetingRecognizing {
+    try with { state in
+      state.loads += 1
+      state.drainsAtLoad.append(state.drains)
+      if let error = state.loadError { throw error }
+      let made = SubtitleRecognizer(self)
+      state.recognizer = made
+      return made
+    }
+  }
+
+  private func status() async -> SubtitleAvailability? {
+    let answer = with { state -> Answer in
+      state.asked += 1
+      return state.answers.isEmpty ? .status(.installed) : state.answers.removeFirst()
+    }
+    switch answer {
+    case .status(let status): return status
+    case .unknown: return nil
+    case .hang:
+      asking.open()
+      await hang("status")
+      return .installed
+    }
+  }
+
+  private func translate(
+    _ text: String, from source: SubtitleLanguage, to target: SubtitleLanguage
+  ) async throws -> String {
+    let reply = with { state -> Reply? in
+      state.translated.append("\(source.code)>\(target.code) \(text)")
+      return state.replies.isEmpty ? nil : state.replies.removeFirst()
+    }
+    switch reply {
+    case nil: return "\(target.code):\(text)"
+    case .error(let error)?: throw error
+    case .hang?:
+      translating.open()
+      await hang("translate")
+      return text
+    }
+  }
+
+  private func hang(_ name: String) async {
+    await withTaskCancellationHandler {
+      await hung.wait()
+    } onCancel: {
+      self.with { $0.cancelled.append(name) }
+    }
+  }
+}
+
+final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
+  private let rig: SubtitleRig
+
+  init(_ rig: SubtitleRig) { self.rig = rig }
+
+  func recognize(_ samples: [Float], languages: LanguageSelection) async throws -> [TimedText] {
+    try rig.recognized(samples, languages)
+  }
+}
+
+@Suite(.timeLimit(.minutes(1))) struct LiveSubtitlerTests {
+  @Test func aLoadWaitsWhileDictating() async {
+    let rig = SubtitleRig()
+    rig.with { $0.dictating = true }
+    let run = await rig.start(rig.subtitler())
+    await rig.tick()
+    #expect(rig.with { $0.loads } == 0)
+    #expect(rig.with { $0.drains } == 0)
+    rig.with { $0.dictating = false }
+    await rig.tick()
+    #expect(rig.with { $0.loads } == 1)
+    await rig.stop(run)
+  }
+
+  @Test func aLoadFailureStopsWithModelFailed() async {
+    let rig = SubtitleRig()
+    rig.with { $0.loadError = NSError(domain: NSCocoaErrorDomain, code: 260) }
+    await rig.subtitler().run()
+    #expect(rig.updates == [.status(.modelFailed)])
+    #expect(rig.failures == ["step=load code=260"])
+    #expect(rig.with { $0.loads } == 1)
+    #expect(rig.with { $0.drains } == 0)
+  }
+
+  @Test func staleAudioIsDiscardedAfterLoad() async {
+    let rig = SubtitleRig()
+    rig.hear(sound(5))
+    let run = await rig.start(rig.subtitler())
+    #expect(rig.with { $0.drainsAtLoad } == [0])
+    #expect(rig.with { $0.drains } == 1)
+    rig.say("Fresh.")
+    await rig.tick()
+    #expect(rig.with { $0.heard } == [24_000])
+    #expect(rig.lines.map(\.text) == ["Fresh."])
+    await rig.stop(run)
+  }
+
+  @Test func passesWaitWhileDictating() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.say("Later.")
+    rig.with { $0.dictating = true }
+    await rig.tick()
+    await rig.tick()
+    #expect(rig.with { $0.drains } == 1)
+    #expect(rig.with { $0.heard }.isEmpty)
+    rig.with { $0.dictating = false }
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["Later."])
+    await rig.stop(run)
+  }
+
+  @Test func neverRecognisesUnderOneSecond() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.hear(sound(0.9))
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    rig.hear(sound(0.1))
+    await rig.tick()
+    #expect(rig.with { $0.heard } == [16_000])
+    await rig.stop(run)
+  }
+
+  @Test func anInaudibleBufferIsEmptiedWithoutAPass() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.hear(sound(1, level: 30))
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    rig.hear(sound(1))
+    await rig.tick()
+    #expect(rig.with { $0.heard } == [16_000])
+    await rig.stop(run)
+  }
+
+  @Test func recognitionNeverPinsTheLanguage() async {
+    let rig = SubtitleRig()
+    let russian = SubtitleChoice(
+      source: .language(SubtitleLanguage(identifier: "ru")!), target: nil)
+    let run = await rig.start(rig.subtitler(russian))
+    rig.say("Privet.")
+    await rig.tick()
+    #expect(rig.with { $0.pinned } == [.default])
+    await rig.stop(run)
+  }
+
+  @Test func aFailedPassDoesNotStopTheLoop() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.fail()
+    await rig.tick()
+    rig.say("Still here.")
+    await rig.tick()
+    #expect(rig.with { $0.heard } == [24_000, 24_000])
+    #expect(rig.lines.map(\.text) == ["Still here."])
+    #expect(rig.failures == ["step=recognize code=-50"])
+    await rig.stop(run)
+  }
+
+  @Test func threeFailuresPublishCannotRecogniseAndASuccessClearsIt() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.fail()
+    await rig.tick()
+    rig.fail()
+    await rig.tick()
+    #expect(rig.statuses.isEmpty)
+    rig.fail()
+    await rig.tick()
+    #expect(rig.statuses == [.cannotRecognise])
+    rig.fail()
+    await rig.tick()
+    #expect(rig.statuses == [.cannotRecognise])
+    rig.say("Back.")
+    await rig.tick()
+    #expect(rig.statuses == [.cannotRecognise, nil])
+    await rig.stop(run)
+  }
+
+  @Test func aCommitPublishesALineAndPending() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.with {
+      $0.queued.append([sound(3)])
+      $0.passes.append(.success([said("Hello.", ending: 1.0), said("there", ending: 2.9)]))
+    }
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "Hello.", marker: nil)])
+    #expect(rig.pendings == [true])
+    await rig.tick()
+    #expect(rig.pendings == [true, false])
+    #expect(rig.with { $0.heard } == [48_000, 32_000])
+    await rig.stop(run)
+  }
+
+  @Test func cancellationEndsRunAndReleasesTheRecognizer() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler()
+    let run = await rig.start(subtitler)
+    #expect(rig.with { $0.recognizer } != nil)
+    run.cancel()
+    await run.value
+    #expect(rig.with { $0.recognizer } == nil)
+    await subtitler.choose(SubtitleRig.english)
+  }
+
+  @Test func commitsTranslateThenPublishInOrder() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    rig.say("Two.")
+    await rig.tick()
+    #expect(rig.with { $0.translated } == ["en>de One.", "en>de Two."])
+    #expect(
+      rig.updates == [
+        .needsTranslationLanguage(false), .line(SubtitleLine(id: 0, text: "de:One.", marker: nil)),
+        .needsTranslationLanguage(false), .line(SubtitleLine(id: 1, text: "de:Two.", marker: nil)),
+      ])
+    await rig.stop(run)
+  }
+
+  @Test func dontTranslateNeverReadsTheStatus() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.with { $0.asked } == 0)
+    #expect(rig.with { $0.translated }.isEmpty)
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: nil)])
+    #expect(rig.footers == [false])
+    await rig.stop(run)
+  }
+
+  @Test func sameLanguageNeverTranslates() async {
+    let rig = SubtitleRig()
+    let austrian = SubtitleChoice(
+      source: .language(SubtitleLanguage(identifier: "de-AT")!),
+      target: SubtitleLanguage(identifier: "de"))
+    let run = await rig.start(rig.subtitler(austrian))
+    rig.say("Eins.")
+    await rig.tick()
+    #expect(rig.with { $0.asked } == 0)
+    #expect(rig.with { $0.translated }.isEmpty)
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "Eins.", marker: nil)])
+    await rig.stop(run)
+  }
+
+  @Test func notDownloadedMarksTheLineAndRaisesTheFooter() async {
+    let rig = SubtitleRig()
+    rig.with { $0.answers = [.status(.supported)] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .notDownloaded)])
+    #expect(rig.footers == [true])
+    #expect(rig.with { $0.translated }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func anUnsupportedPairMarksTheLine() async {
+    let rig = SubtitleRig()
+    rig.with { $0.answers = [.status(.unsupported)] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .unsupported)])
+    #expect(rig.footers == [false])
+    #expect(rig.with { $0.translated }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func theFooterClearsAtTheFirstInstalledLine() async {
+    let rig = SubtitleRig()
+    rig.with { $0.answers = [.status(.supported), .status(.installed)] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    rig.say("Two.")
+    await rig.tick()
+    #expect(rig.footers == [true, false])
+    #expect(rig.lines.map(\.text) == ["One.", "de:Two."])
+    await rig.stop(run)
+  }
+
+  @Test func aTranslationWaitsForADictationThatStartedAfterThePass() async {
+    let rig = SubtitleRig()
+    rig.with { $0.dictateOnPass = true }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.with { $0.heard } == [24_000])
+    #expect(rig.with { $0.asked } == 0)
+    #expect(rig.with { $0.translated }.isEmpty)
+    #expect(rig.lines.isEmpty)
+    rig.with {
+      $0.dictating = false
+      $0.dictateOnPass = false
+    }
+    await rig.tick()
+    #expect(rig.with { $0.translated } == ["en>de One."])
+    #expect(rig.lines.map(\.text) == ["de:One."])
+    await rig.stop(run)
+  }
+
+  @Test func aHungTranslationIsBoundedAndReplacesTheSession() async {
+    let rig = SubtitleRig()
+    rig.with { $0.replies = [.hang] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    rig.ticks.advance(by: .milliseconds(300))
+    await rig.translating.wait()
+    await rig.timers.untilSleeping()
+    rig.timers.advance(by: .milliseconds(2_999))
+    #expect(rig.timers.parked == 1)
+    rig.timers.advance(by: .milliseconds(1))
+    await rig.ticks.untilSleeping()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)])
+    #expect(rig.with { $0.discarded } == ["en>de"])
+    #expect(rig.with { $0.cancelled } == ["translate"])
+    rig.say("Two.")
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["One.", "de:Two."])
+    await rig.stop(run)
+  }
+
+  @Test func aThrowingTranslationMarksTheLineAndReplacesTheSession() async {
+    let rig = SubtitleRig()
+    rig.with { $0.replies = [.error(NSError(domain: NSOSStatusErrorDomain, code: -42))] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)])
+    #expect(rig.with { $0.discarded } == ["en>de"])
+    #expect(rig.failures == ["step=translate code=-42"])
+    await rig.stop(run)
+  }
+
+  @Test func stoppingDuringATranslationIsNotAFailure() async {
+    let rig = SubtitleRig()
+    rig.with { $0.replies = [.hang] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    rig.ticks.advance(by: .milliseconds(300))
+    await rig.translating.wait()
+    await rig.timers.untilSleeping()
+    run.cancel()
+    rig.timers.advance(by: .seconds(3))
+    await run.value
+    rig.hung.open()
+    #expect(rig.lines.isEmpty)
+    #expect(rig.with { $0.discarded }.isEmpty)
+    #expect(rig.failures.isEmpty)
+  }
+
+  @Test func aCancellationErrorFromTheTranslatorIsAFailedTranslation() async {
+    let rig = SubtitleRig()
+    rig.with { $0.replies = [.error(CancellationError()), .error(CancellationError())] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    for text in ["One.", "Two.", "Three."] {
+      rig.say(text)
+      await rig.tick()
+    }
+    #expect(
+      rig.lines == [
+        SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate),
+        SubtitleLine(id: 1, text: "Two.", marker: .couldNotTranslate),
+        SubtitleLine(id: 2, text: "de:Three.", marker: nil),
+      ])
+    #expect(rig.with { $0.discarded } == ["en>de", "en>de"])
+    #expect(rig.failures == ["step=translate code=0"])
+    await rig.stop(run)
+  }
+
+  @Test(arguments: [false, true])
+  func aHungStatusReadIsBoundedToOneSecond(answeredBefore: Bool) async {
+    let rig = SubtitleRig()
+    rig.with { $0.answers = answeredBefore ? [.status(.installed), .hang] : [.hang] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    if answeredBefore {
+      rig.say("Zero.")
+      await rig.tick()
+    }
+    rig.say("One.")
+    rig.ticks.advance(by: .milliseconds(300))
+    await rig.asking.wait()
+    await rig.timers.untilSleeping()
+    rig.timers.advance(by: .milliseconds(999))
+    #expect(rig.timers.parked == 1)
+    rig.timers.advance(by: .milliseconds(1))
+    await rig.ticks.untilSleeping()
+    let expected =
+      answeredBefore
+      ? SubtitleLine(id: 1, text: "de:One.", marker: nil)
+      : SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)
+    #expect(rig.lines.last == expected)
+    #expect(rig.with { $0.cancelled } == ["status"])
+    #expect(rig.with { $0.translated } == (answeredBefore ? ["en>de Zero.", "en>de One."] : []))
+    await rig.stop(run)
+  }
+
+  @Test func anUnknownStatusIsNoAnswer() async {
+    let rig = SubtitleRig()
+    rig.with { $0.answers = [.unknown] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)])
+    #expect(rig.footers == [false])
+    #expect(rig.with { $0.translated }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func theLogIsReadWhenAFailureHappens() async {
+    let rig = SubtitleRig()
+    rig.with { $0.logging = false }
+    let run = await rig.start(rig.subtitler())
+    rig.with { $0.logging = true }
+    rig.fail()
+    await rig.tick()
+    #expect(rig.failures == ["step=recognize code=-50"])
+    await rig.stop(run)
+  }
+
+  @Test func aChoiceChangeAppliesFromTheNextLine() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler(SubtitleRig.toGerman)
+    let run = await rig.start(subtitler)
+    rig.say("One.")
+    await rig.tick()
+    await subtitler.choose(
+      SubtitleChoice(
+        source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "pl")))
+    rig.say("Two.")
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["de:One.", "pl:Two."])
+    #expect(rig.with { $0.translated } == ["en>de One.", "en>pl Two."])
+    await rig.stop(run)
+  }
+
+  @Test func detectionUsesTheLastLanguageForShortLines() async {
+    let rig = SubtitleRig()
+    rig.with { $0.detections = ["pl", "ru", "pl"] }
+    let detect = SubtitleChoice(source: .detect, target: SubtitleLanguage(identifier: "de"))
+    let run = await rig.start(rig.subtitler(detect))
+    let long = "This line is long enough to be classified."
+    for text in ["Hi.", long, "Da."] {
+      rig.say(text)
+      await rig.tick()
+    }
+    #expect(rig.with { $0.translated } == ["en>de Hi.", "ru>de \(long)", "ru>de Da."])
+    await rig.stop(run)
+  }
+
+  @Test func failuresAreLoggedOncePerRun() async {
+    let rig = SubtitleRig()
+    let refused = NSError(domain: NSOSStatusErrorDomain, code: -42)
+    rig.with { $0.replies = [.error(refused), .error(refused)] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.fail()
+    await rig.tick()
+    rig.fail()
+    await rig.tick()
+    rig.say("One.")
+    await rig.tick()
+    rig.say("Two.")
+    await rig.tick()
+    #expect(rig.lines.map(\.marker) == [.couldNotTranslate, .couldNotTranslate])
+    #expect(rig.with { $0.discarded } == ["en>de", "en>de"])
+    #expect(rig.failures == ["step=recognize code=-50", "step=translate code=-42"])
+    await rig.stop(run)
+  }
+}

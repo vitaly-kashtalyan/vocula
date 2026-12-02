@@ -3,7 +3,22 @@ import Foundation
 import Synchronization
 import VoculaKit
 
-actor SystemAudioTap: MeetingTrackSource {
+protocol SubtitleListenerSource: AnyObject, Sendable {
+  func drainListener() -> TrackDrain
+}
+
+final class TrackPair: Sendable {
+  let buffer: TrackBuffer
+  let resampler = MeetingResampler()
+
+  init(buffer: TrackBuffer) {
+    self.buffer = buffer
+  }
+
+  func drain() -> TrackDrain { resampler.drain(buffer) }
+}
+
+actor SystemAudioTap: MeetingTrackSource, SubtitleListenerSource {
   typealias Outputs =
     @Sendable () throws -> (candidates: [MeetingOutputCandidate], defaultOutputUID: String?)
 
@@ -34,9 +49,9 @@ actor SystemAudioTap: MeetingTrackSource {
 
   private let outputs: Outputs
   private let ioQueue = DispatchQueue(label: "vocula.meeting.tap.io", qos: .userInteractive)
-  private let resampler = MeetingResampler()
   private let abandoned = Mutex(false)
-  private let buffer = Mutex<TrackBuffer?>(nil)
+  private let recorder = Mutex<TrackPair?>(nil)
+  private let listener = Mutex<TrackPair?>(nil)
   private var tap = AudioObjectID(kAudioObjectUnknown)
   private var aggregate = AudioObjectID(kAudioObjectUnknown)
   private var rateWatch: RateWatch?
@@ -71,11 +86,19 @@ actor SystemAudioTap: MeetingTrackSource {
   func finished() async { teardown() }
 
   nonisolated func drain() -> TrackDrain {
-    guard let buffer = buffer.withLock({ $0 }) else { return TrackDrain() }
-    return resampler.drain(buffer)
+    recorder.withLock { $0 }?.drain() ?? TrackDrain()
   }
 
-  nonisolated var callbacks: Int { buffer.withLock { $0 }?.callbacks ?? 0 }
+  nonisolated func drainListener() -> TrackDrain {
+    listener.withLock { $0 }?.drain() ?? TrackDrain()
+  }
+
+  nonisolated var callbacks: Int { recorder.withLock { $0 }?.buffer.callbacks ?? 0 }
+
+  nonisolated func install(recorder: TrackPair, listener: TrackPair) {
+    self.recorder.withLock { $0 = recorder }
+    self.listener.withLock { $0 = listener }
+  }
 
   static func composition(clockUID: String, tapUUID: UUID, aggregateUID: String) -> [String: Any]? {
     guard !clockUID.isEmpty else { return nil }
@@ -135,11 +158,12 @@ actor SystemAudioTap: MeetingTrackSource {
       "aggregate", AudioHardwareCreateAggregateDevice(composition as CFDictionary, &aggregate),
       made: aggregate)
 
-    guard let rate = Self.liveRate(of: aggregate), let buffer = TrackBuffer(rate: rate) else {
-      throw MeetingFailure.failed(step: "format", code: 0)
-    }
-    self.buffer.withLock { $0 = buffer }
-    let watch = RateWatch(aggregate: aggregate, buffer: buffer)
+    guard let rate = Self.liveRate(of: aggregate), let recorderBuffer = TrackBuffer(rate: rate),
+      let listenerBuffer = TrackBuffer(rate: rate)
+    else { throw MeetingFailure.failed(step: "format", code: 0) }
+    install(
+      recorder: TrackPair(buffer: recorderBuffer), listener: TrackPair(buffer: listenerBuffer))
+    let watch = RateWatch(aggregate: aggregate, recorder: recorderBuffer, listener: listenerBuffer)
     rateWatch = watch
     watchingRate = true
     for source in rateSources {
@@ -152,7 +176,8 @@ actor SystemAudioTap: MeetingTrackSource {
 
     try Self.check(
       "ioproc",
-      AudioDeviceCreateIOProcIDWithBlock(&ioProc, aggregate, ioQueue, Self.capture(into: buffer)))
+      AudioDeviceCreateIOProcIDWithBlock(
+        &ioProc, aggregate, ioQueue, Self.capture(into: recorderBuffer, listener: listenerBuffer)))
     try refuseIfAbandoned()
     try Self.check("start", AudioDeviceStart(aggregate, ioProc))
   }
@@ -181,7 +206,8 @@ actor SystemAudioTap: MeetingTrackSource {
     }
   }
 
-  private static func capture(into buffer: TrackBuffer) -> AudioDeviceIOBlock {
+  static func capture(into buffer: TrackBuffer, listener: TrackBuffer? = nil) -> AudioDeviceIOBlock
+  {
     { _, input, inputTime, _, _ in
       let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
       guard
@@ -192,21 +218,29 @@ actor SystemAudioTap: MeetingTrackSource {
       let stamp = inputTime.pointee
       let host =
         stamp.mFlags.contains(.hostTimeValid) ? stamp.mHostTime : AudioGetCurrentHostTime()
-      buffer.write(
-        UnsafeBufferPointer(
-          start: data.assumingMemoryBound(to: Float.self),
-          count: Int(list[index].mDataByteSize) / MemoryLayout<Float>.size),
-        hostNanos: AudioConvertHostTimeToNanos(host))
+      let samples = UnsafeBufferPointer(
+        start: data.assumingMemoryBound(to: Float.self),
+        count: Int(list[index].mDataByteSize) / MemoryLayout<Float>.size)
+      let hostNanos = AudioConvertHostTimeToNanos(host)
+      buffer.write(samples, hostNanos: hostNanos)
+      listener?.write(samples, hostNanos: hostNanos)
     }
   }
 
-  private final class RateWatch: Sendable {
+  final class RateWatch: Sendable {
     let aggregate: AudioObjectID
-    let buffer: TrackBuffer
+    let recorder: TrackBuffer
+    let listener: TrackBuffer
 
-    init(aggregate: AudioObjectID, buffer: TrackBuffer) {
+    init(aggregate: AudioObjectID, recorder: TrackBuffer, listener: TrackBuffer) {
       self.aggregate = aggregate
-      self.buffer = buffer
+      self.recorder = recorder
+      self.listener = listener
+    }
+
+    func follow(_ rate: Double) {
+      recorder.setRate(rate)
+      listener.setRate(rate)
     }
   }
 
@@ -216,7 +250,7 @@ actor SystemAudioTap: MeetingTrackSource {
     guard let context else { return noErr }
     let watch = Unmanaged<RateWatch>.fromOpaque(context).takeUnretainedValue()
     queue.async {
-      if let rate = liveRate(of: watch.aggregate) { watch.buffer.setRate(rate) }
+      if let rate = liveRate(of: watch.aggregate) { watch.follow(rate) }
     }
     return noErr
   }

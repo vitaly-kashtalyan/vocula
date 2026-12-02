@@ -40,6 +40,7 @@ These are read off a real Mac in the target language, never invented.
 | `System Settings → Keyboard → Press 🌐 key to` | `OnboardingModel.keyboardPath` |
 | `System Settings → Screen Time → Content & Privacy` | `OnboardingModel.screenTimePath` |
 | `System Settings → Sound → Input` | `refusal.silentInput.volumeDown` |
+| `System Settings → General → Language & Region → Translation Languages` | `subtitles.status.needsLanguage` |
 | `System Audio Recording` | `meeting.status.noSystemAudioYet`, and the pane the system-audio prompt sends the user to |
 | `login keychain` | `meeting.status.cannotStart` — Keychain Access's name for the keychain Vocula's meeting key lives in |
 | `Press 🌐 key to → Do Nothing` | The globe row's title, verbatim from the Keyboard pane |
@@ -81,6 +82,8 @@ translation must pick one word per row and use it in prose too.
 | `Models` | `settings.section.models` |
 | `Clean-up` | `settings.section.refinement` |
 | `Meetings (Beta)` | `settings.section.meetings` |
+| `Live Subtitles (Beta)` | `menu.item.liveSubtitles`; `models.status.busyElsewhere` quotes it without its (Beta) |
+| `Subtitles` | `subtitles.panel.title`, the panel the menu item opens |
 | `History` | `settings.section.history` |
 | `Diagnostics` | `settings.section.diagnostics` |
 | `Licence` | `settings.section.licence` |
@@ -106,6 +109,22 @@ is reviewed.
 | `pt-BR` | ditado | ditado | ditar |
 | `uk` | диктування | диктування | диктувати |
 | `pl` | dyktowanie | dyktowanie | dyktować |
+
+**Subtitles** names the panel, and **Live Subtitles (Beta)** the menu item that
+opens it; Settings → Models quotes the item without its (Beta), declined where
+the language declines. One rendering each, as the catalog holds them (all still
+waiting on a native reader):
+
+| Locale | Subtitles (the panel) | Live Subtitles (Beta) (the menu item) |
+|---|---|---|
+| `de` | Untertitel | Live-Untertitel (Beta) |
+| `ru` | Субтитры | Живые субтитры (бета) |
+| `es` | Subtítulos | Subtítulos en directo (beta) |
+| `fr` | Sous-titres | Sous-titres en direct (bêta) |
+| `it` | Sottotitoli | Sottotitoli dal vivo (beta) |
+| `pt-BR` | Legendas | Legendas ao vivo (beta) |
+| `uk` | Субтитри | Живі субтитри (бета) |
+| `pl` | Napisy | Napisy na żywo (beta) |
 
 **Plural categories are not a translator's choice, they are CLDR's**, and the
 same three English words have three different right answers:

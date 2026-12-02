@@ -130,6 +130,24 @@ delete the meeting, and *Meetings (Beta)* can play it back and save a copy of
 it. *Recorded meetings*, below, says where the recordings and transcripts are
 kept, under which key, and how to play, save and delete them.
 
+**With *Live Subtitles (Beta)* on** — a switch in Vocula's menu, below *Record
+Meeting (Beta)* — a recording also shows, in a floating *Subtitles* panel, what
+the other side says while they say it. Only the sound other apps play is used,
+never your microphone. It is recognised on this Mac by a Parakeet model that
+subtitles load for themselves while they run, and translated on this Mac by
+Apple's Translation framework into a language macOS has installed, or not at
+all. The text is held in memory only — the last 500 lines, until subtitles start
+again or Vocula quits — and is never written to disk, to the meeting or to the
+diagnostic log; the recording and its transcript are the same with subtitles or
+without. So that subtitles can be switched on in the middle of a call, every
+recording, subtitles on or off, keeps a second buffer of the sound other apps
+play in memory, which only subtitles read. The panel floats over every Space and
+over full-screen apps; it carries macOS's flag asking that other apps not be
+shown its contents, but whether a screen share honours that has not been
+measured (see the last section). Closing the panel while a meeting records turns
+subtitles off, for later meetings too; the switch, the two languages and where
+the panel sits are remembered in Vocula's settings.
+
 ## Putting the text in place
 
 Text is inserted by writing it to the system clipboard and sending ⌘V. That
@@ -232,7 +250,7 @@ every meeting in it. The
 History switch does not apply to meetings, and neither does deleting history — a
 day or everything — nor the one-year retention.
 
-*Copy Transcript*, in Vocula's menu under *Record Meeting*, and *Copy* in
+*Copy Transcript*, in Vocula's menu below *Record Meeting* and *Live Subtitles*, and *Copy* in
 *Meetings (Beta)* put the transcript you choose on the clipboard as Markdown — a
 front-matter header with the meeting's name if you gave it one, its start in
 UTC, its length and who spoke, then each line with its time from the start; with
@@ -282,13 +300,17 @@ and which model it used — never the text. When a call could not be split into
 speakers, a line says at which step and with which error code. Renaming, pinning, opening, copying,
 exporting or deleting a meeting in *Meetings (Beta)*, and playing or saving its
 recording, writes a line only when it fails, saying which of those and the error
-code — never the meeting's name or text. There is a line for each other problem it ran into. It holds the last 2,000 events.
+code — never the meeting's name or text. *Live Subtitles (Beta)* write a line
+only when a step fails — fetching or loading their model, recognising,
+translating, or preparing a translation language — at most once per kind each
+time they start, with the error code: never the text, and never a language.
+There is a line for each other problem it ran into. It holds the last 2,000 events.
 "Reveal the Diagnostic Log in Finder" in the menu takes you to it.
 
 ## What leaves this Mac
 
-Two kinds of thing, and both go to this project's own GitHub releases, over
-HTTPS.
+Three kinds of thing. Two go to this project's own GitHub releases, over HTTPS;
+the third goes to Apple, only when you ask, and macOS sends it.
 
 **The speech model and its voice-activity detector, by themselves, whenever a
 launch finds them missing**: the first
@@ -310,7 +332,15 @@ iPhone hotspot; in Low Data Mode it waits for another connection. Because it
 is fetched only at a meeting's start, the request tells GitHub, from your IP
 address, that a meeting began on this Mac at that moment, and the file's public
 download count shows how many copies have recorded one; nothing about the
-meeting travels with it. Each file is verified against a checksum built
+meeting travels with it. **Parakeet Ultra (555 MB), for *Live Subtitles (Beta)*,
+by itself, when a meeting starts recording with subtitles on, or subtitles are
+switched on during one, and it is not on this Mac** — whatever engine dictation
+uses. Subtitles fetch it with a downloader of their own, which, like the speech
+model's, never uses a connection macOS marks as expensive or Low Data and waits
+for another (the panel says so), retries a failed transfer, and stops when
+subtitles stop. Like the speaker separation model, it is fetched only during a
+meeting, so the request tells GitHub, from your IP address, that a meeting began
+on this Mac. Each file is verified against a checksum built
 into the app, and a file that does not match it is deleted rather than used.
 
 **A version check, once a day**, while the switch on Settings → Permissions is
@@ -338,6 +368,12 @@ that installing it does not depend on the network being there at the moment you
 press. Nothing is installed until you say so. There are no accounts, no
 telemetry, no analytics, no crash reporting and no licence server.
 
+**A translation language, from Apple, only when you pick it.** Subtitles
+translate only between languages macOS has installed. Choosing, in the
+Subtitles panel, a pair that is not installed lets macOS offer to download it
+from Apple; nothing downloads unless you accept, and the request is macOS's,
+not Vocula's — Apple's terms cover it, not this document.
+
 There is one way you can send something yourself: **Report a problem…** opens
 *your* mail client with the diagnostic log attached. That log holds app and macOS
 versions, the Mac model, per-dictation timings and outcomes, when a meeting
@@ -359,6 +395,11 @@ advertising:
 - **Software running as you with sufficient privilege.** The encryption raises
   the cost considerably, but a program that can drive the Keychain prompt or
   read this app's memory is a different class of problem.
+- **A screen share showing the Subtitles panel.** It floats over every Space
+  and full-screen app and carries macOS's flag asking that its contents not be
+  shared with other apps, but whether Zoom, Meet or anything else sharing your
+  screen shows it anyway has not been measured. Until it is, assume the people
+  you share your screen with can read it.
 - **What you dictate into.** Once text is inserted it belongs to the receiving
   application and whatever that application does with it.
 
@@ -378,7 +419,8 @@ the files they open nothing.
 
 Settings and permissions are remembered elsewhere, and deleting the app does not
 clear them: `defaults delete app.vocula.mac` removes your languages, key
-bindings, microphone order and appearance, and `tccutil reset Microphone
+bindings, microphone order, appearance, the *Live Subtitles (Beta)* switch with
+its two languages, and where the Subtitles panel sits, and `tccutil reset Microphone
 app.vocula.mac`, `tccutil reset Accessibility app.vocula.mac` and `tccutil reset
 AudioCapture app.vocula.mac` withdraw the three permissions — quit Vocula
 first: a reset under a running copy can stall the Mac's keyboard. If you built

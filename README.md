@@ -24,10 +24,15 @@ Dictation for macOS that runs entirely on your Mac, in up to 100 languages.</p>
      hold the key, speak a sentence, watch it land in a text field. -->
 
 There is no account and no sign-in, and nothing you dictate ever leaves this
-Mac. The app talks to exactly two places, both on GitHub: it fetches the speech
-model by itself at launch whenever it is missing (and the clean-up model, if you ask for it, and the speaker
-separation model the first time you record a meeting), and — while you leave the
-switch on — it asks once a day whether a newer version of Vocula exists. Your licence is checked here, offline.
+Mac. The app itself talks to one place, this project's GitHub releases, for two
+things: it fetches a model by itself whenever one it needs is missing — the
+speech model at launch, the speaker separation model the first time you record a
+meeting, and Parakeet for *Live Subtitles (Beta)* when a subtitled meeting
+starts — and the clean-up model if you ask for it; and — while you leave the
+switch on — it asks once a day whether a newer version of Vocula exists. The one
+other request is macOS's: picking a subtitle translation language this Mac does
+not have lets macOS offer to download it from Apple. Your licence is checked
+here, offline.
 
 ## How it works
 
@@ -75,25 +80,32 @@ Nothing you say. Ever.
 
 | What | Where it happens |
 | --- | --- |
-| Audio capture | This Mac. The microphone opens on the record key and closes on release — except while you record a meeting, when it stays open until the meeting stops and records everything it hears, anything you dictate meanwhile included; the sound other apps play is recorded too, both kept on disk, AES-GCM encrypted, beside the encrypted transcript Vocula makes of them on this Mac after the meeting, until you delete the meeting. |
-| Speech detection and transcription | This Mac — detection on the CPU; transcription on the Neural Engine with Parakeet, or the GPU with Whisper. A recorded meeting's call is also split into its speakers here, through Core ML. |
+| Audio capture | This Mac. The microphone opens on the record key and closes on release — except while you record a meeting, when it stays open until the meeting stops and records everything it hears, anything you dictate meanwhile included; the sound other apps play is recorded too, both kept on disk, AES-GCM encrypted, beside the encrypted transcript Vocula makes of them on this Mac after the meeting, until you delete the meeting. Every recording also keeps the other apps' sound in a second buffer in memory, which only *Live Subtitles (Beta)* read. |
+| Speech detection and transcription | This Mac — detection on the CPU; transcription on the Neural Engine with Parakeet, or the GPU with Whisper. A recorded meeting's call is also split into its speakers here, through Core ML. With *Live Subtitles (Beta)* on, the other side of a recorded call is also recognised while it is said, on the Neural Engine with a Parakeet of its own; the text stays in memory and is never written down. |
+| Subtitle translation | This Mac, through Apple's Translation framework, between languages installed on this Mac. Picking one that is not lets macOS offer to download it from Apple. |
 | Clean-up, if you switch it on | This Mac, on the GPU. The model sees the transcript and nothing else. |
 | Dictation history | This Mac, AES-GCM encrypted, one file per day, kept a year. The key is in your login keychain. |
 | Licence check | This Mac. An Ed25519 signature against a public key compiled into the binary. |
-| Model download | This project's GitHub releases. The speech model is fetched by itself at launch whenever it is missing, waiting for a connection macOS does not mark as expensive or Low Data; the Models screen's button and the clean-up model download on request. The 19 MB speaker separation model is fetched by itself when a meeting starts recording and it is missing, over any connection but one in Low Data Mode, a personal hotspot included; it has no button. SHA-256 verified. |
+| Model download | This project's GitHub releases. The speech model is fetched by itself at launch whenever it is missing, waiting for a connection macOS does not mark as expensive or Low Data; the Models screen's button and the clean-up model download on request. The 19 MB speaker separation model is fetched by itself when a meeting starts recording and it is missing, over any connection but one in Low Data Mode, a personal hotspot included; it has no button. Parakeet Ultra (555 MB) is fetched by itself for *Live Subtitles (Beta)* when a meeting starts recording with them on, or they are switched on during one, and it is missing — whatever engine dictation uses — waiting, like the speech model, for a connection that is neither expensive nor Low Data, and cancelled when subtitles stop. SHA-256 verified. |
 | Update check | This project's GitHub releases, once a day, while the switch on Settings → Permissions is on. It asks whether a newer version exists and sends nothing about you. |
 
 **Do not take that on trust — the repository is open in front of you.** Every
-place the shipping app reaches the network is named in the files below, and
-this is the command that proves there is no other:
+place the shipping app reaches the network is named below, and this command
+finds every one of them in this repository's code but the last:
 
 ```sh
 git grep -l "URLSession\|SUFeedURL" -- App/Vocula App/project.yml Sources
 # App/Vocula/Meeting/MeetingDiarizerFetcher.swift  the speaker separation model when a meeting starts and it is missing
-# App/Vocula/Models/ModelDownloader.swift          the speech model by itself when missing, the clean-up model on request
+# App/Vocula/Models/ModelDownloader.swift          the speech model by itself when missing, the clean-up model on request, Parakeet for Live Subtitles
 # App/Vocula/Updates/UpdaterController.swift       reads SUFeedURL; Sparkle makes the request
 # App/project.yml                                  SUFeedURL, the daily version check
 ```
+
+The grep cannot find the last one: `.translationTask` in
+`App/Vocula/Meeting/SubtitlesView.swift` runs only when you pick, in the
+Subtitles panel, a translation language this Mac has not installed, and asks
+Apple's Translation framework to offer its download; macOS makes that request to
+Apple, not this code.
 
 That covers the code in this repository. The update check itself is performed
 by [Sparkle](https://github.com/sparkle-project/Sparkle), pinned by commit in
@@ -130,7 +142,17 @@ seconds, or once nothing has been heard for two minutes — judged from the soun
 levels the meeting already measures for its 15-minute stop, so nothing new is
 read or stored. No offer acts by itself: nothing records until you choose
 *Record*, and an offer to stop leaves the meeting recording until you choose
-*Stop Recording*.
+*Stop Recording*. While *Live Subtitles (Beta)* is ticked in the menu, a
+recording also shows the other side in a floating panel:
+recognised while they speak by a Parakeet loaded for subtitles alone — never
+your microphone — translated on this Mac by Apple's Translation framework into a
+language already installed, kept in memory (the last 500 lines) and never
+written to disk or to the diagnostic log. A subtitled meeting that starts while
+Parakeet is missing downloads it (555 MB) from the same GitHub releases, which
+tells GitHub that a meeting began; picking a translation language that is not
+installed lets macOS offer to download it from Apple. The panel floats over
+every Space and full-screen app and asks macOS not to show it to other apps;
+whether a screen share in Zoom or Meet shows it anyway is not measured.
 Insertion goes through the system pasteboard for about a second, which other
 applications can read, and *Copy Transcript* puts a meeting's transcript there
 as plain Markdown; *Export…* writes it to a file you choose, and *Save
@@ -186,7 +208,9 @@ silent recording, a refusal and a dead microphone all cost nothing.
   voice-activity detector either way; and about 1.5 GB more for the clean-up
   model, downloaded when you ask for it — by switching clean-up on, or with its
   `Load` button. Recording a meeting adds about 22 MB for the speaker separation
-  model (a 19 MB download). A recorded meeting takes about 230 MB an hour, and that space
+  model (a 19 MB download), and *Live Subtitles (Beta)* need Parakeet Ultra — the
+  same 630 MB dictation uses, downloaded for subtitles even when dictation uses
+  Whisper. A recorded meeting takes about 230 MB an hour, and that space
   stays taken until you delete the meeting in *Meetings (Beta)*: each of its two
   tracks is stored whole as 16 kHz mono 16-bit samples, the other apps' track
   through its silences too, which is about 115 MB per track per hour, computed
@@ -194,7 +218,11 @@ silent recording, a refusal and a dead microphone all cost nothing.
   copy of the recognition model in memory for as long as it runs, and while it
   splits a call into speakers up to about 0.8 GB more for a meeting of an hour
   (measured: 0.65 GB at 30 minutes, 0.77 GB at an hour); a meeting over two
-  hours is not split. Playing a recording holds it decrypted in memory, about
+  hours is not split. Every recording also holds a second buffer of the other
+  apps' sound for subtitles, on or off: two 30-second halves at the rate that
+  sound arrives, about 11.5 MB at 48 kHz and up to about 92 MB at 384 kHz —
+  computed, not measured; while subtitles run they hold a Parakeet of their own
+  in memory, which has not been measured. Playing a recording holds it decrypted in memory, about
   230 MB per hour of meeting while it is put together and about 115 MB while it
   plays; saving one holds about 230 MB per hour while it is written — computed
   from the format, not measured.
@@ -256,11 +284,11 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-1792 tests: 1351 from `swift test` (the sum of the totals it prints, one per test
-target), 411 in the hosted app bundle, 30 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
+2000 tests: 1472 from `swift test` (the sum of the totals it prints, one per test
+target), 497 in the hosted app bundle, 31 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
 suite against a translated interface, which is the run that catches layout. Two of
-the 30 check English copy and skip whenever a language is set, so a run without
+the 31 check English copy and skip whenever a language is set, so a run without
 one is the only run that executes them.
 
 `swift test` never compiles `App/`, so a green run says nothing about whether the
@@ -294,7 +322,7 @@ Stated here rather than discovered later.
 - **A dictation in progress when a model the app downloaded by itself arrives
   can be lost.** Recognition restarts on the new model, waiting at most three
   seconds for a dictation still in flight.
-- **The automatic download does not say when it is waiting or has given up.**
+- **Dictation's automatic download does not say when it is waiting or has given up.**
   On an iPhone hotspot, with Low Data Mode or with no network, Status reads
   "downloading 0%" until ordinary Wi-Fi or Ethernet returns. A transfer that
   keeps failing — a lost network or a server error — stops after four attempts
@@ -319,7 +347,12 @@ Stated here rather than discovered later.
   is done or you turn clean-up off; the speech model then downloads at the next
   launch, or with "Download what is missing" on Settings → Models. The speaker
   separation model has a downloader of its own, which starts when a meeting
-  starts and can run beside these.
+  starts and can run beside these, and so does Parakeet for *Live Subtitles
+  (Beta)*. No model is fetched by two downloaders at once: while subtitles fetch
+  Parakeet, dictation's request for it is refused — Settings → Models says it is
+  being downloaded for Live Subtitles, and dictation's own automatic download of
+  it is not tried again until the next launch — and while dictation fetches it,
+  subtitles wait.
 - **A language Parakeet cannot hear, missing from your Mac's language list,
   lands you on Parakeet.** The engine is chosen from the languages ticked in
   Vocula and the ones listed in System Settings → Language & Region. Someone on
@@ -366,6 +399,31 @@ Stated here rather than discovered later.
   meeting transcribed by a version that deleted its audio has none to play. A
   Bluetooth headset's or an iPhone's microphone is never recorded in a meeting:
   when dictation uses one, the meeting records other apps alone.
+- **Live Subtitles (Beta) is a beta, and subtitles only the other side.** Ticked
+  in the menu below *Record Meeting (Beta)*, it opens a floating *Subtitles*
+  panel while a meeting records, showing what other apps play — never your
+  microphone — recognised by a Parakeet Ultra of its own (never Whisper, whatever
+  dictation uses, so only Parakeet's 25 languages) and translated by Apple's
+  Translation framework into a language macOS has installed; a line it cannot
+  translate is shown as said, with a note saying why. *Speech* tells the
+  translator what is spoken — English unless you pick another — and never steers
+  recognition; *Detect Automatically* never detects Estonian, Latvian,
+  Lithuanian, Maltese or Slovenian, and gives a sentence under 30 characters the
+  last language it detected. A new choice applies from the next line; earlier
+  lines are never translated again. A line ends where a meeting's transcript
+  would end a sentence, so an abbreviation such as "Dr." can split one. While you
+  dictate, subtitles pause, and only the last 14 seconds before they resume are
+  subtitled; a dictation already held when subtitles start is not waited for.
+  The panel floats over every Space and full-screen app; whether a screen share
+  shows it is not measured. It cannot be reached from the keyboard — the mouse
+  and VoiceOver only — and VoiceOver hears each of its status lines once a run,
+  never the subtitles. The text stays in memory, the last 500 lines, and is never
+  saved. Closing the panel while a meeting records turns the switch off, for
+  later meetings too; the switch, the languages and where the panel sits are
+  remembered. A Parakeet that will not load says so in the panel and is not
+  deleted. Once subtitles have installed Parakeet, dictation may run it while its
+  own model is not ready, and a dictation that finds it unreadable deletes the
+  copy subtitles use.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.
@@ -395,7 +453,7 @@ Stated here rather than discovered later.
 | `Sources/VoculaKit` | Every decision. Foundation only, enforced by a script. All of it tested. |
 | `Sources/VoculaWhisper` | Adapters over the pinned whisper.cpp XCFramework. |
 | `Sources/VoculaParakeet` | Adapters over FluidAudio, which runs Parakeet on the Neural Engine and separates a meeting's speakers. |
-| `App/` | Event taps, audio, Accessibility, pasteboard, UI. |
+| `App/` | Event taps, audio, Accessibility, pasteboard, Translation, UI. |
 
 Most of `App/` has no fast automated tests by design: it touches hardware. When
 something breaks there, the fix is usually to move the *decision* into
