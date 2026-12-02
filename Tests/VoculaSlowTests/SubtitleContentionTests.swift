@@ -119,7 +119,7 @@ struct SubtitleContentionTests {
         languages: [SubtitleLanguages.english],
         sleep: { try await Task.sleep(for: $0) },
         publish: { _ in },
-        log: nil),
+        log: { nil }),
       choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil))
     var session = 0
 

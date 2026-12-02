@@ -14,6 +14,7 @@ private func said(_ text: String, ending end: Double) -> TimedText {
 final class SubtitleRig: @unchecked Sendable {
   enum Answer {
     case status(SubtitleAvailability)
+    case unknown
     case hang
   }
   enum Reply {
@@ -41,6 +42,7 @@ final class SubtitleRig: @unchecked Sendable {
     var discarded: [String] = []
     var detections: [String?] = []
     var cancelled: [String] = []
+    var logging = true
   }
 
   static let languages = SubtitleLanguages.collapse(["de", "en", "pl", "ru"])
@@ -117,7 +119,7 @@ final class SubtitleRig: @unchecked Sendable {
         languages: Self.languages,
         sleep: { try await ($0 == .milliseconds(300) ? ticks : timers).sleep(for: $0) },
         publish: { update in self.with { $0.updates.append(update) } },
-        log: log),
+        log: { [log] in self.with { $0.logging } ? log : nil }),
       choice: choice)
   }
 
@@ -168,17 +170,19 @@ final class SubtitleRig: @unchecked Sendable {
     }
   }
 
-  private func status() async -> SubtitleAvailability {
+  private func status() async -> SubtitleAvailability? {
     let answer = with { state -> Answer in
       state.asked += 1
       return state.answers.isEmpty ? .status(.installed) : state.answers.removeFirst()
     }
-    guard case .status(let status) = answer else {
+    switch answer {
+    case .status(let status): return status
+    case .unknown: return nil
+    case .hang:
       asking.open()
       await hang("status")
       return .installed
     }
-    return status
   }
 
   private func translate(
@@ -556,6 +560,29 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(rig.lines.last == expected)
     #expect(rig.with { $0.cancelled } == ["status"])
     #expect(rig.with { $0.translated } == (answeredBefore ? ["en>de Zero.", "en>de One."] : []))
+    await rig.stop(run)
+  }
+
+  @Test func anUnknownStatusIsNoAnswer() async {
+    let rig = SubtitleRig()
+    rig.with { $0.answers = [.unknown] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman))
+    rig.say("One.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)])
+    #expect(rig.footers == [false])
+    #expect(rig.with { $0.translated }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func theLogIsReadWhenAFailureHappens() async {
+    let rig = SubtitleRig()
+    rig.with { $0.logging = false }
+    let run = await rig.start(rig.subtitler())
+    rig.with { $0.logging = true }
+    rig.fail()
+    await rig.tick()
+    #expect(rig.failures == ["step=recognize code=-50"])
     await rig.stop(run)
   }
 

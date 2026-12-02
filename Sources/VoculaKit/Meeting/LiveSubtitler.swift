@@ -30,13 +30,13 @@ public actor LiveSubtitler {
     public var translate:
       @Sendable (String, SubtitleLanguage, SubtitleLanguage) async throws -> String
     public var discard: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> Void
-    public var status: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability
+    public var status: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?
     public var detect: @Sendable (String) -> String?
     public var dictationActive: @Sendable () async -> Bool
     public var languages: [SubtitleLanguage]
     public var sleep: @Sendable (Duration) async throws -> Void
     public var publish: @Sendable (SubtitleUpdate) async -> Void
-    public var log: DiagnosticLog?
+    public var log: @Sendable () async -> DiagnosticLog?
 
     public init(
       drain: @escaping @Sendable () -> [MeetingRun],
@@ -45,13 +45,13 @@ public actor LiveSubtitler {
         @escaping @Sendable (String, SubtitleLanguage, SubtitleLanguage) async throws -> String,
       discard: @escaping @Sendable (SubtitleLanguage, SubtitleLanguage) async -> Void,
       status:
-        @escaping @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability,
+        @escaping @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?,
       detect: @escaping @Sendable (String) -> String?,
       dictationActive: @escaping @Sendable () async -> Bool,
       languages: [SubtitleLanguage],
       sleep: @escaping @Sendable (Duration) async throws -> Void,
       publish: @escaping @Sendable (SubtitleUpdate) async -> Void,
-      log: DiagnosticLog?
+      log: @escaping @Sendable () async -> DiagnosticLog?
     ) {
       self.drain = drain
       self.loadRecognizer = loadRecognizer
@@ -100,7 +100,7 @@ public actor LiveSubtitler {
     let recognizer: any MeetingRecognizing
     do { recognizer = try await deps.loadRecognizer() } catch {
       guard !Task.isCancelled else { return }
-      failed(.load, code: SubtitleFailures.code(of: error))
+      await failed(.load, code: SubtitleFailures.code(of: error))
       await show(.modelFailed)
       return
     }
@@ -133,7 +133,7 @@ public actor LiveSubtitler {
       guard !Task.isCancelled else { return }
       audio.empty()
       failures.passFailed()
-      failed(.recognize, code: SubtitleFailures.code(of: error))
+      await failed(.recognize, code: SubtitleFailures.code(of: error))
       await setPending(false)
       if failures.cannotRecognise { await show(.cannotRecognise) }
       return
@@ -216,7 +216,7 @@ public actor LiveSubtitler {
     }
     guard !Task.isCancelled else { return nil }
     await deps.discard(pair.source, pair.target)
-    failed(.translate, code: code)
+    await failed(.translate, code: code)
     return (text, .couldNotTranslate)
   }
 
@@ -232,8 +232,8 @@ public actor LiveSubtitler {
     await deps.publish(.status(status))
   }
 
-  private func failed(_ kind: SubtitleFailures.Kind, code: Int) {
+  private func failed(_ kind: SubtitleFailures.Kind, code: Int) async {
     guard failures.shouldLog(kind) else { return }
-    deps.log?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
+    await deps.log()?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
   }
 }
