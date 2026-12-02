@@ -1,9 +1,9 @@
 import Foundation
 
-public struct SubtitleCut: Equatable, Sendable {
-  public let committed: String?
-  public let dropSeconds: Double
-  public let pending: Bool
+struct SubtitleCut: Equatable, Sendable {
+  let committed: String?
+  let dropSeconds: Double
+  let pending: Bool
 }
 
 extension SubtitleCut {
@@ -11,7 +11,7 @@ extension SubtitleCut {
   private static let forcedSeconds = 12.0
   private static let keptSeconds = 2.0
 
-  public init(words: [TimedText], duration: Double, quietTail: Bool) {
+  init(words: [TimedText], duration: Double, quietTail: Bool) {
     if let last = words.last, quietTail, last.endsSentence {
       self.init(committing: words.count, of: words, drop: duration)
     } else if let i = words.lastIndex(where: {
@@ -29,7 +29,7 @@ extension SubtitleCut {
     }
   }
 
-  public static func join(_ words: ArraySlice<TimedText>) -> String {
+  static func join(_ words: ArraySlice<TimedText>) -> String {
     words.map(\.text).joined(separator: " ")
   }
 

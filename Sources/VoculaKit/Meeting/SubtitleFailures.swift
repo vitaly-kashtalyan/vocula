@@ -20,11 +20,11 @@ public struct SubtitleFailures: Sendable {
     log?.record("subtitles.failed", "step=\(kind.rawValue) code=\(code)")
   }
 
-  public mutating func passFailed() {
+  mutating func passFailed() {
     failedPasses += 1
   }
 
-  public mutating func passSucceeded() {
+  mutating func passSucceeded() {
     failedPasses = 0
   }
 

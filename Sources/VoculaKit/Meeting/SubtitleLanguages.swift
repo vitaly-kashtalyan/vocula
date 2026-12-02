@@ -75,7 +75,7 @@ public struct SubtitlePair: Hashable, Sendable {
 
 public enum SubtitleLanguages {
   public static let english = SubtitleLanguage(identifier: "en")!
-  public static let undetectable: Set<String> = ["et", "lt", "lv", "mt", "sl"]
+  static let undetectable: Set<String> = ["et", "lt", "lv", "mt", "sl"]
   public static let detectable = EngineLanguages.parakeetCodes.subtracting(undetectable)
   private static let detectStored = "detect"
   private static let noneStored = "none"
@@ -105,7 +105,7 @@ public enum SubtitleLanguages {
     return name ?? language.identifier
   }
 
-  public static func defaultTarget(preferred: [String], among languages: [SubtitleLanguage])
+  static func defaultTarget(preferred: [String], among languages: [SubtitleLanguage])
     -> SubtitleLanguage?
   {
     for identifier in preferred {
@@ -116,14 +116,14 @@ public enum SubtitleLanguages {
     return nil
   }
 
-  public static func detected(_ answer: String?, length: Int, last: String?) -> String {
+  static func detected(_ answer: String?, length: Int, last: String?) -> String {
     guard let answer, answer != "und", length >= shortestDetectable else {
       return last ?? english.code
     }
     return answer
   }
 
-  public static func effectiveSource(
+  static func effectiveSource(
     _ choice: SubtitleSourceChoice, detected: String?, among languages: [SubtitleLanguage]
   ) -> SubtitleLanguage {
     let wanted: SubtitleLanguage

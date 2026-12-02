@@ -104,7 +104,7 @@ public enum SubtitlePanelLine: Equatable, Sendable {
     return listening && !hasLines ? .empty : .none
   }
 
-  public var announces: Bool {
+  var announces: Bool {
     switch self {
     case .status, .downloading, .waitingForNetwork, .downloadFailed: true
     case .warning, .empty, .none: false
