@@ -51,11 +51,11 @@ struct SubtitlesView: View {
   private func row(_ line: SubtitleLine, newest: Bool) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(verbatim: line.text)
-        .foregroundStyle(newest ? Theme.accentText : Theme.textSecondary)
+        .foregroundStyle(newest ? Theme.accentText : Theme.textPrimary)
       if let marker = line.marker {
         Self.marker(marker)
           .font(.caption)
-          .foregroundStyle(Theme.textMuted)
+          .foregroundStyle(Theme.textSecondary)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
