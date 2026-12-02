@@ -112,57 +112,12 @@ private final class FakeRecognizer: MeetingRecognizing, @unchecked Sendable {
   }
 }
 
-private final class Sleeper: @unchecked Sendable {
-  private let lock = NSLock()
-  private var parked:
-    [UUID: (duration: Duration, continuation: CheckedContinuation<Void, any Error>)] = [:]
-  private var cancelledEarly: Set<UUID> = []
-
-  var sleeping: Int { lock.withLock { parked.count } }
-
-  func sleeping(for duration: Duration) -> Bool {
-    lock.withLock { parked.values.contains { $0.duration == duration } }
-  }
-
-  func sleep(for duration: Duration) async throws {
-    let id = UUID()
-    try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation {
-        (continuation: CheckedContinuation<Void, any Error>) in
-        let cancelled = lock.withLock {
-          if cancelledEarly.remove(id) != nil { return true }
-          parked[id] = (duration, continuation)
-          return false
-        }
-        if cancelled { continuation.resume(throwing: CancellationError()) }
-      }
-    } onCancel: {
-      let continuation: CheckedContinuation<Void, any Error>? = lock.withLock {
-        guard let continuation = parked.removeValue(forKey: id)?.continuation else {
-          cancelledEarly.insert(id)
-          return nil
-        }
-        return continuation
-      }
-      continuation?.resume(throwing: CancellationError())
-    }
-  }
-
-  func fire() {
-    let woken = lock.withLock {
-      defer { parked = [:] }
-      return parked.values.map(\.continuation)
-    }
-    woken.forEach { $0.resume() }
-  }
-}
-
 @MainActor
 private final class Rig {
   let suite = UUID().uuidString
   let defaults: UserDefaults
   let probe = Probe()
-  let sleeper = Sleeper()
+  let sleeper = ManualSleeper()
   let fanout = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
   let log: DiagnosticLog
   var ready = true
@@ -801,7 +756,7 @@ struct LiveSubtitlesChoiceTests {
   @Test func aPickWithAHungStatusReadIsBounded() async {
     let rig = Rig()
     defer { rig.cleanUp() }
-    let hung = Sleeper()
+    let hung = ManualSleeper()
     var environment = rig.environment()
     environment.status = { _, _ in
       try? await hung.sleep(for: .seconds(60))

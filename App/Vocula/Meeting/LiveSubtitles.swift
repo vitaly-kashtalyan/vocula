@@ -58,6 +58,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private static let modelPoll: Duration = .seconds(1)
+  private static let historyLimit = 500
 
   private(set) var switchOn = false
   private(set) var running = false
@@ -144,10 +145,10 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     }
     store(changed)
     await subtitler?.choose(choice)
-    guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true),
+    guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported),
       let status = await pair.availability(reading: environment.status, sleep: environment.sleep)
     else { return nil }
-    return SubtitleLanguages.promptPair(for: choice, status: status, picked: true)
+    return SubtitleLanguages.promptPair(for: choice, status: status)
   }
 
   func recordingEdge(_ event: SubtitleLifecycle.Event) { handle(event) }
@@ -196,7 +197,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private func store(_ values: [String: Any]) {
     guard !values.isEmpty,
-      SubtitleLifecycle.writesDefaults(isSecondCopy: environment.isSecondCopy),
+      !environment.isSecondCopy,
       let defaults = environment.defaults
     else { return }
     for (key, value) in values { defaults.set(value, forKey: key) }
@@ -369,7 +370,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func receive(_ update: SubtitleUpdate, from generation: Int) {
     guard running, generation == self.generation else { return }
     switch update {
-    case .line(let line): lines = SubtitleLifecycle.appending(line, to: lines)
+    case .line(let line): lines = Array((lines + [line]).suffix(Self.historyLimit))
     case .pending(let pending): self.pending = pending
     case .status(let status): self.status = status
     case .needsTranslationLanguage(let shown): footer = shown

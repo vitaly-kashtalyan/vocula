@@ -13,7 +13,7 @@ final class Meetings {
   private let diagnosticLog: @MainActor () -> DiagnosticLog?
   private let makeDependencies: MakeDependencies
   private let sleep: @Sendable (Duration) async throws -> Void
-  private let subtitles: any SubtitleMeetingHooks
+  private let subtitles: (any SubtitleMeetingHooks)?
   private let listener = SubtitleListenerBox()
   private var meetingSwitch = MeetingSwitch()
   private var concluded: Int?
@@ -39,7 +39,7 @@ final class Meetings {
     makeDependencies: @escaping MakeDependencies = { Meetings.live(log: $0, recover: $1) },
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     transcription: MeetingTranscriptionParts = .live,
-    subtitles: any SubtitleMeetingHooks = InertSubtitles()
+    subtitles: (any SubtitleMeetingHooks)? = nil
   ) {
     self.diagnosticLog = diagnosticLog
     self.status = status
@@ -48,7 +48,7 @@ final class Meetings {
     self.subtitles = subtitles
     parts = transcription
     playback = MeetingPlayback(load: transcription.playable, makePlayer: transcription.makePlayer)
-    subtitles.listenerReady { [listener] in listener.drain() }
+    subtitles?.listenerReady { [listener] in listener.drain() }
   }
 
   var holdsAMeeting: Bool { recorder != nil || follower != nil }
@@ -301,7 +301,7 @@ final class Meetings {
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {
     self.signals = signals
     follow(signals)
-    subtitles.pipelineStarted(signals)
+    subtitles?.pipelineStarted(signals)
   }
 
   func stopForTermination() async {
@@ -356,9 +356,9 @@ final class Meetings {
     let wasRecording = status.isRecording
     let warnings = status.warnings
     status.update(new)
-    if new.warnings != warnings { subtitles.warningsChanged(new.warnings) }
+    if new.warnings != warnings { subtitles?.warningsChanged(new.warnings) }
     if let edge = SubtitleLifecycle.edge(wasRecording: wasRecording, isRecording: new.isRecording) {
-      subtitles.recordingEdge(edge)
+      subtitles?.recordingEdge(edge)
     }
   }
 
@@ -453,11 +453,4 @@ final class Meetings {
     lastListingFailure = outcome.isUnreadable ? outcome : nil
     status.update(listing: outcome)
   }
-}
-
-private final class InertSubtitles: SubtitleMeetingHooks {
-  func recordingEdge(_ event: SubtitleLifecycle.Event) {}
-  func warningsChanged(_ warnings: [MeetingWarning]) {}
-  func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {}
-  func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun]) {}
 }

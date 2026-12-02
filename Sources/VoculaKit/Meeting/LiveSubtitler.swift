@@ -163,10 +163,9 @@ public actor LiveSubtitler {
     let status = await availability(of: pair)
     await deps.publish(.needsTranslationLanguage(status == .supported))
     guard let status else { return (text, .couldNotTranslate) }
-    switch SubtitleLanguages.outcome(source: source, target: target, status: status) {
-    case .original: return (text, nil)
-    case .translate: return await translation(of: text, pair)
-    case .notDownloaded: return (text, .notDownloaded)
+    switch status {
+    case .installed: return await translation(of: text, pair)
+    case .supported: return (text, .notDownloaded)
     case .unsupported: return (text, .unsupported)
     }
   }

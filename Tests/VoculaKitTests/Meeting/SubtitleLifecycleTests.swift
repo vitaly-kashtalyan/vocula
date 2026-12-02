@@ -104,15 +104,6 @@ import Testing
     #expect(SubtitleLifecycle.edge(wasRecording: false, isRecording: false) == nil)
   }
 
-  @Test func historyKeepsTheLast500() {
-    var lines: [Int] = []
-    for line in 1...501 { lines = SubtitleLifecycle.appending(line, to: lines) }
-    #expect(SubtitleLifecycle.historyLimit == 500)
-    #expect(lines.count == 500)
-    #expect(lines.first == 2)
-    #expect(lines.last == 501)
-  }
-
   private func line(
     warnings: [MeetingWarning] = [], status: SubtitleStatus? = nil,
     fetch: SubtitleModelFetch.State = .idle, hasLines: Bool = false, listening: Bool = true
@@ -267,10 +258,5 @@ import Testing
     #expect(off.wantsSignals)
     _ = off.handle(.panelClosed)
     #expect(!off.wantsSignals)
-  }
-
-  @Test func aSecondCopyWritesNoDefaults() {
-    #expect(!SubtitleLifecycle.writesDefaults(isSecondCopy: true))
-    #expect(SubtitleLifecycle.writesDefaults(isSecondCopy: false))
   }
 }

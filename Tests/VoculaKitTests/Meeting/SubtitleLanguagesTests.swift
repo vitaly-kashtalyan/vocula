@@ -130,35 +130,20 @@ import Testing
         .identifier == "ru")
   }
 
-  @Test func outcomes() {
-    let en = language("en")
-    let ru = language("ru")
-    for status in [SubtitleAvailability.installed, .supported, .unsupported] {
-      #expect(SubtitleLanguages.outcome(source: en, target: nil, status: status) == .original)
-      #expect(
-        SubtitleLanguages.outcome(source: en, target: language("en-GB"), status: status)
-          == .original)
-    }
-    #expect(SubtitleLanguages.outcome(source: en, target: ru, status: .installed) == .translate)
-    #expect(SubtitleLanguages.outcome(source: en, target: ru, status: .supported) == .notDownloaded)
-    #expect(SubtitleLanguages.outcome(source: en, target: ru, status: .unsupported) == .unsupported)
-  }
-
-  @Test func aPromptOnlyForAPickedSupportedPair() {
+  @Test func aPromptOnlyForASupportedPair() {
     let choice = SubtitleChoice(source: .language(language("de")), target: language("ru"))
-    let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
+    let pair = SubtitleLanguages.promptPair(for: choice, status: .supported)
     #expect(pair?.source.identifier == "de")
     #expect(pair?.target.identifier == "ru")
-    #expect(SubtitleLanguages.promptPair(for: choice, status: .supported, picked: false) == nil)
-    #expect(SubtitleLanguages.promptPair(for: choice, status: .installed, picked: true) == nil)
-    #expect(SubtitleLanguages.promptPair(for: choice, status: .unsupported, picked: true) == nil)
+    #expect(SubtitleLanguages.promptPair(for: choice, status: .installed) == nil)
+    #expect(SubtitleLanguages.promptPair(for: choice, status: .unsupported) == nil)
     let none = SubtitleChoice(source: .language(language("de")), target: nil)
-    #expect(SubtitleLanguages.promptPair(for: none, status: .supported, picked: true) == nil)
+    #expect(SubtitleLanguages.promptPair(for: none, status: .supported) == nil)
   }
 
   @Test func promptPairUsesEnglishForDetect() {
     let choice = SubtitleChoice(source: .detect, target: language("ja"))
-    let pair = SubtitleLanguages.promptPair(for: choice, status: .supported, picked: true)
+    let pair = SubtitleLanguages.promptPair(for: choice, status: .supported)
     #expect(pair == SubtitlePair(source: SubtitleLanguages.english, target: language("ja")))
   }
 

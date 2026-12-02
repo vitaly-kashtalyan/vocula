@@ -15,6 +15,8 @@ public struct SubtitleLanguage: Hashable, Sendable {
     self.identifier = identifier
   }
 
+  public var localeLanguage: Locale.Language { Locale.Language(identifier: identifier) }
+
   public static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.code == rhs.code && lhs.script == rhs.script
   }
@@ -27,10 +29,6 @@ public struct SubtitleLanguage: Hashable, Sendable {
 
 public enum SubtitleAvailability: Sendable {
   case installed, supported, unsupported
-}
-
-public enum SubtitleOutcome: Equatable, Sendable {
-  case original, translate, notDownloaded, unsupported
 }
 
 public enum SubtitleSourceChoice: Hashable, Sendable {
@@ -136,21 +134,10 @@ public enum SubtitleLanguages {
     return languages.first { $0 == wanted } ?? wanted
   }
 
-  public static func outcome(
-    source: SubtitleLanguage, target: SubtitleLanguage?, status: SubtitleAvailability
-  ) -> SubtitleOutcome {
-    guard let target, target != source else { return .original }
-    switch status {
-    case .installed: return .translate
-    case .supported: return .notDownloaded
-    case .unsupported: return .unsupported
-    }
-  }
-
   public static func promptPair(
-    for choice: SubtitleChoice, status: SubtitleAvailability, picked: Bool
+    for choice: SubtitleChoice, status: SubtitleAvailability
   ) -> SubtitlePair? {
-    guard picked, status == .supported, let target = choice.target else { return nil }
+    guard status == .supported, let target = choice.target else { return nil }
     switch choice.source {
     case .language(let source): return SubtitlePair(source: source, target: target)
     case .detect: return SubtitlePair(source: english, target: target)

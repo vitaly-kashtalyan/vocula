@@ -76,16 +76,24 @@ private final class Gate: @unchecked Sendable {
   }
 }
 
-private final class ManualSleeper: @unchecked Sendable {
+final class ManualSleeper: @unchecked Sendable {
   private let lock = NSLock()
   private var count = 0
-  private var parked: [Int: CheckedContinuation<Void, any Error>] = [:]
+  private var parked:
+    [Int: (duration: Duration, continuation: CheckedContinuation<Void, any Error>)] =
+      [:]
   private var cancelledEarly: Set<Int> = []
   private var waiters: [(count: Int, latch: Latch)] = []
 
   var calls: Int { lock.withLock { count } }
 
-  func sleep(for _: Duration) async throws {
+  var sleeping: Int { lock.withLock { parked.count } }
+
+  func sleeping(for duration: Duration) -> Bool {
+    lock.withLock { parked.values.contains { $0.duration == duration } }
+  }
+
+  func sleep(for duration: Duration) async throws {
     let id = lock.withLock {
       count += 1
       return count
@@ -95,7 +103,7 @@ private final class ManualSleeper: @unchecked Sendable {
         (continuation: CheckedContinuation<Void, any Error>) in
         let (cancelled, ready): (Bool, [Latch]) = lock.withLock {
           if cancelledEarly.remove(id) != nil { return (true, []) }
-          parked[id] = continuation
+          parked[id] = (duration, continuation)
           let ready = waiters.filter { $0.count <= parked.count }.map(\.latch)
           waiters.removeAll { $0.count <= parked.count }
           return (false, ready)
@@ -105,7 +113,7 @@ private final class ManualSleeper: @unchecked Sendable {
       }
     } onCancel: {
       let continuation: CheckedContinuation<Void, any Error>? = lock.withLock {
-        guard let continuation = parked.removeValue(forKey: id) else {
+        guard let continuation = parked.removeValue(forKey: id)?.continuation else {
           cancelledEarly.insert(id)
           return nil
         }
@@ -118,7 +126,7 @@ private final class ManualSleeper: @unchecked Sendable {
   func fire() {
     let woken = lock.withLock {
       defer { parked = [:] }
-      return Array(parked.values)
+      return parked.values.map(\.continuation)
     }
     woken.forEach { $0.resume() }
   }
@@ -403,11 +411,6 @@ private final class Rig {
       try await quit.sleep(for: $0)
     }
     let parts = passes.parts(store: store)
-    guard let hooks else {
-      return Meetings(
-        diagnosticLog: { [log] in log }, status: status, makeDependencies: make, sleep: sleep,
-        transcription: parts)
-    }
     return Meetings(
       diagnosticLog: { [log] in log }, status: status, makeDependencies: make, sleep: sleep,
       transcription: parts, subtitles: hooks)

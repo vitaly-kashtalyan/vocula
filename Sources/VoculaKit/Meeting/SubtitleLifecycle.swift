@@ -11,8 +11,6 @@ public struct SubtitleLifecycle: Equatable, Sendable {
     case storeSwitch(Bool)
   }
 
-  public static let historyLimit = 500
-
   public private(set) var switchOn: Bool
   public private(set) var recording = false
   public private(set) var panelOpen = false
@@ -73,14 +71,6 @@ public struct SubtitleLifecycle: Equatable, Sendable {
     case (true, false): .recordingEnded
     default: nil
     }
-  }
-
-  public static func appending<T>(_ item: T, to list: [T]) -> [T] {
-    Array((list + [item]).suffix(historyLimit))
-  }
-
-  public static func writesDefaults(isSecondCopy: Bool) -> Bool {
-    !isSecondCopy
   }
 }
 

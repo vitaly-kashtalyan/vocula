@@ -43,6 +43,6 @@ actor SubtitleTranslator {
   }
 
   private static func language(_ language: SubtitleLanguage) -> Locale.Language {
-    Locale.Language(identifier: language.identifier)
+    language.localeLanguage
   }
 }

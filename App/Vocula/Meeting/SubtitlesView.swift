@@ -136,8 +136,7 @@ private struct SubtitlesFooter: View {
     Task {
       guard let pair = await picked.value else { return }
       let wanted = TranslationSession.Configuration(
-        source: Locale.Language(identifier: pair.source.identifier),
-        target: Locale.Language(identifier: pair.target.identifier))
+        source: pair.source.localeLanguage, target: pair.target.localeLanguage)
       if prompt == wanted { prompt?.invalidate() } else { prompt = wanted }
     }
   }

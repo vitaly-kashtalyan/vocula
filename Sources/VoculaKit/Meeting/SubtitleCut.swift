@@ -10,7 +10,6 @@ extension SubtitleCut {
   private static let settledSeconds = 1.0
   private static let forcedSeconds = 12.0
   private static let keptSeconds = 2.0
-  private static let glued: Set<Character> = [".", ",", "?", "!", ";", ":"]
 
   public init(words: [TimedText], duration: Double, quietTail: Bool) {
     if let last = words.last, quietTail, last.endsSentence {
@@ -31,10 +30,7 @@ extension SubtitleCut {
   }
 
   public static func join(_ words: ArraySlice<TimedText>) -> String {
-    words.reduce(into: "") { text, word in
-      if !text.isEmpty, !(word.text.first.map(glued.contains) ?? false) { text += " " }
-      text += word.text
-    }
+    words.map(\.text).joined(separator: " ")
   }
 
   private init(committing count: Int, of words: [TimedText], drop: Double) {

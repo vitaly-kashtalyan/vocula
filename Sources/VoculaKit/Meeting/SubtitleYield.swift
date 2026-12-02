@@ -1,7 +1,7 @@
 import Foundation
 
 public struct SubtitleYield: Equatable, Sendable {
-  public static let tail: UInt64 = 3_000_000_000
+  public static let tail: UInt64 = HostTime.nanos(3)
   public static let bound: UInt64 = HostTime.adding(DictationSpans.cap, tail)
 
   private var lifts: [Int: UInt64] = [:]

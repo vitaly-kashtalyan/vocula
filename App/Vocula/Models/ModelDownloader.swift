@@ -138,12 +138,9 @@ final class ModelDownloader: NSObject, ObservableObject {
     }.value
   }
 
-  private func unclaimed(_ ids: [ModelID]) -> [ModelID] {
-    ids.filter { !claims.isClaimed($0) }
-  }
-
-  private func spaceRefusal(for ids: [ModelID], cleaning: [ModelID]) async -> String? {
+  private func spaceRefusal(for ids: [ModelID]) async -> String? {
     let store = self.store
+    let cleaning = ids.filter { !claims.isClaimed($0) }
     let verdict = await Task.detached(priority: .utility) {
       // Before the verdict, not after: a quit during ditto leaves a staging
       // directory larger than the archive, and refusing for want of room while
@@ -182,7 +179,7 @@ final class ModelDownloader: NSObject, ObservableObject {
     guard admits(ids) else { return }
     lastError = nil
     await refreshStatuses()
-    if let refusal = await spaceRefusal(for: ids, cleaning: unclaimed(ids)) {
+    if let refusal = await spaceRefusal(for: ids) {
       lastError = refusal
       return
     }
@@ -207,7 +204,7 @@ final class ModelDownloader: NSObject, ObservableObject {
     let ready = await Task.detached(priority: .utility) { store.isReady(ids) }.value
     guard !ready else { return false }
     await refreshStatuses()
-    guard await spaceRefusal(for: ids, cleaning: unclaimed(ids)) == nil else { return false }
+    guard await spaceRefusal(for: ids) == nil else { return false }
     var downloaded = false
     for id in ids where statuses[id] != .ready {
       guard await fetchRetrying(id) else { break }
@@ -235,7 +232,7 @@ final class ModelDownloader: NSObject, ObservableObject {
     lastError = nil
     await refreshStatuses()
     guard statuses[id] != .ready, !isDownloading, !claims.isClaimed(id) else { return false }
-    if let refusal = await spaceRefusal(for: [id], cleaning: unclaimed([id])) {
+    if let refusal = await spaceRefusal(for: [id]) {
       lastError = refusal
       return false
     }

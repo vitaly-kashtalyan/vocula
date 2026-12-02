@@ -89,13 +89,6 @@ import Testing
     #expect(cut == SubtitleCut(committed: "Stop now.\(closer)", dropSeconds: 2, pending: false))
   }
 
-  @Test func joinGluesPunctuation() {
-    let words = ["Hello", ",", "world", "?", "Yes", "!", "a", ";", "b", ":", "c", "."]
-      .map { TimedText(start: 0, end: 0, text: $0) }
-    #expect(SubtitleCut.join(words[...]) == "Hello, world? Yes! a; b: c.")
-    #expect(SubtitleCut.join([]) == "")
-  }
-
   @Test func pendingWhenWordsRemain() {
     #expect(
       SubtitleCut(words: [w("One.", 1.0), w("two", 2.5)], duration: 3, quietTail: false).pending)
