@@ -23283,7 +23283,7 @@
     },
     "subtitles.autoScroll" : {
       "comment" : "Checkbox in the footer of the Subtitles panel: when checked, the newest subtitle line is kept in view; when unchecked, new lines do not move the scroll position. Drawn on one line beside two language pickers in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it short.",
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23581,6 +23581,66 @@
         }
       }
     },
+    "subtitles.newLines" : {
+      "comment" : "Button that appears over the bottom of the Subtitles panel's text once the user scrolls up to read older lines while new ones keep arriving: clicking it scrolls to the newest line and keeps following new ones. Drawn on one line in a small capsule beside a downward arrow: a long translation is cut off when the panel is narrow, so keep it to a word or two.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Neue Zeilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Lines"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Líneas nuevas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nouvelles lignes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nuove righe"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nowe wiersze"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Novas linhas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Новые строки"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Нові рядки"
+          }
+        }
+      }
+    },
     "subtitles.panel.title" : {
       "comment" : "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two.",
       "extractionState" : "extracted_with_value",
@@ -23702,67 +23762,67 @@
       }
     },
     "subtitles.source.detect" : {
-      "comment" : "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, where it is cut off when the panel is narrow.",
+      "comment" : "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Automatisch erkennen"
+            "value" : "Automatisch"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Detect Automatically"
+            "value" : "Automatic"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Detectar automáticamente"
+            "value" : "Automático"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Détecter automatiquement"
+            "value" : "Automatique"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Rileva automaticamente"
+            "value" : "Automatico"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Wykrywaj automatycznie"
+            "value" : "Automatycznie"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Detectar automaticamente"
+            "value" : "Automático"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Определять автоматически"
+            "value" : "Автоматически"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Визначати автоматично"
+            "value" : "Автоматично"
           }
         }
       }
     },
     "subtitles.source.label" : {
-      "comment" : "Label of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Detect Automatically. Drawn on one line before the picker, beside a checkbox and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two.",
+      "comment" : "Name of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Automatic. Not drawn in the footer: spoken by VoiceOver and shown as the picker's tooltip, which wraps rather than clips.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -24182,7 +24242,7 @@
       }
     },
     "subtitles.target.label" : {
-      "comment" : "Label of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value, a language name or Don't Translate, follows it. Drawn on one line before the picker, beside a checkbox and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two.",
+      "comment" : "Name of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value is a language name or Don't Translate. Not drawn in the footer: spoken by VoiceOver and shown as the picker's tooltip, which wraps rather than clips.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -24242,7 +24302,7 @@
       }
     },
     "subtitles.target.none" : {
-      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, where it is cut off when the panel is narrow.",
+      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -24297,6 +24357,126 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Не перекладати"
+          }
+        }
+      }
+    },
+    "subtitles.textLarger" : {
+      "comment" : "Name of the button in the footer of the Subtitles panel that makes the subtitle text one step larger. The button shows only a symbol: this is spoken by VoiceOver and shown as its tooltip, which wraps rather than clips.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Text vergrößern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Larger Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ampliar texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Agrandir le texte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ingrandisci testo"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Powiększ tekst"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aumentar texto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Увеличить текст"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Збільшити текст"
+          }
+        }
+      }
+    },
+    "subtitles.textSmaller" : {
+      "comment" : "Name of the button in the footer of the Subtitles panel that makes the subtitle text one step smaller. The button shows only a symbol: this is spoken by VoiceOver and shown as its tooltip, which wraps rather than clips.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Text verkleinern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Smaller Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Reducir texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Réduire le texte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Riduci testo"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zmniejsz tekst"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diminuir texto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Уменьшить текст"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Зменшити текст"
           }
         }
       }

@@ -33,7 +33,8 @@ import Testing
       MenuCopy.meetingExportFailed,
     ]
     + [
-      MenuCopy.liveSubtitles, MenuCopy.subtitlesTitle, MenuCopy.subtitlesAutoScroll,
+      MenuCopy.liveSubtitles, MenuCopy.subtitlesTitle, MenuCopy.subtitlesTextSmaller,
+      MenuCopy.subtitlesTextLarger, MenuCopy.subtitlesNewLines,
       MenuCopy.subtitlesSourceLabel, MenuCopy.subtitlesDetect, MenuCopy.subtitlesTargetLabel,
       MenuCopy.subtitlesDontTranslate, MenuCopy.subtitlesEmpty, MenuCopy.downloading(0.42),
       MenuCopy.subtitlesWaitingForNetwork, MenuCopy.subtitlesDownloadFailed,
