@@ -755,6 +755,37 @@ struct LiveSubtitlesChoiceTests {
     #expect(await subtitles.choose(SubtitleChoice(source: .language(english), target: nil)) == nil)
   }
 
+  @Test func theRestoredPairIsOfferedWithoutAPick() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.preferred = ["ru-RU"]
+    rig.probe.with { $0.statuses = ["en>ru": .supported] }
+    let subtitles = rig.subtitles()
+    #expect(await subtitles.downloadOffer() == SubtitlePair(source: english, target: russian))
+    #expect(rig.defaults.object(forKey: targetKey) == nil)
+  }
+
+  @Test func theStoredChoiceIsOfferedNotTheSystemLanguage() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.preferred = ["ru-RU"]
+    rig.defaults.set(SubtitleLanguages.encode(source: .detect), forKey: sourceKey)
+    rig.defaults.set(SubtitleLanguages.encode(target: german), forKey: targetKey)
+    rig.probe.with { $0.statuses = ["en>de": .supported, "en>ru": .supported] }
+    let subtitles = rig.subtitles()
+    #expect(await subtitles.downloadOffer() == SubtitlePair(source: english, target: german))
+  }
+
+  @Test func aDownloadedOrUntranslatedPairIsNotOffered() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.preferred = ["ru-RU"]
+    #expect(await rig.subtitles().downloadOffer() == nil)
+    rig.probe.with { $0.statuses = ["en>ru": .supported] }
+    rig.defaults.set(SubtitleLanguages.encode(target: nil), forKey: targetKey)
+    #expect(await rig.subtitles().downloadOffer() == nil)
+  }
+
   @Test func aChoiceReachesTheRunningSubtitles() async {
     let rig = Rig()
     defer { rig.cleanUp() }

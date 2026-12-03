@@ -119,6 +119,9 @@ private struct SubtitlesFooter: View {
     .translationTask(prompt) { session in
       do { try await session.prepareTranslation() } catch { subtitles.preparationFailed(error) }
     }
+    .task {
+      if let pair = await subtitles.downloadOffer() { offer(pair) }
+    }
   }
 
   private var source: Binding<SubtitleSourceChoice> {
@@ -137,9 +140,13 @@ private struct SubtitlesFooter: View {
     let picked = subtitles.pick(choice)
     Task {
       guard let pair = await picked.value else { return }
-      let wanted = TranslationSession.Configuration(
-        source: pair.source.localeLanguage, target: pair.target.localeLanguage)
-      if prompt == wanted { prompt?.invalidate() } else { prompt = wanted }
+      offer(pair)
     }
+  }
+
+  private func offer(_ pair: SubtitlePair) {
+    let wanted = TranslationSession.Configuration(
+      source: pair.source.localeLanguage, target: pair.target.localeLanguage)
+    if prompt == wanted { prompt?.invalidate() } else { prompt = wanted }
   }
 }
