@@ -2,6 +2,7 @@ import AppKit
 import Testing
 
 @testable import Vocula
+@testable import VoculaKit
 
 @MainActor
 @Suite("The subtitles panel floats without taking focus")
@@ -19,6 +20,23 @@ struct SubtitlesPanelTests {
 
   @Test func aSecondCopyPanelHasNoAutosaveName() {
     #expect(SubtitlesPanel(isSecondCopy: true).frameAutosaveName.isEmpty)
+  }
+
+  @Test(.timeLimit(.minutes(1))) func showingThePanelChecksTheChosenPair() async {
+    let (asked, ask) = AsyncStream<String>.makeStream()
+    var environment = LiveSubtitles.Environment.inert
+    environment.identifiers = { ["en", "ru"] }
+    environment.preferredLanguages = { ["ru-RU"] }
+    environment.status = { source, target in
+      ask.yield("\(source.code)>\(target.code)")
+      return .installed
+    }
+    let subtitles = LiveSubtitles(environment)
+    let panel = SubtitlesPanel(isSecondCopy: true)
+    panel.show(subtitles)
+    defer { panel.hide() }
+    var reads = asked.makeAsyncIterator()
+    #expect(await reads.next() == "en>ru")
   }
 
   @Test func aProgrammaticHideIsNotAUserClose() {

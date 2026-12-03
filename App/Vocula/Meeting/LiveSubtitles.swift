@@ -133,6 +133,11 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     logFailure(.prepare, code: SubtitleFailures.code(of: error))
   }
 
+  func downloadOffer() async -> SubtitlePair? {
+    _ = await readLanguages().value
+    return await offer(for: choice)
+  }
+
   func choose(_ choice: SubtitleChoice) async -> SubtitlePair? {
     let previous = self.choice
     self.choice = choice
@@ -145,6 +150,10 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     }
     store(changed)
     await subtitler?.choose(choice)
+    return await offer(for: choice)
+  }
+
+  private func offer(for choice: SubtitleChoice) async -> SubtitlePair? {
     guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported),
       let status = await pair.availability(reading: environment.status, sleep: environment.sleep)
     else { return nil }
