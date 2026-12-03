@@ -999,3 +999,35 @@ struct LiveSubtitlesWiringTests {
     #expect(seen.first == "-1.0 false")
   }
 }
+
+@MainActor
+@Suite("Subtitle text size")
+struct LiveSubtitlesTextSizeTests {
+  private let key = "meeting.subtitles.textSize"
+
+  @Test func theTextSizeStepsAndIsRemembered() {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles()
+    #expect(subtitles.textSize == 15)
+    subtitles.resize(larger: true)
+    #expect(subtitles.textSize == 17)
+    #expect(rig.defaults.double(forKey: key) == 17)
+    #expect(rig.subtitles().textSize == 17)
+    rig.defaults.set(34.0, forKey: key)
+    let largest = rig.subtitles()
+    largest.resize(larger: true)
+    #expect(largest.textSize == 34)
+    largest.resize(larger: false)
+    #expect(largest.textSize == 28)
+  }
+
+  @Test func aSecondCopyStoresNoTextSize() {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles(isSecondCopy: true)
+    subtitles.resize(larger: true)
+    #expect(subtitles.textSize == 17)
+    #expect(rig.defaults.object(forKey: key) == nil)
+  }
+}
