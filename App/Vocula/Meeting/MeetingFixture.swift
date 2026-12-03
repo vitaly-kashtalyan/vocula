@@ -7,6 +7,15 @@ final class MeetingFixture {
     SubtitleLine(id: 0, text: "Let's start with the release.", marker: nil),
     SubtitleLine(id: 1, text: "The build is green.", marker: .notDownloaded),
     SubtitleLine(id: 2, text: "Then we ship on Friday.", marker: nil),
+    SubtitleLine(id: 3, text: "Who writes the release notes?", marker: nil),
+    SubtitleLine(id: 4, text: "I can take them this time.", marker: nil),
+    SubtitleLine(id: 5, text: "Good, and the screenshots need a refresh too.", marker: nil),
+    SubtitleLine(id: 6, text: "The settings window changed since the last ones.", marker: nil),
+    SubtitleLine(id: 7, text: "Let's also check the German copy before Friday.", marker: nil),
+    SubtitleLine(id: 8, text: "Agreed. Anything else for today?", marker: nil),
+    SubtitleLine(id: 9, text: "Only the support inbox, it's quiet this week.", marker: nil),
+    SubtitleLine(id: 10, text: "Then we're done, thanks everyone.", marker: nil),
+    SubtitleLine(id: 11, text: "Thanks, see you on Friday.", marker: nil),
   ]
 
   private static let start = Date(timeIntervalSinceReferenceDate: 816_000_000)

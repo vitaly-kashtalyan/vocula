@@ -39,6 +39,17 @@ struct SubtitlesPanelTests {
     #expect(await reads.next() == "en>ru")
   }
 
+  @Test func thePanelOwnsItsSize() async throws {
+    let panel = SubtitlesPanel(isSecondCopy: true)
+    panel.show(LiveSubtitles())
+    defer { panel.hide() }
+    let small = NSSize(width: 320, height: 200)
+    panel.setContentSize(small)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(panel.contentMinSize == small)
+    #expect(panel.contentRect(forFrameRect: panel.frame).size == small)
+  }
+
   @Test func aProgrammaticHideIsNotAUserClose() {
     let panel = SubtitlesPanel(isSecondCopy: true)
     var closes = 0

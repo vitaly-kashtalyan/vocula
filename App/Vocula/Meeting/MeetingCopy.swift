@@ -605,34 +605,46 @@ extension MenuCopy {
       "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two."
   )
 
-  static let subtitlesAutoScroll = LocalizedStringResource(
-    "subtitles.autoScroll", defaultValue: "Auto-Scroll",
-    comment:
-      "Checkbox in the footer of the Subtitles panel: when checked, the newest subtitle line is kept in view; when unchecked, new lines do not move the scroll position. Drawn on one line beside two language pickers in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it short."
-  )
-
   static let subtitlesSourceLabel = LocalizedStringResource(
     "subtitles.source.label", defaultValue: "Speech",
     comment:
-      "Label of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Detect Automatically. Drawn on one line before the picker, beside a checkbox and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two."
+      "Name of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Automatic. Not drawn in the footer: spoken by VoiceOver and shown as the picker's tooltip, which wraps rather than clips."
   )
 
   static let subtitlesDetect = LocalizedStringResource(
-    "subtitles.source.detect", defaultValue: "Detect Automatically",
+    "subtitles.source.detect", defaultValue: "Automatic",
     comment:
-      "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, where it is cut off when the panel is narrow."
+      "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
   )
 
   static let subtitlesTargetLabel = LocalizedStringResource(
     "subtitles.target.label", defaultValue: "Translate To",
     comment:
-      "Label of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value, a language name or Don't Translate, follows it. Drawn on one line before the picker, beside a checkbox and a second picker in a footer about 520 points wide: it does not wrap and is cut off when the panel is narrow, so keep it to a word or two."
+      "Name of the picker in the footer of the Subtitles panel that sets the language subtitles are translated into; the picker's value is a language name or Don't Translate. Not drawn in the footer: spoken by VoiceOver and shown as the picker's tooltip, which wraps rather than clips."
   )
 
   static let subtitlesDontTranslate = LocalizedStringResource(
     "subtitles.target.none", defaultValue: "Don't Translate",
     comment:
-      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, where it is cut off when the panel is narrow."
+      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow."
+  )
+
+  static let subtitlesTextSmaller = LocalizedStringResource(
+    "subtitles.textSmaller", defaultValue: "Smaller Text",
+    comment:
+      "Name of the button in the footer of the Subtitles panel that makes the subtitle text one step smaller. The button shows only a symbol: this is spoken by VoiceOver and shown as its tooltip, which wraps rather than clips."
+  )
+
+  static let subtitlesTextLarger = LocalizedStringResource(
+    "subtitles.textLarger", defaultValue: "Larger Text",
+    comment:
+      "Name of the button in the footer of the Subtitles panel that makes the subtitle text one step larger. The button shows only a symbol: this is spoken by VoiceOver and shown as its tooltip, which wraps rather than clips."
+  )
+
+  static let subtitlesNewLines = LocalizedStringResource(
+    "subtitles.newLines", defaultValue: "New Lines",
+    comment:
+      "Button that appears over the bottom of the Subtitles panel's text once the user scrolls up to read older lines while new ones keep arriving: clicking it scrolls to the newest line and keeps following new ones. Drawn on one line in a small capsule beside a downward arrow: a long translation is cut off when the panel is narrow, so keep it to a word or two."
   )
 
   static let subtitlesPending = LocalizedStringResource(

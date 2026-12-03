@@ -5,19 +5,26 @@ final class SubtitlesPanelUITests: XCTestCase {
   func testThePanelShowsItsControls() throws {
     let app = try launch(arguments: ["-VoculaSubtitlesFixture"])
     let control = { app.descendants(matching: .any)[$0] }
-    let autoScroll = control("subtitles.autoScroll")
-    XCTAssertTrue(autoScroll.waitForExistence(timeout: 20), "the subtitles panel never appeared")
-    for identifier in ["subtitles.autoScroll", "subtitles.source", "subtitles.target"] {
+    XCTAssertTrue(
+      control("subtitles.source").waitForExistence(timeout: 20),
+      "the subtitles panel never appeared")
+    for identifier in [
+      "subtitles.source", "subtitles.target", "subtitles.smaller", "subtitles.larger",
+    ] {
       XCTAssertTrue(control(identifier).exists, "\(identifier) is missing")
       XCTAssertFalse(control(identifier).label.isEmpty, "\(identifier) has no label")
     }
-    let before = "\(autoScroll.value ?? "")"
-    autoScroll.click()
-    let flipped = NSPredicate { element, _ in
-      "\((element as? XCUIElement)?.value ?? "")" != before
+    XCTAssertFalse(control("subtitles.autoScroll").exists, "the Auto-Scroll checkbox is back")
+    let line = app.staticTexts["Thanks, see you on Friday."]
+    XCTAssertTrue(line.waitForExistence(timeout: 5), "the newest fixture line is not in view")
+    let before = line.frame.height
+    control("subtitles.larger").click()
+    let grew = NSPredicate { element, _ in
+      ((element as? XCUIElement)?.frame.height ?? 0) > before
     }
-    expectation(for: flipped, evaluatedWith: autoScroll)
+    expectation(for: grew, evaluatedWith: line)
     waitForExpectations(timeout: 5)
+    control("subtitles.smaller").click()
     for identifier in ["subtitles.source", "subtitles.target"] {
       control(identifier).click()
       let items = control(identifier).descendants(matching: .menuItem)
@@ -26,5 +33,17 @@ final class SubtitlesPanelUITests: XCTestCase {
       XCTAssertTrue(
         items.firstMatch.waitForNonExistence(timeout: 5), "Escape left \(identifier) open")
     }
+  }
+
+  func testScrollingUpOffersNewLines() throws {
+    let app = try launch(arguments: ["-VoculaSubtitlesFixture"])
+    let lines = app.descendants(matching: .any)["subtitles.lines"]
+    XCTAssertTrue(lines.waitForExistence(timeout: 20), "the subtitles panel never appeared")
+    let newLines = app.descendants(matching: .any)["subtitles.newLines"]
+    XCTAssertFalse(newLines.exists, "New Lines shows while following")
+    lines.scroll(byDeltaX: 0, deltaY: 400)
+    XCTAssertTrue(newLines.waitForExistence(timeout: 5), "scrolling up offered no New Lines")
+    newLines.click()
+    XCTAssertTrue(newLines.waitForNonExistence(timeout: 5), "New Lines stayed after its click")
   }
 }

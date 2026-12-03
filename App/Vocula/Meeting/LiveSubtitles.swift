@@ -55,6 +55,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     static let enabled = "meeting.subtitles.enabled"
     static let source = "meeting.subtitles.source"
     static let target = "meeting.subtitles.target"
+    static let textSize = "meeting.subtitles.textSize"
   }
 
   private static let modelPoll: Duration = .seconds(1)
@@ -73,6 +74,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     source: .language(SubtitleLanguages.english), target: nil)
   private(set) var sources: [NamedSubtitleLanguage] = []
   private(set) var targets: [NamedSubtitleLanguage] = []
+  private(set) var textSize = SubtitleTextSize.standard
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
@@ -92,14 +94,14 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   init(_ environment: Environment = .inert) {
     self.environment = environment
-    restoreSwitch()
+    restoreStored()
   }
 
   func install(_ environment: Environment) {
     guard !installed else { return }
     installed = true
     self.environment = environment
-    restoreSwitch()
+    restoreStored()
     guard !environment.fixtureLines.isEmpty else { return }
     lines = environment.fixtureLines
     _ = readLanguages()
@@ -117,6 +119,15 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func setSwitch(_ on: Bool) { handle(.switchSet(on)) }
 
   func panelClosedByUser() { handle(.panelClosed) }
+
+  func resize(larger: Bool) {
+    guard
+      let size = larger
+        ? SubtitleTextSize.larger(than: textSize) : SubtitleTextSize.smaller(than: textSize)
+    else { return }
+    textSize = size
+    store([Keys.textSize: size])
+  }
 
   func pick(_ choice: SubtitleChoice) -> Task<SubtitlePair?, Never> {
     picking?.cancel()
@@ -172,10 +183,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun]) { self.drain = drain }
 
-  private func restoreSwitch() {
+  private func restoreStored() {
     lifecycle = SubtitleLifecycle(
       switchOn: environment.defaults?.bool(forKey: Keys.enabled) ?? false)
     switchOn = lifecycle.switchOn
+    textSize = SubtitleTextSize.restored(
+      environment.defaults?.object(forKey: Keys.textSize) as? Double)
   }
 
   private func handle(_ event: SubtitleLifecycle.Event) {

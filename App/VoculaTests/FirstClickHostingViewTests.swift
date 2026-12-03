@@ -12,7 +12,8 @@ struct FirstClickHostingViewTests {
   }
 
   @Test func theSubtitlesPanelAcceptsTheFirstClick() {
-    #expect(SubtitlesPanel.content(LiveSubtitles()).acceptsFirstMouse(for: nil))
+    let host = SubtitlesPanel.content(LiveSubtitles()).subviews.first
+    #expect(host?.acceptsFirstMouse(for: nil) == true)
   }
 
   @Test func anyContentAcceptsTheFirstClick() {

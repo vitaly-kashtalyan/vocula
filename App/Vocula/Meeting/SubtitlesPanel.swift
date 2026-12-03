@@ -3,7 +3,7 @@ import SwiftUI
 import VoculaKit
 
 final class SubtitlesPanel: NSPanel, NSWindowDelegate {
-  private static let defaultHeight = 400.0
+  private static let minimum = NSSize(width: 320, height: 200)
   private static let settle: Duration = .seconds(1)
 
   var closedByUser: () -> Void = {}
@@ -12,7 +12,7 @@ final class SubtitlesPanel: NSPanel, NSWindowDelegate {
 
   init(isSecondCopy: Bool) {
     super.init(
-      contentRect: NSRect(x: 0, y: 0, width: SubtitleFrame.width, height: Self.defaultHeight),
+      contentRect: NSRect(x: 0, y: 0, width: SubtitleFrame.width, height: SubtitleFrame.height),
       styleMask: [.titled, .closable, .resizable, .utilityWindow, .hudWindow, .nonactivatingPanel],
       backing: .buffered, defer: true)
     title = String(localized: MenuCopy.subtitlesTitle)
@@ -33,12 +33,17 @@ final class SubtitlesPanel: NSPanel, NSWindowDelegate {
 
   static func content(_ subtitles: LiveSubtitles) -> NSView {
     let host = FirstClickHostingView(rootView: SubtitlesView(subtitles: subtitles))
-    host.sizingOptions = [.minSize]
-    return host
+    host.sizingOptions = []
+    host.autoresizingMask = [.width, .height]
+    // Workaround: a hosting view that is the window's content view rewrites contentMinSize on every layout.
+    let container = NSView()
+    container.addSubview(host)
+    return container
   }
 
   func show(_ subtitles: LiveSubtitles) {
     contentView = Self.content(subtitles)
+    contentMinSize = Self.minimum
     closedByUser = { [weak subtitles] in subtitles?.panelClosedByUser() }
     place()
     orderFrontRegardless()
