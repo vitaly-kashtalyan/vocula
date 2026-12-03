@@ -368,10 +368,10 @@ that installing it does not depend on the network being there at the moment you
 press. Nothing is installed until you say so. There are no accounts, no
 telemetry, no analytics, no crash reporting and no licence server.
 
-**A translation language, from Apple, only when you pick it.** Subtitles
-translate only between languages macOS has installed. Choosing, in the
-Subtitles panel, a pair that is not installed lets macOS offer to download it
-from Apple; nothing downloads unless you accept, and the request is macOS's,
+**A translation language, from Apple, only when you accept it.** Subtitles
+translate only between languages macOS has installed. When the Subtitles panel
+opens with a pair that is not installed, or you choose one there, macOS offers
+to download it from Apple; nothing downloads unless you accept, and the request is macOS's,
 not Vocula's — Apple's terms cover it, not this document.
 
 There is one way you can send something yourself: **Report a problem…** opens

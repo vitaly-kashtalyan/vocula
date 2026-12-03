@@ -8,8 +8,9 @@ things, both from this repository's own releases — it fetches a model when one
 needs is missing (the speech model at launch, the speaker separation model when a
 meeting starts recording, Parakeet when a meeting starts with Live Subtitles on,
 and the clean-up model if you ask for it), and asks once a day whether a newer
-version exists. Picking a subtitle translation language this Mac lacks lets
-macOS offer to download it from Apple.
+version exists. A subtitle translation language this Mac lacks, picked or
+already chosen when the Subtitles panel opens, lets macOS offer to download it
+from Apple.
 
 ### Install
 
