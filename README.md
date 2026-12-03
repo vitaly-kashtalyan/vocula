@@ -30,8 +30,9 @@ speech model at launch, the speaker separation model the first time you record a
 meeting, and Parakeet for *Live Subtitles (Beta)* when a subtitled meeting
 starts — and the clean-up model if you ask for it; and — while you leave the
 switch on — it asks once a day whether a newer version of Vocula exists. The one
-other request is macOS's: picking a subtitle translation language this Mac does
-not have lets macOS offer to download it from Apple. Your licence is checked
+other request is macOS's: a subtitle translation language this Mac does not
+have, picked or already chosen when the Subtitles panel opens, lets macOS offer
+to download it from Apple. Your licence is checked
 here, offline.
 
 ## How it works
@@ -82,7 +83,7 @@ Nothing you say. Ever.
 | --- | --- |
 | Audio capture | This Mac. The microphone opens on the record key and closes on release — except while you record a meeting, when it stays open until the meeting stops and records everything it hears, anything you dictate meanwhile included; the sound other apps play is recorded too, both kept on disk, AES-GCM encrypted, beside the encrypted transcript Vocula makes of them on this Mac after the meeting, until you delete the meeting. Every recording also keeps the other apps' sound in a second buffer in memory, which only *Live Subtitles (Beta)* read. |
 | Speech detection and transcription | This Mac — detection on the CPU; transcription on the Neural Engine with Parakeet, or the GPU with Whisper. A recorded meeting's call is also split into its speakers here, through Core ML. With *Live Subtitles (Beta)* on, the other side of a recorded call is also recognised while it is said, on the Neural Engine with a Parakeet of its own; the text stays in memory and is never written down. |
-| Subtitle translation | This Mac, through Apple's Translation framework, between languages installed on this Mac. Picking one that is not lets macOS offer to download it from Apple. |
+| Subtitle translation | This Mac, through Apple's Translation framework, between languages installed on this Mac. One that is not, picked or already chosen when the panel opens, lets macOS offer to download it from Apple. |
 | Clean-up, if you switch it on | This Mac, on the GPU. The model sees the transcript and nothing else. |
 | Dictation history | This Mac, AES-GCM encrypted, one file per day, kept a year. The key is in your login keychain. |
 | Licence check | This Mac. An Ed25519 signature against a public key compiled into the binary. |
@@ -149,8 +150,9 @@ your microphone — translated on this Mac by Apple's Translation framework into
 language already installed, kept in memory (the last 500 lines) and never
 written to disk or to the diagnostic log. A subtitled meeting that starts while
 Parakeet is missing downloads it (555 MB) from the same GitHub releases, which
-tells GitHub that a meeting began; picking a translation language that is not
-installed lets macOS offer to download it from Apple. The panel floats over
+tells GitHub that a meeting began; a translation language that is not installed,
+picked or already chosen when the panel opens, lets macOS offer to download it
+from Apple. The panel floats over
 every Space and full-screen app and asks macOS not to show it to other apps;
 whether a screen share in Zoom or Meet shows it anyway is not measured.
 Insertion goes through the system pasteboard for about a second, which other
