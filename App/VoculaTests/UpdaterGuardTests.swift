@@ -166,6 +166,7 @@ struct UpdateCycleTests {
       "updater:didFinishUpdateCycleForUpdateCheck:error:",
       "updater:didFindValidUpdate:",
       "updaterDidNotFindUpdate:",
+      "updater:userDidMakeChoice:forUpdate:state:",
     ])
   func sparkleHookIsWired(selector: String) {
     #expect(UpdaterController().responds(to: NSSelectorFromString(selector)))
