@@ -195,9 +195,9 @@ enum OnboardingScreenCopy {
       "Footer under the permissions. Says why there is no Check again button: every permission is read afresh whenever the app becomes active."
   )
   static let updateAutomatically = LocalizedStringResource(
-    "onboarding.updateAutomatically", defaultValue: "Download new updates when available",
+    "onboarding.updateAutomatically", defaultValue: "Check for updates automatically",
     comment:
-      "Switch on the Permissions screen, beside 'Open at login'. Apple's own wording for this setting. Vocula asks GitHub once a day and fetches the update in the background, so Install is a local act that cannot fail for want of a network. It still INSTALLS nothing on its own — that needs the reader, and the footer says so. Not a macOS permission; it is our setting."
+      "Switch on the Permissions screen, beside 'Open at login'. While it is on, Vocula asks GitHub once a day whether a newer version exists; it downloads and installs nothing on its own, as the footer says. Not a macOS permission; it is our setting."
   )
   static let checkForUpdates = LocalizedStringResource(
     "onboarding.checkForUpdates", defaultValue: "Check Now",
@@ -220,20 +220,20 @@ enum OnboardingScreenCopy {
     LocalizedStringResource(
       "onboarding.updateAvailable", defaultValue: "Version \(version) is available",
       comment:
-        "Row label on the Permissions screen once a check has FOUND a newer version, in place of 'Last checked'. The argument is the new version number. It is the only place the app says an update is waiting after the update window has been closed, so it must read as news rather than as a status."
+        "Row label on the Permissions screen once a check has FOUND a newer version, in place of 'Last checked'. The argument is the new version number. The menu bar menu names the same version; this row must read as news rather than as a status."
     )
   }
   static let installUpdate = LocalizedStringResource(
     "onboarding.installUpdate", defaultValue: "Install…",
     comment:
-      "Button beside 'Version X is available'. It starts a FRESH check — Sparkle offers no way to redisplay an alert that was dismissed — which normally lands straight back on the install alert, because the version is already known. So it can spin, and it needs the network. The ellipsis is there because more is asked before anything happens."
+      "Button beside 'Version X is available'. It starts a FRESH check, so it needs the network, can spin for a moment, and may offer a newer version than the row names. The ellipsis is there because more is asked before anything happens."
   )
   static let updatesFooter = LocalizedStringResource(
     "onboarding.updatesFooter",
     defaultValue:
-      "While this is on, Vocula asks GitHub once a day whether a newer version exists and fetches it in the background, so it is ready when you are. Nothing about you or your dictation is sent with it, and nothing is installed until you say so.",
+      "While this is on, Vocula asks GitHub once a day whether a newer version exists. Nothing about you or your dictation is sent with it, and nothing is downloaded or installed until you choose Install.",
     comment:
-      "Footer under the update rows. It tells the reader what leaving the switch on costs them: one small request a day and a download of a few megabytes. The second sentence is a privacy promise and must keep saying that nothing about the reader is sent and that INSTALLING still needs them. Wraps over several lines."
+      "Footer under the update rows. It tells the reader what leaving the switch on costs them: one small request to GitHub a day. The second sentence is a privacy promise and must keep saying that nothing about the reader is sent and that nothing is DOWNLOADED or INSTALLED until they choose Install, the button shown beside a found version. Wraps over several lines."
   )
   static let settingsFooter = LocalizedStringResource(
     "onboarding.settingsFooter", defaultValue: "Dictation works without these.",

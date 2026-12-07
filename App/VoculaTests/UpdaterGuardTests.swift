@@ -198,4 +198,15 @@ struct InstallUpdateCopyTests {
     item.locale = Locale(identifier: "en")
     #expect(String(localized: item) == "Install Update 9.9.9…")
   }
+
+  @Test(
+    "a translated item keeps the version and is not the English",
+    arguments: ["de", "es", "fr", "it", "pl", "pt-BR", "ru", "uk"])
+  func translatedItemKeepsTheVersion(locale code: String) {
+    var item = MenuCopy.installUpdate("9.9.9")
+    item.locale = Locale(identifier: code)
+    let translated = String(localized: item)
+    #expect(translated.contains("9.9.9"))
+    #expect(translated != "Install Update 9.9.9…")
+  }
 }
