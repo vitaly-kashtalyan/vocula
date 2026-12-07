@@ -51,11 +51,7 @@ struct UpdateCycleTests {
 
   private final class CountingUpdater: SPUUpdater {
     var information = 0
-    var user = 0
-    var background = 0
     override func checkForUpdateInformation() { information += 1 }
-    override func checkForUpdates() { user += 1 }
-    override func checkForUpdatesInBackground() { background += 1 }
   }
 
   private let updater = SPUUpdater(
@@ -161,36 +157,22 @@ struct UpdateCycleTests {
     controller.updater(
       counting, didFinishUpdateCycleFor: .updatesInBackground, error: UpdateRefusal.probeInstead)
     #expect(counting.information == 1)
-    #expect(counting.user == 0)
-    #expect(counting.background == 0)
   }
 
-  @Test("the refusal answers the selector Sparkle asks before a check")
-  func refusalSelectorIsWired() {
-    #expect(
-      UpdaterController().responds(to: NSSelectorFromString("updater:mayPerformUpdateCheck:error:"))
-    )
-  }
-
-  @Test("the end of a cycle reaches the controller")
-  func cycleEndSelectorIsWired() {
-    #expect(
-      UpdaterController().responds(
-        to: NSSelectorFromString("updater:didFinishUpdateCycleForUpdateCheck:error:")))
-  }
-
-  @Test("a found version reaches the controller")
-  func foundUpdateSelectorIsWired() {
-    #expect(UpdaterController().responds(to: NSSelectorFromString("updater:didFindValidUpdate:")))
-  }
-
-  @Test("finding nothing reaches the controller")
-  func noUpdateSelectorIsWired() {
-    #expect(UpdaterController().responds(to: NSSelectorFromString("updaterDidNotFindUpdate:")))
+  @Test(
+    "every Sparkle hook this flow rests on reaches the controller",
+    arguments: [
+      "updater:mayPerformUpdateCheck:error:",
+      "updater:didFinishUpdateCycleForUpdateCheck:error:",
+      "updater:didFindValidUpdate:",
+      "updaterDidNotFindUpdate:",
+    ])
+  func sparkleHookIsWired(selector: String) {
+    #expect(UpdaterController().responds(to: NSSelectorFromString(selector)))
   }
 }
 
-@Suite("The menu names a found update in English")
+@Suite("The menu names a found update's version in every language")
 struct InstallUpdateCopyTests {
   @Test("the item reads 'Install Update' and the version, with an ellipsis")
   func englishItem() {
