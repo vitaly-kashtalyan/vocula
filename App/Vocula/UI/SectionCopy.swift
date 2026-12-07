@@ -197,7 +197,7 @@ enum OnboardingScreenCopy {
   static let updateAutomatically = LocalizedStringResource(
     "onboarding.updateAutomatically", defaultValue: "Check for updates automatically",
     comment:
-      "Switch on the Permissions screen, beside 'Open at login'. While it is on, Vocula asks GitHub once a day whether a newer version exists; it downloads and installs nothing on its own, as the footer says. Not a macOS permission; it is our setting."
+      "Switch on the Permissions screen, in its own group below the 'Launch at login' row. While it is on, Vocula asks GitHub once a day whether a newer version exists; it downloads and installs nothing on its own, as the footer says. Not a macOS permission; it is our setting."
   )
   static let checkForUpdates = LocalizedStringResource(
     "onboarding.checkForUpdates", defaultValue: "Check Now",
@@ -226,7 +226,7 @@ enum OnboardingScreenCopy {
   static let installUpdate = LocalizedStringResource(
     "onboarding.installUpdate", defaultValue: "Install…",
     comment:
-      "Button beside 'Version X is available'. It starts a FRESH check, so it needs the network, can spin for a moment, and may offer a newer version than the row names. The ellipsis is there because more is asked before anything happens."
+      "Button beside 'Version X is available'. It normally starts a FRESH check, so it needs the network, can spin for a moment, and may offer a newer version than the row names. The ellipsis is there because more is asked before anything happens."
   )
   static let updatesFooter = LocalizedStringResource(
     "onboarding.updatesFooter",

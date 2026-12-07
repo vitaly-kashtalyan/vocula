@@ -69,13 +69,14 @@ final class SettingsWindowUITests: XCTestCase {
     app.typeKey(.escape, modifierFlags: [])
   }
 
-  func testAFoundUpdateLeadsTheStatusItemsMenu() throws {
+  func testAFoundUpdateIsOfferedInTheStatusItemsMenu() throws {
     try XCTSkipUnless(
       ProcessInfo.processInfo.environment["VOCULA_UI_LANG"] == nil,
       "the only handle on a MenuBarExtra item is its label, which an "
         + "override changes")
     let app = try launch(arguments: ["-VoculaPretendUpdate", "9.9.9"])
     let statusBar = app.menuBars.element(boundBy: 1)
+    XCTAssertEqual(statusBar.statusItems.count, 1, "the menu bar icon is missing")
     statusBar.statusItems.element(boundBy: 0).click()
     let menu = try XCTUnwrap(
       app.menus.allElementsBoundByIndex.first { $0.menuItems["Keyboard…"].exists },

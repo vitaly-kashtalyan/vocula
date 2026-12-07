@@ -15062,7 +15062,7 @@
       }
     },
     "menu.item.installUpdate" : {
-      "comment" : "Menu bar item, first in the menu once a daily check has found a newer version; the argument is that version number. Choosing it starts a fresh check, which may offer an even newer version than the one named. Capitalised like the menu items beside it, such as 'Record Meeting (Beta)'. The ellipsis is there because a window follows.",
+      "comment" : "Menu bar item near the top of the menu, below any warning, shown once a check has found a newer version; the argument is that version number. Choosing it normally starts a fresh check, which may offer an even newer version than the one named. Capitalised like the menu items beside it, such as 'Record Meeting (Beta)'. The ellipsis is there because a window follows.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -18842,7 +18842,7 @@
       }
     },
     "onboarding.installUpdate" : {
-      "comment" : "Button beside 'Version X is available'. It starts a FRESH check, so it needs the network, can spin for a moment, and may offer a newer version than the row names. The ellipsis is there because more is asked before anything happens.",
+      "comment" : "Button beside 'Version X is available'. It normally starts a FRESH check, so it needs the network, can spin for a moment, and may offer a newer version than the row names. The ellipsis is there because more is asked before anything happens.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -20162,7 +20162,7 @@
       }
     },
     "onboarding.updateAutomatically" : {
-      "comment" : "Switch on the Permissions screen, beside 'Open at login'. While it is on, Vocula asks GitHub once a day whether a newer version exists; it downloads and installs nothing on its own, as the footer says. Not a macOS permission; it is our setting.",
+      "comment" : "Switch on the Permissions screen, in its own group below the 'Launch at login' row. While it is on, Vocula asks GitHub once a day whether a newer version exists; it downloads and installs nothing on its own, as the footer says. Not a macOS permission; it is our setting.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
