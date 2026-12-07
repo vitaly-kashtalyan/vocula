@@ -40,6 +40,7 @@ struct VoculaApp: App {
           navigation: settingsNavigation,
           meetings: appDelegate.coordinator.meetings,
           subtitles: appDelegate.coordinator.subtitles,
+          updater: appDelegate.updater,
           onOpen: { [weak coordinator = appDelegate.coordinator] in
             coordinator?.recheckAccessibility()
           })
@@ -110,6 +111,18 @@ struct LiveSubtitlesMenuItem: View {
   }
 }
 
+struct InstallUpdateMenuItem: View {
+  @ObservedObject var updater: UpdaterController
+
+  var body: some View {
+    if let version = updater.availableVersion {
+      Button(MenuCopy.installUpdate(version)) { updater.checkForUpdates() }
+        .disabled(!updater.canCheck)
+      Divider()
+    }
+  }
+}
+
 private struct MenuBarContentView: View {
   @ObservedObject var menu: MenuBarController
   @AppStorage(AppSettings.historyEnabledKey)
@@ -142,6 +155,7 @@ private struct MenuBarContentView: View {
   @ObservedObject var navigation: SettingsNavigationModel
   let meetings: Meetings
   let subtitles: LiveSubtitles
+  let updater: UpdaterController
   let onOpen: () -> Void
   @Environment(\.openWindow) private var openWindow
 
@@ -184,6 +198,7 @@ private struct MenuBarContentView: View {
         }
         Divider()
       }
+      InstallUpdateMenuItem(updater: updater)
       Button(meetings.status.isRecording ? MenuCopy.stopMeeting : MenuCopy.recordMeeting) {
         meetings.toggle()
       }

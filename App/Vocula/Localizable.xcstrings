@@ -15061,6 +15061,18 @@
         }
       }
     },
+    "menu.item.installUpdate" : {
+      "comment" : "Menu bar item, first in the menu once a daily check has found a newer version; the argument is that version number. Choosing it starts a fresh check, which may offer an even newer version than the one named. Capitalised like the menu items beside it, such as 'Record Meeting (Beta)'. The ellipsis is there because a window follows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Install Update %@…"
+          }
+        }
+      }
+    },
     "menu.item.keyboard" : {
       "comment" : "Menu bar item opening the Keyboard section.",
       "extractionState" : "extracted_with_value",

@@ -189,3 +189,13 @@ struct UpdateCycleTests {
     #expect(UpdaterController().responds(to: NSSelectorFromString("updaterDidNotFindUpdate:")))
   }
 }
+
+@Suite("The menu names a found update in English")
+struct InstallUpdateCopyTests {
+  @Test("the item reads 'Install Update' and the version, with an ellipsis")
+  func englishItem() {
+    var item = MenuCopy.installUpdate("9.9.9")
+    item.locale = Locale(identifier: "en")
+    #expect(String(localized: item) == "Install Update 9.9.9…")
+  }
+}
