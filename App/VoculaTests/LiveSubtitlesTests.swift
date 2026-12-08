@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import Observation
@@ -1029,5 +1030,114 @@ struct LiveSubtitlesTextSizeTests {
     subtitles.resize(larger: true)
     #expect(subtitles.textSize == 17)
     #expect(rig.defaults.object(forKey: key) == nil)
+  }
+}
+
+@MainActor
+@Suite("The subtitles panel follows new lines", .serialized, .timeLimit(.minutes(2)))
+struct SubtitlesFollowTests {
+  @Test func newLinesStayInView() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let (subtitles, panel) = await shown(rig)
+    defer { panel.hide() }
+    for number in 1...25 {
+      await say(number, rig, subtitles)
+      let gap = await gap(panel)
+      #expect(gap <= 1, "line \(number): \(gap) pt above the bottom, \(Self.describe(panel))")
+    }
+    await rig.stop(subtitles)
+  }
+
+  @Test func resizingKeepsTheNewestLineInView() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let (subtitles, panel) = await shown(rig)
+    defer { panel.hide() }
+    for number in 1...15 {
+      await say(number, rig, subtitles)
+      _ = await gap(panel)
+    }
+    subtitles.resize(larger: true)
+    #expect(await gap(panel) <= 1, "larger text")
+    panel.setContentSize(NSSize(width: 320, height: 200))
+    #expect(await gap(panel) <= 1, "smaller panel")
+    await say(16, rig, subtitles)
+    #expect(await gap(panel) <= 1, "the line after")
+    await rig.stop(subtitles)
+  }
+
+  @Test func theHistoryLimitKeepsFollowing() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let (subtitles, panel) = await shown(rig)
+    defer { panel.hide() }
+    for number in 1...500 {
+      rig.probe.say(Self.text(number))
+      await rig.tick()
+    }
+    for number in 501...505 {
+      await say(number, rig, subtitles)
+      #expect(await gap(panel) <= 1, "line \(number)")
+    }
+    #expect(subtitles.lines.count == 500)
+    await rig.stop(subtitles)
+  }
+
+  private static func text(_ number: Int) -> String {
+    "Line \(number)" + String(repeating: " word", count: number % 7 * 3) + "."
+  }
+
+  private func shown(_ rig: Rig) async -> (LiveSubtitles, SubtitlesPanel) {
+    let subtitles = rig.subtitles()
+    subtitles.pipelineStarted(rig.fanout)
+    subtitles.recordingEdge(.recordingStarted)
+    subtitles.setSwitch(true)
+    await rig.untilSleeping()
+    let panel = SubtitlesPanel(isSecondCopy: true)
+    panel.show(subtitles)
+    return (subtitles, panel)
+  }
+
+  private func say(_ number: Int, _ rig: Rig, _ subtitles: LiveSubtitles) async {
+    rig.probe.say(Self.text(number))
+    await rig.tick()
+    #expect(subtitles.lines.last?.text == Self.text(number))
+  }
+
+  private func gap(_ panel: SubtitlesPanel) async -> CGFloat {
+    guard let scroll = panel.contentView.flatMap(Self.scrollView),
+      let document = scroll.documentView
+    else {
+      Issue.record("the panel shows no scroll view")
+      return .infinity
+    }
+    try? await Task.sleep(for: .milliseconds(100))
+    var last: [CGFloat] = []
+    var stable = 0
+    let deadline = ContinuousClock.now + .seconds(2)
+    while stable < 3, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(20))
+      let now = [scroll.contentView.bounds.origin.y, document.frame.height]
+      stable = now == last ? stable + 1 : 0
+      last = now
+    }
+    let clip = scroll.contentView
+    let bottom = max(
+      -clip.contentInsets.top,
+      document.frame.height + clip.contentInsets.bottom - clip.bounds.height)
+    return bottom - clip.bounds.origin.y
+  }
+
+  private static func describe(_ panel: SubtitlesPanel) -> String {
+    guard let scroll = panel.contentView.flatMap(Self.scrollView) else { return "no scroll view" }
+    let clip = scroll.contentView
+    return "clip \(clip.bounds), insets \(clip.contentInsets.top)/\(clip.contentInsets.bottom), "
+      + "document \(scroll.documentView?.frame ?? .zero)"
+  }
+
+  private static func scrollView(_ view: NSView) -> NSScrollView? {
+    if let scroll = view as? NSScrollView { return scroll }
+    return view.subviews.lazy.compactMap(scrollView).first
   }
 }
