@@ -19,9 +19,8 @@ public struct SubtitleScroll: Equatable, Sendable {
   public static func following(
     _ following: Bool, from old: Self, to new: Self, userScrolling: Bool
   ) -> Bool {
-    if new.atBottom { return true }
-    return userScrolling && new.content == old.content && new.offset < old.offset
-      ? false : following
+    new.atBottom
+      || following && !(userScrolling && new.content == old.content && new.offset < old.offset)
   }
 
   public static func scrollsDown(following: Bool, at scroll: Self, userScrolling: Bool) -> Bool {

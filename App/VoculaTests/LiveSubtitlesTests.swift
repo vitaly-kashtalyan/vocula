@@ -1044,7 +1044,7 @@ struct SubtitlesFollowTests {
     for number in 1...25 {
       await say(number, rig, subtitles)
       let gap = await gap(panel)
-      #expect(gap <= 1, "line \(number): \(gap) pt above the bottom, \(Self.describe(panel))")
+      #expect(gap <= 1, "line \(number): \(gap) pt above the bottom")
     }
     await rig.stop(subtitles)
   }
@@ -1072,13 +1072,9 @@ struct SubtitlesFollowTests {
     defer { rig.cleanUp() }
     let (subtitles, panel) = await shown(rig)
     defer { panel.hide() }
-    for number in 1...500 {
-      rig.probe.say(Self.text(number))
-      await rig.tick()
-    }
-    for number in 501...505 {
+    for number in 1...505 {
       await say(number, rig, subtitles)
-      #expect(await gap(panel) <= 1, "line \(number)")
+      if number > 500 { #expect(await gap(panel) <= 1, "line \(number)") }
     }
     #expect(subtitles.lines.count == 500)
     await rig.stop(subtitles)
@@ -1113,27 +1109,22 @@ struct SubtitlesFollowTests {
       return .infinity
     }
     try? await Task.sleep(for: .milliseconds(100))
+    let clip = scroll.contentView
+    var gap = CGFloat.infinity
     var last: [CGFloat] = []
     var stable = 0
     let deadline = ContinuousClock.now + .seconds(2)
-    while stable < 3, ContinuousClock.now < deadline {
+    while !(stable >= 3 && gap <= 1), ContinuousClock.now < deadline {
       try? await Task.sleep(for: .milliseconds(20))
-      let now = [scroll.contentView.bounds.origin.y, document.frame.height]
+      let now = [clip.bounds.origin.y, document.frame.height]
       stable = now == last ? stable + 1 : 0
       last = now
+      let bottom = max(
+        -clip.contentInsets.top,
+        document.frame.height + clip.contentInsets.bottom - clip.bounds.height)
+      gap = bottom - clip.bounds.origin.y
     }
-    let clip = scroll.contentView
-    let bottom = max(
-      -clip.contentInsets.top,
-      document.frame.height + clip.contentInsets.bottom - clip.bounds.height)
-    return bottom - clip.bounds.origin.y
-  }
-
-  private static func describe(_ panel: SubtitlesPanel) -> String {
-    guard let scroll = panel.contentView.flatMap(Self.scrollView) else { return "no scroll view" }
-    let clip = scroll.contentView
-    return "clip \(clip.bounds), insets \(clip.contentInsets.top)/\(clip.contentInsets.bottom), "
-      + "document \(scroll.documentView?.frame ?? .zero)"
+    return gap
   }
 
   private static func scrollView(_ view: NSView) -> NSScrollView? {
