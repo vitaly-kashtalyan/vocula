@@ -363,10 +363,9 @@ same certificate and verified against a key compiled into the copy you already
 trust, and it is built from this same public source, but it is a different file
 than the one you checked.
 
-Once you have switched that on, an update is downloaded in the background, so
-that installing it does not depend on the network being there at the moment you
-press. Nothing is installed until you say so. There are no accounts, no
-telemetry, no analytics, no crash reporting and no licence server.
+An update is downloaded only when you choose to install it. Nothing is
+installed until you say so. There are no accounts, no telemetry, no analytics,
+no crash reporting and no licence server.
 
 **A translation language, from Apple, only when you accept it.** Subtitles
 translate only between languages macOS has installed. When the Subtitles panel

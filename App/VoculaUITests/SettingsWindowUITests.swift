@@ -62,6 +62,37 @@ final class SettingsWindowUITests: XCTestCase {
       $0.menuItems["Keyboard…"].exists
     }
     XCTAssertTrue(found, "the app's own menu was not found behind the status item")
+    XCTAssertFalse(
+      app.menus.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Install Update"))
+        .firstMatch.exists,
+      "an update was announced without one being found")
+    app.typeKey(.escape, modifierFlags: [])
+  }
+
+  func testAFoundUpdateIsOfferedInTheStatusItemsMenu() throws {
+    try XCTSkipUnless(
+      ProcessInfo.processInfo.environment["VOCULA_UI_LANG"] == nil,
+      "the only handle on a MenuBarExtra item is its label, which an "
+        + "override changes")
+    let app = try launch(arguments: ["-VoculaPretendUpdate", "9.9.9"])
+    let statusBar = app.menuBars.element(boundBy: 1)
+    XCTAssertEqual(statusBar.statusItems.count, 1, "the menu bar icon is missing")
+    statusBar.statusItems.element(boundBy: 0).click()
+    let menu = try XCTUnwrap(
+      app.menus.allElementsBoundByIndex.first { $0.menuItems["Keyboard…"].exists },
+      "the app's own menu was not found behind the status item")
+    let item = menu.menuItems["Install Update 9.9.9…"]
+    XCTAssertTrue(item.exists, "the found update was not announced in the menu")
+    XCTAssertFalse(
+      item.isEnabled, "a second copy never starts the updater, so the item must be disabled")
+    XCTAssertTrue(
+      app.menus.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Install Update"))
+        .firstMatch.exists,
+      "the absence check's query does not see a real item")
+    let shot = XCTAttachment(screenshot: menu.screenshot())
+    shot.name = "status item menu with a found update"
+    shot.lifetime = .keepAlways
+    add(shot)
     app.typeKey(.escape, modifierFlags: [])
   }
 

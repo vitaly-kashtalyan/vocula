@@ -15061,6 +15061,66 @@
         }
       }
     },
+    "menu.item.installUpdate" : {
+      "comment" : "Menu bar item near the top of the menu, below any warning, shown once a check has found a newer version; the argument is that version number. Choosing it normally starts a fresh check, which may offer an even newer version than the one named. Capitalised like the menu items beside it, such as 'Record Meeting (Beta)'. The ellipsis is there because a window follows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Update %@ installieren…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Install Update %@…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Instalar actualización %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Installer la mise à jour %@…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Installa l’aggiornamento %@…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zainstaluj uaktualnienie %@…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Instalar atualização %@…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Установить обновление %@…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Встановити оновлення %@…"
+          }
+        }
+      }
+    },
     "menu.item.keyboard" : {
       "comment" : "Menu bar item opening the Keyboard section.",
       "extractionState" : "extracted_with_value",
@@ -18782,7 +18842,7 @@
       }
     },
     "onboarding.installUpdate" : {
-      "comment" : "Button beside 'Version X is available'. It starts a FRESH check — Sparkle offers no way to redisplay an alert that was dismissed — which normally lands straight back on the install alert, because the version is already known. So it can spin, and it needs the network. The ellipsis is there because more is asked before anything happens.",
+      "comment" : "Button beside 'Version X is available'. It normally starts a FRESH check, so it needs the network, can spin for a moment, and may offer a newer version than the row names. The ellipsis is there because more is asked before anything happens.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -20102,67 +20162,67 @@
       }
     },
     "onboarding.updateAutomatically" : {
-      "comment" : "Switch on the Permissions screen, beside 'Open at login'. Apple's own wording for this setting. Vocula asks GitHub once a day and fetches the update in the background, so Install is a local act that cannot fail for want of a network. It still INSTALLS nothing on its own — that needs the reader, and the footer says so. Not a macOS permission; it is our setting.",
+      "comment" : "Switch on the Permissions screen, in its own group below the 'Launch at login' row. While it is on, Vocula asks GitHub once a day whether a newer version exists; it downloads and installs nothing on its own, as the footer says. Not a macOS permission; it is our setting.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Neue Updates bei Verfügbarkeit laden"
+            "value" : "Automatisch nach Updates suchen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Download new updates when available"
+            "value" : "Check for updates automatically"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Descargar actualizaciones nuevas cuando estén disponibles"
+            "value" : "Buscar actualizaciones automáticamente"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Télécharger les nouvelles mises à jour lorsqu’elles sont disponibles"
+            "value" : "Rechercher automatiquement les mises à jour"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Scarica i nuovi aggiornamenti quando disponibili"
+            "value" : "Controlla automaticamente gli aggiornamenti"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pobieraj nowe uaktualnienia, gdy są dostępne"
+            "value" : "Automatycznie sprawdzaj uaktualnienia"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Baixar novas atualizações quando disponíveis"
+            "value" : "Verificar atualizações automaticamente"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Загружать обновления, если они доступны"
+            "value" : "Автоматически проверять обновления"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Завантажувати нові оновлення, коли вони доступні"
+            "value" : "Автоматично перевіряти оновлення"
           }
         }
       }
     },
     "onboarding.updateAvailable" : {
-      "comment" : "Row label on the Permissions screen once a check has FOUND a newer version, in place of 'Last checked'. The argument is the new version number. It is the only place the app says an update is waiting after the update window has been closed, so it must read as news rather than as a status.",
+      "comment" : "Row label on the Permissions screen once a check has FOUND a newer version, in place of 'Last checked'. The argument is the new version number. The menu bar menu names the same version; this row must read as news rather than as a status.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -20222,61 +20282,61 @@
       }
     },
     "onboarding.updatesFooter" : {
-      "comment" : "Footer under the update rows. It tells the reader what leaving the switch on costs them: one small request a day and a download of a few megabytes. The second sentence is a privacy promise and must keep saying that nothing about the reader is sent and that INSTALLING still needs them. Wraps over several lines.",
+      "comment" : "Footer under the update rows. It tells the reader what leaving the switch on costs them: one small request to GitHub a day. The second sentence is a privacy promise and must keep saying that nothing about the reader is sent and that nothing is DOWNLOADED or INSTALLED until they choose Install, the button shown beside a found version. Wraps over several lines.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Solange dies eingeschaltet ist, fragt Vocula einmal am Tag bei GitHub nach, ob es eine neuere Version gibt, und lädt sie im Hintergrund, damit sie bereit ist, wenn Sie es sind. Dabei wird nichts über Sie oder Ihre Diktate gesendet, und nichts wird installiert, bevor Sie es selbst starten."
+            "value" : "Solange dies eingeschaltet ist, fragt Vocula einmal am Tag bei GitHub nach, ob es eine neuere Version gibt. Dabei wird nichts über Sie oder Ihre Diktate gesendet, und nichts wird geladen oder installiert, bevor Sie „Installieren“ wählen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "While this is on, Vocula asks GitHub once a day whether a newer version exists and fetches it in the background, so it is ready when you are. Nothing about you or your dictation is sent with it, and nothing is installed until you say so."
+            "value" : "While this is on, Vocula asks GitHub once a day whether a newer version exists. Nothing about you or your dictation is sent with it, and nothing is downloaded or installed until you choose Install."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mientras esto esté activado, Vocula pregunta a GitHub una vez al día si existe una versión más reciente y la descarga en segundo plano, para que esté lista cuando tú lo estés. No se envía nada sobre ti ni sobre tus dictados, y no se instala nada hasta que tú lo digas."
+            "value" : "Mientras esto esté activado, Vocula pregunta a GitHub una vez al día si existe una versión más reciente. No se envía nada sobre ti ni sobre tus dictados, y no se descarga ni se instala nada hasta que elijas «Instalar»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Tant que ceci est activé, Vocula demande à GitHub une fois par jour s’il existe une version plus récente et la télécharge en arrière-plan, pour qu’elle soit prête quand vous l’êtes. Rien sur vous ni sur vos dictées n’est envoyé, et rien n’est installé sans que vous le demandiez."
+            "value" : "Tant que ceci est activé, Vocula demande à GitHub une fois par jour s’il existe une version plus récente. Rien sur vous ni sur vos dictées n’est envoyé, et rien n’est téléchargé ni installé tant que vous n’avez pas choisi « Installer »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Finché questa opzione è attiva, Vocula chiede a GitHub una volta al giorno se esiste una versione più recente e la scarica in background, così è pronta quando lo sei tu. Non viene inviato nulla che riguardi te o le tue dettature e nulla viene installato finché non lo dici tu."
+            "value" : "Finché questa opzione è attiva, Vocula chiede a GitHub una volta al giorno se esiste una versione più recente. Non viene inviato nulla che riguardi te o le tue dettature e nulla viene scaricato o installato finché non scegli «Installa»."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Gdy jest to włączone, Vocula raz dziennie pyta GitHub, czy istnieje nowsza wersja, i pobiera ją w tle, aby była gotowa, gdy Ty będziesz. Nic o Tobie ani o Twoim dyktowaniu nie jest przy tym wysyłane i nic nie zostaje zainstalowane, dopóki tego nie potwierdzisz."
+            "value" : "Gdy jest to włączone, Vocula raz dziennie pyta GitHub, czy istnieje nowsza wersja. Nic o Tobie ani o Twoim dyktowaniu nie jest przy tym wysyłane i nic nie zostaje pobrane ani zainstalowane, dopóki nie wybierzesz „Zainstaluj”."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Enquanto isto estiver ativo, o Vocula pergunta ao GitHub uma vez por dia se existe uma versão mais recente e a baixa em segundo plano, para estar pronta quando você estiver. Nada sobre você ou seus ditados é enviado junto, e nada é instalado até você pedir."
+            "value" : "Enquanto isto estiver ativo, o Vocula pergunta ao GitHub uma vez por dia se existe uma versão mais recente. Nada sobre você ou seus ditados é enviado junto, e nada é baixado nem instalado até você escolher “Instalar”."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Когда это включено, Vocula раз в день спрашивает у GitHub, нет ли версии новее, и загружает её в фоне, чтобы она была готова, когда будете готовы вы. Ничего о вас и о ваших диктовках при этом не отправляется, и ничего не установится, пока вы не разрешите."
+            "value" : "Когда это включено, Vocula раз в день спрашивает у GitHub, нет ли версии новее. Ничего о вас и о ваших диктовках при этом не отправляется, и ничего не загрузится и не установится, пока вы не выберете «Установить»."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Поки це ввімкнено, Vocula раз на день запитує в GitHub, чи є новіша версія, і завантажує її у фоні, щоб вона була готова, коли будете готові ви. Нічого про вас чи про ваші диктування не надсилається, і нічого не встановлюється, поки ви не дозволите."
+            "value" : "Поки це ввімкнено, Vocula раз на день запитує в GitHub, чи є новіша версія. Нічого про вас чи про ваші диктування не надсилається, і нічого не завантажується й не встановлюється, поки ви не виберете «Встановити»."
           }
         }
       }

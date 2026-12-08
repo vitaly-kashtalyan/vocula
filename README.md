@@ -88,7 +88,7 @@ Nothing you say. Ever.
 | Dictation history | This Mac, AES-GCM encrypted, one file per day, kept a year. The key is in your login keychain. |
 | Licence check | This Mac. An Ed25519 signature against a public key compiled into the binary. |
 | Model download | This project's GitHub releases. The speech model is fetched by itself at launch whenever it is missing, waiting for a connection macOS does not mark as expensive or Low Data; the Models screen's button and the clean-up model download on request. The 19 MB speaker separation model is fetched by itself when a meeting starts recording and it is missing, over any connection but one in Low Data Mode, a personal hotspot included; it has no button. Parakeet Ultra (555 MB) is fetched by itself for *Live Subtitles (Beta)* when a meeting starts recording with them on, or they are switched on during one, and it is missing — whatever engine dictation uses — waiting, like the speech model, for a connection that is neither expensive nor Low Data, and cancelled when subtitles stop. SHA-256 verified. |
-| Update check | This project's GitHub releases, once a day, while the switch on Settings → Permissions is on. It asks whether a newer version exists and sends nothing about you. |
+| Update check | This project's GitHub releases, once a day, while the switch on Settings → Permissions is on. It asks whether a newer version exists and sends nothing about you. A newer version is named in the menu bar menu and on Settings → Permissions, and is downloaded only when you choose Install. |
 
 **Do not take that on trust — the repository is open in front of you.** Every
 place the shipping app reaches the network is named below, and this command
@@ -286,11 +286,11 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2022 tests: 1483 from `swift test` (the sum of the totals it prints, one per test
-target), 507 in the hosted app bundle, 32 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
+2037 tests: 1483 from `swift test` (the sum of the totals it prints, one per test
+target), 521 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
-suite against a translated interface, which is the run that catches layout. Two of
-the 31 check English copy and skip whenever a language is set, so a run without
+suite against a translated interface, which is the run that catches layout. Three of
+the 33 check English copy and skip whenever a language is set, so a run without
 one is the only run that executes them.
 
 `swift test` never compiles `App/`, so a green run says nothing about whether the
