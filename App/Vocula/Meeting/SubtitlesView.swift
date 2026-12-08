@@ -4,59 +4,62 @@ import SwiftUI
 import VoculaKit
 
 struct SubtitlesView: View {
-  private static let bottom = "subtitles.bottom"
-
   let subtitles: LiveSubtitles
   @State private var following = true
+  @State private var userScrolling = false
+  @State private var position = ScrollPosition(edge: .bottom)
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      ScrollViewReader { proxy in
-        ScrollView {
-          LazyVStack(alignment: .leading, spacing: 10) {
-            ForEach(subtitles.lines) { line in
-              row(line, newest: line.id == subtitles.lines.last?.id)
-            }
-            if subtitles.pending {
-              Text(MenuCopy.subtitlesPending).foregroundStyle(Theme.textSecondary)
-                .accessibilityHidden(true)
-            }
-            Color.clear.frame(height: 1).id(Self.bottom)
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 10) {
+          ForEach(subtitles.lines) { line in
+            row(line, newest: line.id == subtitles.lines.last?.id)
           }
-          .font(.system(size: subtitles.textSize))
-          .padding(14)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .accessibilityIdentifier("subtitles.lines")
-        .onScrollGeometryChange(for: SubtitleScroll.self) { geometry in
-          SubtitleScroll(
-            offset: geometry.contentOffset.y, visible: geometry.containerSize.height,
-            content: geometry.contentSize.height)
-        } action: { old, new in
-          following = SubtitleScroll.following(following, from: old, to: new)
-        }
-        .onChange(of: subtitles.lines.last?.id) { scrollDown(proxy) }
-        .onChange(of: subtitles.textSize) { scrollDown(proxy) }
-        .overlay(alignment: .bottomTrailing) {
-          if !following {
-            Button {
-              following = true
-              proxy.scrollTo(Self.bottom, anchor: .bottom)
-            } label: {
-              Label {
-                Text(MenuCopy.subtitlesNewLines)
-              } icon: {
-                Image(systemName: "arrow.down")
-              }
-              .lineLimit(1)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .padding(10)
-            .accessibilityIdentifier("subtitles.newLines")
+          if subtitles.pending {
+            Text(MenuCopy.subtitlesPending).foregroundStyle(Theme.textSecondary)
+              .accessibilityHidden(true)
           }
+        }
+        .font(.system(size: subtitles.textSize))
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .scrollPosition($position)
+      .defaultScrollAnchor(.bottom, for: .initialOffset)
+      .accessibilityIdentifier("subtitles.lines")
+      .onScrollPhaseChange { _, phase in
+        userScrolling = [.tracking, .interacting, .decelerating].contains(phase)
+      }
+      .onScrollGeometryChange(for: SubtitleScroll.self) { geometry in
+        SubtitleScroll(
+          offset: geometry.contentOffset.y, visible: geometry.containerSize.height,
+          content: geometry.contentSize.height)
+      } action: { old, new in
+        following = SubtitleScroll.following(
+          following, from: old, to: new, userScrolling: userScrolling)
+        if SubtitleScroll.scrollsDown(following: following, at: new, userScrolling: userScrolling) {
+          position.scrollTo(edge: .bottom)
+        }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if !following {
+          Button {
+            following = true
+            position.scrollTo(edge: .bottom)
+          } label: {
+            Label {
+              Text(MenuCopy.subtitlesNewLines)
+            } icon: {
+              Image(systemName: "arrow.down")
+            }
+            .lineLimit(1)
+          }
+          .buttonStyle(.bordered)
+          .buttonBorderShape(.capsule)
+          .controlSize(.small)
+          .padding(10)
+          .accessibilityIdentifier("subtitles.newLines")
         }
       }
       VStack(alignment: .leading, spacing: 6) {
@@ -88,11 +91,6 @@ struct SubtitlesView: View {
     }
     .fixedSize(horizontal: false, vertical: true)
     .accessibilityElement(children: .combine)
-  }
-
-  private func scrollDown(_ proxy: ScrollViewProxy) {
-    guard following else { return }
-    proxy.scrollTo(Self.bottom, anchor: .bottom)
   }
 
   @ViewBuilder

@@ -16,13 +16,40 @@ import Testing
     #expect(at(0, content: 200).atBottom)
   }
 
-  @Test func onlyAScrollChangesFollowing() {
-    let bottom = at(520)
-    #expect(!SubtitleScroll.following(true, from: bottom, to: at(300)))
-    #expect(SubtitleScroll.following(false, from: at(300), to: bottom))
-    #expect(SubtitleScroll.following(true, from: bottom, to: at(520, content: 900)))
-    #expect(!SubtitleScroll.following(false, from: at(300), to: at(300, content: 900)))
-    #expect(SubtitleScroll.following(true, from: bottom, to: at(400, visible: 200)))
-    #expect(!SubtitleScroll.following(false, from: at(300), to: at(620, visible: 200)))
+  @Test func withinTheSlackFollows() {
+    #expect(SubtitleScroll.following(false, from: at(300), to: at(500), userScrolling: false))
+    #expect(SubtitleScroll.following(false, from: at(300), to: at(500), userScrolling: true))
+  }
+
+  @Test func aUserScrollUpPauses() {
+    #expect(!SubtitleScroll.following(true, from: at(520), to: at(300), userScrolling: true))
+    #expect(SubtitleScroll.following(true, from: at(520), to: at(505), userScrolling: true))
+  }
+
+  @Test func aTrimDuringAUserScrollKeepsFollowing() {
+    #expect(
+      SubtitleScroll.following(true, from: at(520), to: at(470, content: 800), userScrolling: true))
+  }
+
+  @Test func aUserScrollThatDoesNotGoUpKeepsTheChoice() {
+    #expect(SubtitleScroll.following(true, from: at(300), to: at(350), userScrolling: true))
+    #expect(!SubtitleScroll.following(false, from: at(300), to: at(350), userScrolling: true))
+    #expect(
+      SubtitleScroll.following(true, from: at(520), to: at(520, content: 900), userScrolling: true))
+  }
+
+  @Test func outsideAUserScrollNothingPauses() {
+    #expect(SubtitleScroll.following(true, from: at(520), to: at(300), userScrolling: false))
+    #expect(
+      SubtitleScroll.following(true, from: at(520), to: at(520, content: 900), userScrolling: false)
+    )
+    #expect(!SubtitleScroll.following(false, from: at(300), to: at(250), userScrolling: false))
+  }
+
+  @Test func scrollsDownOnlyWhileFollowingAndNotTouched() {
+    #expect(SubtitleScroll.scrollsDown(following: true, at: at(400), userScrolling: false))
+    #expect(!SubtitleScroll.scrollsDown(following: true, at: at(519.6), userScrolling: false))
+    #expect(!SubtitleScroll.scrollsDown(following: false, at: at(400), userScrolling: false))
+    #expect(!SubtitleScroll.scrollsDown(following: true, at: at(400), userScrolling: true))
   }
 }
