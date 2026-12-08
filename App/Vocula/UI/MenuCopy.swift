@@ -28,6 +28,13 @@ enum MenuCopy {
   static let keyboard = LocalizedStringResource(
     "menu.item.keyboard", defaultValue: "Keyboard…",
     comment: "Menu bar item opening the Keyboard section.")
+  static func installUpdate(_ version: String) -> LocalizedStringResource {
+    LocalizedStringResource(
+      "menu.item.installUpdate", defaultValue: "Install Update \(version)…",
+      comment:
+        "Menu bar item near the top of the menu, below any warning, shown once a check has found a newer version; the argument is that version number. Choosing it normally starts a fresh check, which may offer an even newer version than the one named. Capitalised like the menu items beside it, such as 'Record Meeting (Beta)'. The ellipsis is there because a window follows."
+    )
+  }
   static let microphone = LocalizedStringResource(
     "menu.item.microphone", defaultValue: "Microphone",
     comment: "Menu bar submenu of input devices; must match the sidebar's Microphone.")

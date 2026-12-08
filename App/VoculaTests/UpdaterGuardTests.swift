@@ -1,3 +1,4 @@
+import Foundation
 import Sparkle
 import Testing
 
@@ -37,5 +38,158 @@ struct FoundUpdateChoiceTests {
   @Test("choosing to install keeps it until the new version is running")
   func installKeeps() {
     #expect(UpdaterController.clearsFoundUpdate(.install) == false)
+  }
+}
+
+@MainActor
+@Suite("A scheduled check never opens a window: a probe replaces it")
+struct UpdateCycleTests {
+  private final class Spy {
+    var probes = 0
+    var lines: [String] = []
+  }
+
+  private final class CountingUpdater: SPUUpdater {
+    var information = 0
+    override func checkForUpdateInformation() { information += 1 }
+  }
+
+  private let updater = SPUUpdater(
+    hostBundle: .main, applicationBundle: .main,
+    userDriver: SPUStandardUserDriver(hostBundle: .main, delegate: nil), delegate: nil)
+  private let offline = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)
+  private let noUpdate = NSError(
+    domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue))
+
+  private func wired() -> (UpdaterController, Spy) {
+    let controller = UpdaterController()
+    let spy = Spy()
+    controller.startProbe = { _ in spy.probes += 1 }
+    controller.diagnose = { kind, _ in spy.lines.append(kind) }
+    return (controller, spy)
+  }
+
+  @Test("a scheduled check is refused before the feed is read")
+  func scheduledCheckIsRefused() {
+    let (controller, _) = wired()
+    #expect(throws: UpdateRefusal.probeInstead) {
+      try controller.updater(updater, mayPerform: .updatesInBackground)
+    }
+  }
+
+  @Test("a check the user asked for goes ahead")
+  func userCheckIsAllowed() {
+    let (controller, _) = wired()
+    #expect(throws: Never.self) { try controller.updater(updater, mayPerform: .updates) }
+  }
+
+  @Test("the probe itself goes ahead")
+  func probeIsAllowed() {
+    let (controller, _) = wired()
+    #expect(throws: Never.self) { try controller.updater(updater, mayPerform: .updateInformation) }
+  }
+
+  @Test("the refusal starts exactly one probe and logs nothing")
+  func refusalStartsOneProbe() {
+    let (controller, spy) = wired()
+    controller.updater(
+      updater, didFinishUpdateCycleFor: .updatesInBackground, error: UpdateRefusal.probeInstead)
+    #expect(spy.probes == 1)
+    #expect(spy.lines.isEmpty)
+  }
+
+  @Test("the refusal is recognised by its domain and code, not by its Swift type")
+  func refusalAsPlainErrorProbes() {
+    let (controller, spy) = wired()
+    let refusal = UpdateRefusal.probeInstead as NSError
+    controller.updater(
+      updater, didFinishUpdateCycleFor: .updatesInBackground,
+      error: NSError(domain: refusal.domain, code: refusal.code))
+    #expect(spy.probes == 1)
+    #expect(refusal.code == 0)
+  }
+
+  @Test("a scheduled check that failed for another reason is logged and not probed")
+  func otherBackgroundErrorDoesNotProbe() {
+    let (controller, spy) = wired()
+    controller.updater(updater, didFinishUpdateCycleFor: .updatesInBackground, error: offline)
+    #expect(spy.probes == 0)
+    #expect(spy.lines == ["update.failed"])
+  }
+
+  @Test("a finished probe starts no other")
+  func finishedProbeDoesNotProbe() {
+    let (controller, spy) = wired()
+    controller.updater(updater, didFinishUpdateCycleFor: .updateInformation, error: nil)
+    #expect(spy.probes == 0)
+  }
+
+  @Test("a refusal reported for a probe starts no loop and logs nothing")
+  func refusalAfterProbeDoesNotLoop() {
+    let (controller, spy) = wired()
+    controller.updater(
+      updater, didFinishUpdateCycleFor: .updateInformation, error: UpdateRefusal.probeInstead)
+    #expect(spy.probes == 0)
+    #expect(spy.lines.isEmpty)
+  }
+
+  @Test("finding nothing is routine and logs nothing")
+  func noUpdateIsRoutine() {
+    let (controller, spy) = wired()
+    controller.updater(updater, didFinishUpdateCycleFor: .updates, error: noUpdate)
+    #expect(spy.lines.isEmpty)
+  }
+
+  @Test("a probe that failed is logged")
+  func probeFailureIsLogged() {
+    let (controller, spy) = wired()
+    controller.updater(updater, didFinishUpdateCycleFor: .updateInformation, error: offline)
+    #expect(spy.lines == ["update.failed"])
+    #expect(spy.probes == 0)
+  }
+
+  @Test("the probe is Sparkle's window-less check, not one that shows a window or is refused again")
+  func defaultProbeIsTheWindowlessCheck() {
+    let controller = UpdaterController()
+    let counting = CountingUpdater(
+      hostBundle: .main, applicationBundle: .main,
+      userDriver: SPUStandardUserDriver(hostBundle: .main, delegate: nil), delegate: nil)
+    controller.updater(
+      counting, didFinishUpdateCycleFor: .updatesInBackground, error: UpdateRefusal.probeInstead)
+    #expect(counting.information == 1)
+  }
+
+  @Test(
+    "every Sparkle hook this flow rests on reaches the controller",
+    arguments: [
+      "updater:mayPerformUpdateCheck:error:",
+      "updater:didFinishUpdateCycleForUpdateCheck:error:",
+      "updater:didFindValidUpdate:",
+      "updaterDidNotFindUpdate:",
+      "updater:userDidMakeChoice:forUpdate:state:",
+    ])
+  func sparkleHookIsWired(selector: String) {
+    #expect(UpdaterController().responds(to: NSSelectorFromString(selector)))
+  }
+}
+
+@Suite("The menu names a found update's version in every language")
+struct InstallUpdateCopyTests {
+  @Test("the item reads 'Install Update' and the version, with an ellipsis")
+  func englishItem() {
+    var item = MenuCopy.installUpdate("9.9.9")
+    item.locale = Locale(identifier: "en")
+    #expect(String(localized: item) == "Install Update 9.9.9…")
+  }
+
+  @Test(
+    "a translated item keeps the version and is not the English",
+    arguments: ["de", "es", "fr", "it", "pl", "pt-BR", "ru", "uk"])
+  func translatedItemKeepsTheVersion(locale code: String) {
+    var item = MenuCopy.installUpdate("9.9.9")
+    item.locale = Locale(identifier: code)
+    let translated = String(localized: item)
+    #expect(translated.contains("9.9.9"))
+    #expect(translated != "Install Update 9.9.9…")
   }
 }

@@ -3,6 +3,10 @@ import Foundation
 import Sparkle
 import VoculaKit
 
+enum UpdateRefusal: Error {
+  case probeInstead
+}
+
 @MainActor
 final class UpdaterController: NSObject, ObservableObject {
   static let disableArgument = "-VoculaNoUpdates"
@@ -12,6 +16,7 @@ final class UpdaterController: NSObject, ObservableObject {
   @Published private(set) var availableVersion: String? = UpdaterController.pretendedUpdate
 
   var diagnose: ((String, String) -> Void)?
+  var startProbe: (SPUUpdater) -> Void = { $0.checkForUpdateInformation() }
 
   let placementProblem: InstallPlacement? =
     UpdaterController.pretendedPlacement(
@@ -69,9 +74,6 @@ final class UpdaterController: NSObject, ObservableObject {
       startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
     self.controller = controller
     controller.updater.clearFeedURLFromUserDefaults()
-    // Fetched ahead so Install is local: the check that found the update needed
-    // the network, the press hours later may not have it.
-    controller.updater.automaticallyDownloadsUpdates = true
     controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
     controller.updater.publisher(for: \.automaticallyChecksForUpdates)
       .assign(to: &$automaticallyChecks)
@@ -87,6 +89,13 @@ extension UpdaterController: SPUUpdaterDelegate {
   // process could redirect the feed. The delegate outranks both.
   func feedURLString(for updater: SPUUpdater) -> String? {
     Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
+  }
+
+  // Sparkle holds a scheduled check's alert until the app is active and runs no
+  // other check while it waits, so the scheduled check only learns the version;
+  // Install starts the check that shows it.
+  func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
+    if updateCheck == .updatesInBackground { throw UpdateRefusal.probeInstead }
   }
 
   // Closing the update window tells Sparkle nothing.
@@ -117,6 +126,10 @@ extension UpdaterController: SPUUpdaterDelegate {
     _ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?
   ) {
     let failure = error as NSError?
+    if updateCheck == .updatesInBackground, let failure, Self.isRefusal(failure) {
+      startProbe(updater)
+      return
+    }
     guard let failure, !Self.isRoutine(failure) else { return }
     var detail = ["outcome=failed", "domain=\(failure.domain)", "code=\(failure.code)"]
     if let status = Self.handshakeStatus(of: failure) {
@@ -129,12 +142,18 @@ extension UpdaterController: SPUUpdaterDelegate {
   // and does not log it itself. Recording it would put a line in the diagnostic
   // file on every routine check that found nothing.
   private static func isRoutine(_ failure: NSError) -> Bool {
+    if isRefusal(failure) { return true }
     guard failure.domain == SUSparkleErrorDomain else { return false }
     return [
       SUError.noUpdateError,
       SUError.installationCanceledError,
       SUError.installationAuthorizeLaterError,
     ].map { Int($0.rawValue) }.contains(failure.code)
+  }
+
+  private static func isRefusal(_ failure: NSError) -> Bool {
+    let refusal = UpdateRefusal.probeInstead as NSError
+    return failure.domain == refusal.domain && failure.code == refusal.code
   }
 
   // CFNetwork keeps the handshake's own OSStatus only here; every value of it
