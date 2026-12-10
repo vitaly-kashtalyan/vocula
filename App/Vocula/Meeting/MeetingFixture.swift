@@ -8,7 +8,7 @@ final class MeetingFixture {
     SubtitleLine(id: 1, text: "The build is green.", marker: .notDownloaded),
     SubtitleLine(id: 2, text: "Then we ship on Friday.", marker: nil),
     SubtitleLine(id: 3, text: "Who writes the release notes?", marker: nil),
-    SubtitleLine(id: 4, text: "I can take them this time.", marker: nil),
+    SubtitleLine(id: 4, text: "I can take them this time.", marker: nil, mine: true),
     SubtitleLine(id: 5, text: "Good, and the screenshots need a refresh too.", marker: nil),
     SubtitleLine(id: 6, text: "The settings window changed since the last ones.", marker: nil),
     SubtitleLine(id: 7, text: "Let's also check the German copy before Friday.", marker: nil),

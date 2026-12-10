@@ -48,7 +48,9 @@ final class Meetings {
     self.subtitles = subtitles
     parts = transcription
     playback = MeetingPlayback(load: transcription.playable, makePlayer: transcription.makePlayer)
-    subtitles?.listenerReady { [listener] in listener.drain() }
+    subtitles?.listenerReady(
+      call: { [listener] in listener.drain(mine: false) },
+      mine: { [listener] in listener.drain(mine: true) })
   }
 
   var holdsAMeeting: Bool { recorder != nil || follower != nil }
@@ -73,7 +75,17 @@ final class Meetings {
       let makeSystemAudio = dependencies.makeSystemAudio
       dependencies.makeSystemAudio = { [listener] in
         let source = makeSystemAudio()
-        if let tap = source as? any SubtitleListenerSource { listener.set(tap, for: meeting) }
+        if let tap = source as? any SubtitleListenerSource {
+          listener.set(tap, for: meeting, mine: false)
+        }
+        return source
+      }
+      let makeMicrophone = dependencies.makeMicrophone
+      dependencies.makeMicrophone = { [listener] onEnded in
+        let source = makeMicrophone(onEnded)
+        if let microphone = source as? any SubtitleListenerSource {
+          listener.set(microphone, for: meeting, mine: true)
+        }
         return source
       }
       dependencies.publish = { [weak self] in await self?.apply($0, of: meeting) }

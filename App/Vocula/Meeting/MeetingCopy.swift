@@ -78,7 +78,7 @@ extension MenuCopy {
   static let meetingSpeakerMe = LocalizedStringResource(
     "meeting.speaker.me", defaultValue: "Me",
     comment:
-      "Label of the user's own lines in a meeting transcript: what the microphone heard. Shown in the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat; one short word."
+      "Label of the user's own lines: what the microphone heard. Shown in a meeting transcript (the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat) and at the start of the user's own lines in the Subtitles panel, inside the subtitle text; one short word."
   )
 
   static let meetingSpeakerOthers = LocalizedStringResource(
@@ -596,13 +596,13 @@ extension MenuCopy {
   static let liveSubtitles = LocalizedStringResource(
     "menu.item.liveSubtitles", defaultValue: "Live Subtitles (Beta)",
     comment:
-      "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, while a meeting records, a floating panel shows what the other people on the call say as text, translated if the user chose a language. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
+      "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, while a meeting records, a floating panel shows what the other people on the call say as text, and what the user says if they tick Show My Speech in the panel, translated if the user chose a language. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
   )
 
   static let subtitlesTitle = LocalizedStringResource(
     "subtitles.panel.title", defaultValue: "Subtitles",
     comment:
-      "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two."
+      "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, and what the user says if they tick Show My Speech, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two."
   )
 
   static let subtitlesSourceLabel = LocalizedStringResource(
@@ -614,7 +614,7 @@ extension MenuCopy {
   static let subtitlesDetect = LocalizedStringResource(
     "subtitles.source.detect", defaultValue: "Automatic",
     comment:
-      "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
+      "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
   )
 
   static let subtitlesTargetLabel = LocalizedStringResource(
@@ -626,7 +626,13 @@ extension MenuCopy {
   static let subtitlesDontTranslate = LocalizedStringResource(
     "subtitles.target.none", defaultValue: "Don't Translate",
     comment:
-      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow."
+      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow."
+  )
+
+  static let subtitlesMine = LocalizedStringResource(
+    "subtitles.mine", defaultValue: "Show My Speech",
+    comment:
+      "Checkbox in the footer of the Subtitles panel. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
   )
 
   static let subtitlesTextSmaller = LocalizedStringResource(
@@ -656,7 +662,7 @@ extension MenuCopy {
   static let subtitlesEmpty = LocalizedStringResource(
     "subtitles.empty", defaultValue: "Listening to the other side…",
     comment:
-      "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call, not the user's microphone. A long translation wraps."
+      "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call; the user's own speech appears only once they tick Show My Speech. A long translation wraps."
   )
 
   static func subtitlesLine(_ line: SubtitlePanelLine) -> LocalizedStringResource? {

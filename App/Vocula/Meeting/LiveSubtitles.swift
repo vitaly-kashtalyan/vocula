@@ -56,6 +56,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     static let source = "meeting.subtitles.source"
     static let target = "meeting.subtitles.target"
     static let textSize = "meeting.subtitles.textSize"
+    static let mine = "meeting.subtitles.mine"
   }
 
   private static let modelPoll: Duration = .seconds(1)
@@ -75,14 +76,16 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private(set) var sources: [NamedSubtitleLanguage] = []
   private(set) var targets: [NamedSubtitleLanguage] = []
   private(set) var textSize = SubtitleTextSize.standard
+  private(set) var showsMine = false
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
   @ObservationIgnored private var lifecycle = SubtitleLifecycle(switchOn: false)
   @ObservationIgnored private var drain: (@Sendable () -> [MeetingRun]) = { [] }
+  @ObservationIgnored private var drainMine: (@Sendable () -> [MeetingRun]) = { [] }
   @ObservationIgnored private var signals: StreamFanout<DictationSignal>?
   @ObservationIgnored private var follower: Task<Void, Never>?
-  @ObservationIgnored private var sharedYield = SharedYield()
+  @ObservationIgnored private let sharedYield = SharedYield()
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var subtitler: LiveSubtitler?
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
@@ -164,6 +167,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     return await offer(for: choice)
   }
 
+  func showMine(_ on: Bool) async {
+    showsMine = on
+    store([Keys.mine: on])
+    await subtitler?.showMine(on)
+  }
+
   private func offer(for choice: SubtitleChoice) async -> SubtitlePair? {
     guard let pair = SubtitleLanguages.promptPair(for: choice, status: .supported),
       let status = await pair.availability(reading: environment.status, sleep: environment.sleep)
@@ -178,10 +187,15 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {
     self.signals = signals
     sharedYield.pipelineEnded()
-    if lifecycle.wantsSignals { follow() }
+    follow()
   }
 
-  func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun]) { self.drain = drain }
+  func listenerReady(
+    call: @escaping @Sendable () -> [MeetingRun], mine: @escaping @Sendable () -> [MeetingRun]
+  ) {
+    drain = call
+    drainMine = mine
+  }
 
   private func restoreStored() {
     lifecycle = SubtitleLifecycle(
@@ -189,6 +203,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     switchOn = lifecycle.switchOn
     textSize = SubtitleTextSize.restored(
       environment.defaults?.object(forKey: Keys.textSize) as? Double)
+    showsMine = environment.defaults?.bool(forKey: Keys.mine) ?? false
   }
 
   private func handle(_ event: SubtitleLifecycle.Event) {
@@ -263,8 +278,6 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     fetch = SubtitleModelFetch()
     failures = SubtitleFailures()
     announcements = SubtitleAnnouncements()
-    sharedYield = SharedYield()
-    follow()
     let previous = run
     let generation = generation
     run = Task {
@@ -272,7 +285,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       guard await modelArrived() else { return }
       let languages = await readLanguages().value
       guard !Task.isCancelled else { return }
-      let subtitler = LiveSubtitler(dependencies(languages, generation), choice: choice)
+      let subtitler = LiveSubtitler(
+        dependencies(languages, generation), choice: choice, showsMine: showsMine)
       self.subtitler = subtitler
       await subtitler.run()
       self.subtitler = nil
@@ -287,14 +301,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     fetch.stop()
     run?.cancel()
     environment.cancelFetch()
-    follower?.cancel()
-    follower = nil
   }
 
   private func follow() {
     follower?.cancel()
     follower = nil
-    guard lifecycle.wantsSignals, let signals else { return }
+    guard let signals else { return }
     let stream = signals.subscribe()
     let (sharedYield, now) = (sharedYield, environment.now)
     follower = Task {
@@ -340,6 +352,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     let (sharedYield, now, load) = (sharedYield, environment.now, environment.loadRecognizer)
     return LiveSubtitler.Dependencies(
       drain: drain,
+      drainMine: drainMine,
       loadRecognizer: { [weak self] in
         let recognizer = try await load()
         await self?.loaded(generation)
@@ -347,7 +360,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       },
       translate: environment.translate,
       discard: environment.discard, status: environment.status, detect: environment.detect,
-      dictationActive: { sharedYield.isActive(at: now()) }, languages: languages,
+      dictationActive: { sharedYield.isActive(at: now()) },
+      dictationStarts: { sharedYield.starts }, languages: languages,
       sleep: environment.sleep,
       publish: { [weak self] in await self?.receive($0, from: generation) },
       log: { [weak self] in await self?.currentLog() })
@@ -469,4 +483,6 @@ private final class SharedYield: Sendable {
   func pipelineEnded() { state.withLock { $0.pipelineEnded() } }
 
   func isActive(at now: UInt64) -> Bool { state.withLock { $0.isActive(at: now) } }
+
+  var starts: Int { state.withLock { $0.starts } }
 }
