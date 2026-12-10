@@ -662,7 +662,7 @@ extension MenuCopy {
   static let subtitlesEmpty = LocalizedStringResource(
     "subtitles.empty", defaultValue: "Listening to the other side…",
     comment:
-      "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call; the user's own speech appears only once they tick Show My Speech. A long translation wraps."
+      "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call; the user's own speech appears only once they tick Show My Speech. A long translation wraps to three lines at most, then is cut off with an ellipsis."
   )
 
   static func subtitlesLine(_ line: SubtitlePanelLine) -> LocalizedStringResource? {

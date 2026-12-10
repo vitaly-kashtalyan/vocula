@@ -43,20 +43,12 @@ private final class ContentionRig: @unchecked Sendable {
   private var passes = 0
   private var minePasses = 0
   private var mineDrainedLast = false
-  private var callDrains: [ContinuousClock.Instant] = []
-  private var lineDelays: [Duration] = []
 
   init(voices: [Int16]) { self.voices = voices }
 
   var completedPasses: Int { lock.withLock { passes } }
 
   var completedMinePasses: Int { lock.withLock { minePasses } }
-
-  var drainIntervals: [Duration] {
-    lock.withLock { zip(callDrains.dropFirst(), callDrains).map { $0 - $1 } }
-  }
-
-  var delays: [Duration] { lock.withLock { lineDelays } }
 
   var dictationStarts: Int { lock.withLock { yielding ? yield.starts : 0 } }
 
@@ -82,7 +74,6 @@ private final class ContentionRig: @unchecked Sendable {
     lock.withLock {
       drains += 1
       mineDrainedLast = false
-      callDrains.append(.now)
       return due(&call)
     }
   }
@@ -91,13 +82,6 @@ private final class ContentionRig: @unchecked Sendable {
     lock.withLock {
       mineDrainedLast = true
       return due(&mine)
-    }
-  }
-
-  func published(_ update: SubtitleUpdate) {
-    guard case .line(let line) = update, !line.mine else { return }
-    lock.withLock {
-      if let drained = callDrains.last { lineDelays.append(.now - drained) }
     }
   }
 
@@ -140,7 +124,6 @@ struct SubtitleContentionTests {
   ]
   private static let idle = Duration.seconds(4)
   private static let after = Duration.seconds(4)
-  private static let measured = Duration.seconds(60)
 
   private static func subtitler(
     _ rig: ContentionRig, _ recognizer: CountedRecognizer, showsMine: Bool
@@ -158,7 +141,7 @@ struct SubtitleContentionTests {
         dictationStarts: { rig.dictationStarts },
         languages: [SubtitleLanguages.english],
         sleep: { try await Task.sleep(for: $0) },
-        publish: { rig.published($0) },
+        publish: { _ in },
         log: { nil }),
       choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),
       showsMine: showsMine)
@@ -222,27 +205,5 @@ struct SubtitleContentionTests {
         + " beside subtitles without the yield \(c) ms")
     #expect(passes >= 20)
     #expect(b <= a * 1.05)
-  }
-
-  @Test("How much later the other side's lines come while my speech is shown")
-  func theOtherSidesDelayIsMeasured() async throws {
-    let voices = try fixture("two-voices").map(MeetingRun.sample)
-    let model = try await ParakeetMeetingRecognizer.load(modelDirectory: modelDirectory)
-    var report: [String] = []
-    for showsMine in [false, true] {
-      let rig = ContentionRig(voices: voices)
-      rig.yields(false)
-      let recognizer = CountedRecognizer(recognizer: model, rig: rig)
-      let running = Task { await Self.subtitler(rig, recognizer, showsMine: showsMine).run() }
-      try await Task.sleep(for: Self.measured)
-      running.cancel()
-      await running.value
-      try #require(!rig.delays.isEmpty)
-      report.append(
-        "my speech \(showsMine ? "on" : "off"): the call drained every"
-          + " \(median(rig.drainIntervals)) ms, a line published \(median(rig.delays)) ms after"
-          + " its drain (\(rig.delays.count) lines, \(rig.completedMinePasses) passes of mine)")
-    }
-    print(report.joined(separator: "; "))
   }
 }

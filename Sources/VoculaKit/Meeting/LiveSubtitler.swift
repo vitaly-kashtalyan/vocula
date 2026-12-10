@@ -149,16 +149,17 @@ public actor LiveSubtitler {
   }
 
   private func listenToMine(_ recognizer: any MeetingRecognizing) async {
+    let runs = deps.drainMine()
     let starts = await deps.dictationStarts()
     let active = await deps.dictationActive()
     let interrupted = !showsMine || active || starts != startsSeen
-    let runs = deps.drainMine()
     let held = mineHeld
     startsSeen = starts
     mineHeld = interrupted
     guard !interrupted, !held else {
       streams.mine.audio.empty()
       await setPending(false, mine: true)
+      if !showsMine, streams.mine.needsLanguage { await needsLanguage(false, mine: true) }
       return
     }
     streams.mine.audio.append(runs)

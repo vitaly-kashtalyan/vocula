@@ -102,6 +102,7 @@ struct MySpeechNoiseTests {
       showsMine: true)
     await subtitler.run()
     print("pink noise at peak \(peak): \(feed.passes) passes, lines \(feed.lines)")
+    #expect(feed.passes > 0)
     #expect(feed.lines.isEmpty)
   }
 }

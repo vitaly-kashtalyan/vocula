@@ -287,8 +287,8 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2062 tests: 1499 from `swift test` (the sum of the totals it prints, one per test
-target), 530 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
+2065 tests: 1501 from `swift test` (the sum of the totals it prints, one per test
+target), 531 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
 suite against a translated interface, which is the run that catches layout. Three of
 the 33 check English copy and skip whenever a language is set, so a run without
@@ -401,7 +401,8 @@ Stated here rather than discovered later.
   elsewhere. This version still cannot transcribe a meeting again, and a
   meeting transcribed by a version that deleted its audio has none to play. A
   Bluetooth headset's or an iPhone's microphone is never recorded in a meeting:
-  when dictation uses one, the meeting records other apps alone.
+  when dictation uses one, the meeting records other apps alone, and *Show My
+  Speech* shows nothing.
 - **Live Subtitles (Beta) is a beta.** Ticked in the menu below *Record Meeting
   (Beta)*, it opens a floating *Subtitles* panel while a meeting records, showing
   what other apps play — and, while *Show My Speech* is ticked in its footer
@@ -418,22 +419,25 @@ Stated here rather than discovered later.
   lines are never translated again. A line ends where a meeting's transcript
   would end a sentence, so an abbreviation such as "Dr." can split one. While you
   dictate, subtitles pause, and only the last 14 seconds of the other side
-  before they resume are subtitled; of yours, nothing from a dictation's start
-  to just after its end is shown, even when you cancel it.
+  before they resume are subtitled; of yours, nothing is shown from the sentence
+  under way when a dictation starts until about three seconds after it ends, or
+  just after you cancel it.
   The panel floats over every Space and full-screen app; whether a screen share
   shows it is not measured. It cannot be reached from the keyboard — the mouse
   and VoiceOver only — and VoiceOver hears each of its status lines once a run,
   never the subtitles. The text stays in memory, the last 500 lines, and is never
   saved. Closing the panel while a meeting records turns the switch off, for
-  later meetings too; the switch, the languages and where the panel sits are
-  remembered. A Parakeet that will not load says so in the panel and is not
+  later meetings too; the switch, the languages, *Show My Speech* and where the
+  panel sits are remembered. A Parakeet that will not load says so in the panel and is not
   deleted. Once subtitles have installed Parakeet, dictation may run it while its
   own model is not ready, and a dictation that finds it unreadable deletes the
   copy subtitles use. Your lines are not cleared of echo: on speakers the
   microphone also hears the other side, whose words can then appear a second
   time as yours — the meeting's transcript leaves such repeats out, the panel
   does not — and speech of yours too quiet to reach 1% of the microphone's full
-  scale is not shown live, though it is recorded and transcribed.
+  scale is not shown live, though it is recorded and transcribed. While it is
+  ticked, the other side's lines can come a little later — about a tenth of a
+  second, measured — as one model recognises both in turn.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.

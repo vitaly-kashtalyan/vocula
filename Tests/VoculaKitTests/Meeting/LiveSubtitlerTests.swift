@@ -30,6 +30,7 @@ final class SubtitleRig: @unchecked Sendable {
     var drains = 0
     var dictating = false
     var dictateOnPass = false
+    var dictateOnMineDrain = false
     var passes: [Result<[TimedText], any Error>] = []
     var heard: [Int] = []
     var pinned: [LanguageSelection] = []
@@ -118,7 +119,7 @@ final class SubtitleRig: @unchecked Sendable {
     return LiveSubtitler(
       .init(
         drain: { self.drain() },
-        drainMine: { self.with { $0.queuedMine.isEmpty ? [] : $0.queuedMine.removeFirst() } },
+        drainMine: { self.drainMine() },
         loadRecognizer: { try self.load() },
         translate: { try await self.translate($0, from: $1, to: $2) },
         discard: { source, target in
@@ -165,6 +166,13 @@ final class SubtitleRig: @unchecked Sendable {
         state.starts += 1
       }
       return try state.passes.isEmpty ? [] : state.passes.removeFirst().get()
+    }
+  }
+
+  private func drainMine() -> [MeetingRun] {
+    with { state in
+      if state.dictateOnMineDrain { state.starts += 1 }
+      return state.queuedMine.isEmpty ? [] : state.queuedMine.removeFirst()
     }
   }
 
@@ -822,6 +830,47 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.tick()
     #expect(rig.pendings == [true, false])
     #expect(rig.with { $0.heard } == [48_000])
+    await rig.stop(run)
+  }
+
+  @Test func aDictationStartedJustBeforeMyDrainDiscardsMyAudio() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.sayMine("Dictated.")
+    rig.with { $0.dictateOnMineDrain = true }
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    #expect(rig.lines.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func turningItOffHidesTheFooterMyLineRaised() async {
+    let rig = SubtitleRig()
+    rig.with {
+      $0.answers = [.status(.supported)]
+      $0.detections = ["ru"]
+    }
+    let subtitler = rig.subtitler(SubtitleRig.toGerman, showsMine: true)
+    let run = await rig.start(subtitler)
+    rig.sayMine(long)
+    await rig.tick()
+    #expect(rig.footers == [true])
+    await subtitler.showMine(false)
+    await rig.tick()
+    #expect(rig.footers == [true, false])
+    await rig.stop(run)
+  }
+
+  @Test func myShortLineFollowsMyLastDetectedLanguageNotTheOtherSides() async {
+    let rig = SubtitleRig()
+    rig.with { $0.detections = ["ru", "pl"] }
+    let detecting = SubtitleChoice(source: .detect, target: SubtitleLanguage(identifier: "de"))
+    let run = await rig.start(rig.subtitler(detecting, showsMine: true))
+    rig.say(long)
+    rig.sayMine("Short.")
+    await rig.tick()
+    #expect(rig.with { $0.translated }.first == "ru>de \(long)")
+    #expect(rig.with { $0.translated }.last != "ru>de Short.")
     await rig.stop(run)
   }
 

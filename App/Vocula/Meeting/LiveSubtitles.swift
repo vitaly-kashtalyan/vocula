@@ -167,10 +167,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     return await offer(for: choice)
   }
 
-  func showMine(_ on: Bool) async {
+  @discardableResult
+  func showMine(_ on: Bool) -> Task<Void, Never> {
     showsMine = on
     store([Keys.mine: on])
-    await subtitler?.showMine(on)
+    let subtitler = subtitler
+    return Task { await subtitler?.showMine(on) }
   }
 
   private func offer(for choice: SubtitleChoice) async -> SubtitlePair? {

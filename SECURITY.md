@@ -21,7 +21,8 @@ can read. Please do not open a public issue for anything in the list below.
   started, keep recording after *Stop Meeting*, an automatic stop, sleep or
   quit, or transmit audio or a transcript at all.
 - Subtitle text reaching the disk, the diagnostic log or the network, or *Live
-  Subtitles (Beta)* subtitling your microphone.
+  Subtitles (Beta)* subtitling your microphone while *Show My Speech* is off, or
+  showing anything you say during a dictation.
 - Forging a licence, or making the verifier accept one it should not.
 - Code execution through a model download, a build script, or a workflow here.
 

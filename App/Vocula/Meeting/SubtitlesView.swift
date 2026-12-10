@@ -96,7 +96,7 @@ struct SubtitlesView: View {
   static func attributedLine(_ line: SubtitleLine) -> AttributedString {
     let text = AttributedString(line.text)
     guard line.mine else { return text }
-    var label = AttributedString(String(localized: MenuCopy.meetingSpeakerMe))
+    var label = AttributedString(MenuCopy.meetingSpeakerLabel(.me) + ":")
     label.foregroundColor = Theme.textSecondary
     return label + AttributedString(" ") + text
   }
@@ -193,7 +193,7 @@ private struct SubtitlesFooter: View {
   private var mine: Binding<Bool> {
     Binding(
       get: { subtitles.showsMine },
-      set: { on in Task { await subtitles.showMine(on) } })
+      set: { subtitles.showMine($0) })
   }
 
   private var target: Binding<SubtitleLanguage?> {

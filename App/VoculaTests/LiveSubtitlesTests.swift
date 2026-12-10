@@ -424,14 +424,14 @@ struct LiveSubtitlesTests {
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
     let subtitles = rig.subtitles()
-    await subtitles.showMine(true)
+    await subtitles.showMine(true).value
     subtitles.recordingEdge(.recordingStarted)
     await rig.listen()
     rig.probe.sayMine("Mine.")
     await rig.tick()
     #expect(subtitles.lines.map(\.text) == ["Mine."])
     #expect(subtitles.lines.map(\.mine) == [true])
-    await subtitles.showMine(false)
+    await subtitles.showMine(false).value
     rig.probe.with { $0.queuedMine.append([sound(1.5)]) }
     await rig.tick()
     #expect(rig.probe.with { $0.queuedMine }.isEmpty)
@@ -468,7 +468,7 @@ struct LiveSubtitlesTests {
     defer { rig.cleanUp() }
     let subtitles = rig.subtitles()
     #expect(!subtitles.showsMine)
-    await subtitles.showMine(true)
+    await subtitles.showMine(true).value
     #expect(subtitles.showsMine)
     #expect(rig.defaults.object(forKey: mineKey) as? Bool == true)
     #expect(rig.subtitles().showsMine)
@@ -478,16 +478,22 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     let subtitles = rig.subtitles(isSecondCopy: true)
-    await subtitles.showMine(true)
+    await subtitles.showMine(true).value
     #expect(subtitles.showsMine)
     #expect(rig.defaults.object(forKey: mineKey) == nil)
   }
 
+  @Test func tickingMySpeechShowsAtOnce() {
+    let subtitles = Rig().subtitles()
+    subtitles.showMine(true)
+    #expect(subtitles.showsMine)
+  }
+
   @Test func myLineStartsWithTheMeLabelInTheSecondaryColour() {
-    let me = String(localized: MenuCopy.meetingSpeakerMe)
+    let me = MenuCopy.meetingSpeakerLabel(.me)
     let mine = SubtitlesView.attributedLine(
       SubtitleLine(id: 0, text: "Hello.", marker: nil, mine: true))
-    #expect(String(mine.characters) == "\(me) Hello.")
+    #expect(String(mine.characters) == "\(me): Hello.")
     #expect(mine.runs.first?.foregroundColor == Theme.textSecondary)
     #expect(mine.runs.last?.foregroundColor == nil)
     let theirs = SubtitlesView.attributedLine(SubtitleLine(id: 0, text: "Hello.", marker: nil))

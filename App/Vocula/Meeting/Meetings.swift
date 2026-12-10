@@ -72,22 +72,18 @@ final class Meetings {
         return nil
       }
       listener.begin(meeting: meeting)
-      let makeSystemAudio = dependencies.makeSystemAudio
-      dependencies.makeSystemAudio = { [listener] in
-        let source = makeSystemAudio()
-        if let tap = source as? any SubtitleListenerSource {
-          listener.set(tap, for: meeting, mine: false)
+      let register: @Sendable (any MeetingTrackSource, Bool) -> any MeetingTrackSource = {
+        [listener] source, mine in
+        if let heard = source as? any SubtitleListenerSource {
+          listener.set(heard, for: meeting, mine: mine)
         }
         return source
       }
-      let makeMicrophone = dependencies.makeMicrophone
-      dependencies.makeMicrophone = { [listener] onEnded in
-        let source = makeMicrophone(onEnded)
-        if let microphone = source as? any SubtitleListenerSource {
-          listener.set(microphone, for: meeting, mine: true)
-        }
-        return source
-      }
+      let (makeSystemAudio, makeMicrophone) = (
+        dependencies.makeSystemAudio, dependencies.makeMicrophone
+      )
+      dependencies.makeSystemAudio = { register(makeSystemAudio(), false) }
+      dependencies.makeMicrophone = { register(makeMicrophone($0), true) }
       dependencies.publish = { [weak self] in await self?.apply($0, of: meeting) }
       dependencies.ended = { [weak self] in await self?.ended(meeting) }
       status.clearTranscriptionOutcome()

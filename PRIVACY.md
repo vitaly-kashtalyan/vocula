@@ -134,8 +134,9 @@ kept, under which key, and how to play, save and delete them.
 Meeting (Beta)* — a recording also shows, in a floating *Subtitles* panel, what
 the other side says while they say it, and — only while *Show My Speech* is
 ticked in the panel's footer, which it is not at first — what you say into the
-microphone the meeting records, each such line starting with *Me*; what you
-dictate meanwhile is not shown. Both are recognised on this Mac by a Parakeet
+microphone the meeting records, each such line starting with *Me*, whether or
+not you are muted in the call, since Vocula hears the microphone, not the call
+app; what you dictate meanwhile is not shown. Both are recognised on this Mac by a Parakeet
 model that
 subtitles load for themselves while they run, and translated on this Mac by
 Apple's Translation framework into a language macOS has installed, or not at
@@ -401,7 +402,8 @@ advertising:
   and full-screen app and carries macOS's flag asking that its contents not be
   shared with other apps, but whether Zoom, Meet or anything else sharing your
   screen shows it anyway has not been measured. Until it is, assume the people
-  you share your screen with can read it.
+  you share your screen with can read it — your own lines too, while *Show My
+  Speech* is ticked.
 - **What you dictate into.** Once text is inserted it belongs to the receiving
   application and whatever that application does with it.
 
