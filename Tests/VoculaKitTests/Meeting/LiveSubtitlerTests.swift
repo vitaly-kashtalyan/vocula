@@ -869,8 +869,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.say(long)
     rig.sayMine("Short.")
     await rig.tick()
-    #expect(rig.with { $0.translated }.first == "ru>de \(long)")
-    #expect(rig.with { $0.translated }.last != "ru>de Short.")
+    #expect(rig.with { $0.translated } == ["ru>de \(long)", "en>de Short."])
     await rig.stop(run)
   }
 

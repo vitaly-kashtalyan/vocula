@@ -77,6 +77,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private(set) var targets: [NamedSubtitleLanguage] = []
   private(set) var textSize = SubtitleTextSize.standard
   private(set) var showsMine = false
+  private var showing: Task<Void, Never>?
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
@@ -171,8 +172,13 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func showMine(_ on: Bool) -> Task<Void, Never> {
     showsMine = on
     store([Keys.mine: on])
-    let subtitler = subtitler
-    return Task { await subtitler?.showMine(on) }
+    let (subtitler, previous) = (subtitler, showing)
+    let next = Task {
+      await previous?.value
+      await subtitler?.showMine(on)
+    }
+    showing = next
+    return next
   }
 
   private func offer(for choice: SubtitleChoice) async -> SubtitlePair? {

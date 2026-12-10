@@ -78,7 +78,7 @@ extension MenuCopy {
   static let meetingSpeakerMe = LocalizedStringResource(
     "meeting.speaker.me", defaultValue: "Me",
     comment:
-      "Label of the user's own lines: what the microphone heard. Shown in a meeting transcript (the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat) and at the start of the user's own lines in the Subtitles panel, inside the subtitle text; one short word."
+      "Label of the user's own lines: what the microphone heard. Shown in a meeting transcript (the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat) and at the start of the user's own lines in the Subtitles panel, inside the subtitle text and followed by a colon the app adds; one short word."
   )
 
   static let meetingSpeakerOthers = LocalizedStringResource(
