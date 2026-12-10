@@ -81,7 +81,7 @@ struct SubtitlesView: View {
 
   private func row(_ line: SubtitleLine, newest: Bool) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(Self.text(of: line))
+      Text(Self.attributedLine(line))
         .foregroundStyle(newest ? Theme.accentText : Theme.textPrimary)
       if let marker = line.marker {
         Self.marker(marker)
@@ -93,7 +93,7 @@ struct SubtitlesView: View {
     .accessibilityElement(children: .combine)
   }
 
-  static func text(of line: SubtitleLine) -> AttributedString {
+  static func attributedLine(_ line: SubtitleLine) -> AttributedString {
     let text = AttributedString(line.text)
     guard line.mine else { return text }
     var label = AttributedString(String(localized: MenuCopy.meetingSpeakerMe))

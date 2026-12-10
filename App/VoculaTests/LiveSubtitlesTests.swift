@@ -485,11 +485,12 @@ struct LiveSubtitlesTests {
 
   @Test func myLineStartsWithTheMeLabelInTheSecondaryColour() {
     let me = String(localized: MenuCopy.meetingSpeakerMe)
-    let mine = SubtitlesView.text(of: SubtitleLine(id: 0, text: "Hello.", marker: nil, mine: true))
+    let mine = SubtitlesView.attributedLine(
+      SubtitleLine(id: 0, text: "Hello.", marker: nil, mine: true))
     #expect(String(mine.characters) == "\(me) Hello.")
     #expect(mine.runs.first?.foregroundColor == Theme.textSecondary)
     #expect(mine.runs.last?.foregroundColor == nil)
-    let theirs = SubtitlesView.text(of: SubtitleLine(id: 0, text: "Hello.", marker: nil))
+    let theirs = SubtitlesView.attributedLine(SubtitleLine(id: 0, text: "Hello.", marker: nil))
     #expect(theirs == AttributedString("Hello."))
   }
 
