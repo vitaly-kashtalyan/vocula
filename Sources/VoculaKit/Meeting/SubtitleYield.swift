@@ -4,6 +4,7 @@ public struct SubtitleYield: Equatable, Sendable {
   public static let tail: UInt64 = HostTime.nanos(3)
   public static let bound: UInt64 = HostTime.adding(DictationSpans.cap, tail)
 
+  public private(set) var starts = 0
   private var lifts: [Int: UInt64] = [:]
 
   public init() {}
@@ -12,6 +13,7 @@ public struct SubtitleYield: Equatable, Sendable {
     lifts = lifts.filter { $0.value > now }
     switch signal {
     case .start(let session):
+      starts += 1
       lifts[session] = HostTime.adding(now, Self.bound)
     case .stop(let session, _):
       guard let lift = lifts[session] else { return }

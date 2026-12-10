@@ -238,25 +238,9 @@ import Testing
         #expect(panel == next.panelOpen, "\(path)")
         #expect(!next.panelOpen || next.switchOn, "\(path)")
         #expect(running == (next.recording && next.switchOn), "\(path)")
-        #expect(running == next.wantsSignals, "\(path)")
         walk(next, running: running, path: path)
       }
     }
     walk(SubtitleLifecycle(switchOn: switchOn), running: false, path: [])
-  }
-
-  @Test func signalsOnlyWhileRunning() {
-    var life = SubtitleLifecycle(switchOn: true)
-    #expect(!life.wantsSignals)
-    _ = life.handle(.recordingStarted)
-    #expect(life.wantsSignals)
-    _ = life.handle(.recordingEnded)
-    #expect(!life.wantsSignals)
-    var off = recording(switchOn: false)
-    #expect(!off.wantsSignals)
-    _ = off.handle(.switchSet(true))
-    #expect(off.wantsSignals)
-    _ = off.handle(.panelClosed)
-    #expect(!off.wantsSignals)
   }
 }

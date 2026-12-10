@@ -7,7 +7,8 @@ protocol SubtitleMeetingHooks: AnyObject {
   func recordingEdge(_ event: SubtitleLifecycle.Event)
   func warningsChanged(_ warnings: [MeetingWarning])
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>)
-  func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun])
+  func listenerReady(
+    call: @escaping @Sendable () -> [MeetingRun], mine: @escaping @Sendable () -> [MeetingRun])
 }
 
 final class SubtitleListenerBox: Sendable {

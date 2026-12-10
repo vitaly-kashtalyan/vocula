@@ -28,18 +28,29 @@ private func median(_ durations: [Duration]) -> Double {
 private final class ContentionRig: @unchecked Sendable {
   private static let chunk = Duration.milliseconds(300)
 
+  private struct Feed {
+    var fed = 0
+    var drained = ContinuousClock.now
+  }
+
   private let voices: [Int16]
   private let lock = NSLock()
-  private var fed = 0
-  private var drained = ContinuousClock.now
+  private var call = Feed()
+  private var mine = Feed()
   private var drains = 0
   private var yield = SubtitleYield()
   private var yielding = true
   private var passes = 0
+  private var minePasses = 0
+  private var mineDrainedLast = false
 
   init(voices: [Int16]) { self.voices = voices }
 
   var completedPasses: Int { lock.withLock { passes } }
+
+  var completedMinePasses: Int { lock.withLock { minePasses } }
+
+  var dictationStarts: Int { lock.withLock { yielding ? yield.starts : 0 } }
 
   var drainCount: Int { lock.withLock { drains } }
 
@@ -53,32 +64,48 @@ private final class ContentionRig: @unchecked Sendable {
     lock.withLock { yield.apply(signal, at: DispatchTime.now().uptimeNanoseconds) }
   }
 
-  func passed() { lock.withLock { passes += 1 } }
+  func passed() {
+    lock.withLock {
+      if mineDrainedLast { minePasses += 1 } else { passes += 1 }
+    }
+  }
 
   func drain() -> [MeetingRun] {
     lock.withLock {
       drains += 1
-      let due = Int((ContinuousClock.now - drained) / Self.chunk)
-      drained += Self.chunk * due
-      return (0..<due).map { _ in nextChunk() }
+      mineDrainedLast = false
+      return due(&call)
     }
   }
 
-  private func nextChunk() -> MeetingRun {
+  func drainMine() -> [MeetingRun] {
+    lock.withLock {
+      mineDrainedLast = true
+      return due(&mine)
+    }
+  }
+
+  private func due(_ feed: inout Feed) -> [MeetingRun] {
+    let due = Int((ContinuousClock.now - feed.drained) / Self.chunk)
+    feed.drained += Self.chunk * due
+    return (0..<due).map { _ in nextChunk(&feed) }
+  }
+
+  private func nextChunk(_ feed: inout Feed) -> MeetingRun {
     let count = Int(Double(MeetingRecording.sampleRate) * (Self.chunk / .seconds(1)))
-    let samples = (0..<count).map { voices[(fed + $0) % voices.count] }
-    defer { fed += count }
-    return MeetingRun(start: UInt64(fed) * MeetingRun.nanosPerSample, samples: samples)
+    let samples = (0..<count).map { voices[(feed.fed + $0) % voices.count] }
+    defer { feed.fed += count }
+    return MeetingRun(start: UInt64(feed.fed) * MeetingRun.nanosPerSample, samples: samples)
   }
 }
 
-private struct CountedRecognizer: MeetingRecognizing {
+struct CountedRecognizer: MeetingRecognizing {
   let recognizer: ParakeetMeetingRecognizer
-  let rig: ContentionRig
+  let passed: @Sendable () -> Void
 
   func recognize(_ samples: [Float], languages: LanguageSelection) async throws -> [TimedText] {
     let words = try await recognizer.recognize(samples, languages: languages)
-    rig.passed()
+    passed()
     return words
   }
 }
@@ -98,7 +125,31 @@ struct SubtitleContentionTests {
   private static let idle = Duration.seconds(4)
   private static let after = Duration.seconds(4)
 
-  @Test("Dictation's transcription takes no longer while subtitles run on a second Parakeet")
+  private static func subtitler(
+    _ rig: ContentionRig, _ recognizer: CountedRecognizer, showsMine: Bool
+  ) -> LiveSubtitler {
+    LiveSubtitler(
+      LiveSubtitler.Dependencies(
+        drain: { rig.drain() },
+        drainMine: { rig.drainMine() },
+        loadRecognizer: { recognizer },
+        translate: { text, _, _ in text },
+        discard: { _, _ in },
+        status: { _, _ in .installed },
+        detect: { _ in nil },
+        dictationActive: { rig.dictationActive },
+        dictationStarts: { rig.dictationStarts },
+        languages: [SubtitleLanguages.english],
+        sleep: { try await Task.sleep(for: $0) },
+        publish: { _ in },
+        log: { nil }),
+      choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),
+      showsMine: showsMine)
+  }
+
+  @Test(
+    "Dictation's transcription takes no longer while both subtitle streams run on a second Parakeet"
+  )
   func dictationIsNotSlowedBySubtitles() async throws {
     let phrase = try fixture("en-phrase")
     let hold = Duration.seconds(Double(phrase.count) / Double(MeetingRecording.sampleRate))
@@ -106,21 +157,8 @@ struct SubtitleContentionTests {
     let engine = ParakeetEngine(modelDirectory: modelDirectory)
     let recognizer = CountedRecognizer(
       recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: modelDirectory),
-      rig: rig)
-    let subtitler = LiveSubtitler(
-      LiveSubtitler.Dependencies(
-        drain: { rig.drain() },
-        loadRecognizer: { recognizer },
-        translate: { text, _, _ in text },
-        discard: { _, _ in },
-        status: { _, _ in .installed },
-        detect: { _ in nil },
-        dictationActive: { rig.dictationActive },
-        languages: [SubtitleLanguages.english],
-        sleep: { try await Task.sleep(for: $0) },
-        publish: { _ in },
-        log: { nil }),
-      choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil))
+      passed: { rig.passed() })
+    let subtitler = Self.subtitler(rig, recognizer, showsMine: true)
     var session = 0
 
     func dictate(_ subtitles: Subtitles) async throws -> Duration {
@@ -163,7 +201,7 @@ struct SubtitleContentionTests {
     let c = median(measured[.unyielding] ?? [])
     print(
       "dictation median over \(Self.rounds) rounds: alone \(a) ms,"
-        + " beside subtitles \(b) ms (\(passes) passes),"
+        + " beside subtitles \(b) ms (\(passes) passes of the call, \(rig.completedMinePasses) of mine),"
         + " beside subtitles without the yield \(c) ms")
     #expect(passes >= 20)
     #expect(b <= a * 1.05)

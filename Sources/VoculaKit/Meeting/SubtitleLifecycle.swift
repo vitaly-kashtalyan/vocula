@@ -25,8 +25,6 @@ public struct SubtitleLifecycle: Equatable, Sendable {
     self.panelOpen = panelOpen
   }
 
-  public var wantsSignals: Bool { recording && switchOn }
-
   public mutating func handle(_ event: Event) -> [Effect] {
     switch event {
     case .switchSet(let on):

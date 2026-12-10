@@ -13,18 +13,20 @@ private let meetingInputCallback: AURenderCallback = { refCon, flags, timeStamp,
   }
 }
 
-final class MeetingMicrophone: MeetingTrackSource, @unchecked Sendable {
+final class MeetingMicrophone: MeetingTrackSource, SubtitleListenerSource, @unchecked Sendable {
   final class Capture: @unchecked Sendable {
     let buffer: TrackBuffer
+    let listener: TrackBuffer
     private let list: UnsafeMutableAudioBufferListPointer
     private let samples: UnsafeMutablePointer<Float>
     private let maximumFrames: UInt32
 
     init?(channels: Int, maximumFrames: UInt32, rate: Double) {
-      guard channels > 0, maximumFrames > 0, let buffer = TrackBuffer(rate: rate) else {
-        return nil
-      }
+      guard channels > 0, maximumFrames > 0, let buffer = TrackBuffer(rate: rate),
+        let listener = TrackBuffer(rate: rate)
+      else { return nil }
       self.buffer = buffer
+      self.listener = listener
       self.maximumFrames = maximumFrames
       let frames = Int(maximumFrames)
       samples = .allocate(capacity: channels * frames)
@@ -51,7 +53,9 @@ final class MeetingMicrophone: MeetingTrackSource, @unchecked Sendable {
       guard frames <= maximumFrames else { return kAudio_ParamError }
       let status = render(list.unsafeMutablePointer)
       guard status == noErr else { return status }
-      buffer.write(UnsafeBufferPointer(start: samples, count: Int(frames)), hostNanos: hostNanos)
+      let written = UnsafeBufferPointer(start: samples, count: Int(frames))
+      buffer.write(written, hostNanos: hostNanos)
+      listener.write(written, hostNanos: hostNanos)
       return noErr
     }
   }
@@ -145,6 +149,7 @@ final class MeetingMicrophone: MeetingTrackSource, @unchecked Sendable {
   private let queue = DispatchQueue(label: "vocula.meeting.microphone", qos: .userInitiated)
   private var stopped = false
   private var buffer: TrackBuffer?
+  private var listener: TrackPair?
   private var held = Held()
 
   init(
@@ -177,6 +182,7 @@ final class MeetingMicrophone: MeetingTrackSource, @unchecked Sendable {
     let kept = lock.withLock {
       guard !stopped else { return false }
       buffer = input.capture.buffer
+      listener = TrackPair(buffer: input.capture.listener)
       held = Held(
         input: input,
         monitor: AudioDeviceMonitor(device: device, openedRate: format.rate, diagnose: nil) {
@@ -215,6 +221,10 @@ final class MeetingMicrophone: MeetingTrackSource, @unchecked Sendable {
     let drained = resampler.drain(held)
     if isLast { lock.withLock { buffer = nil } }
     return drained
+  }
+
+  func drainListener() -> TrackDrain {
+    lock.withLock { listener }?.drain() ?? TrackDrain()
   }
 
   var callbacks: Int { lock.withLock { buffer }?.callbacks ?? 0 }

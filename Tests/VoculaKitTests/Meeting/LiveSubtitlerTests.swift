@@ -24,9 +24,13 @@ final class SubtitleRig: @unchecked Sendable {
 
   struct State {
     var queued: [[MeetingRun]] = []
+    var queuedMine: [[MeetingRun]] = []
+    var starts = 0
+    var peaks: [Float] = []
     var drains = 0
     var dictating = false
     var dictateOnPass = false
+    var dictateOnMineDrain = false
     var passes: [Result<[TimedText], any Error>] = []
     var heard: [Int] = []
     var pinned: [LanguageSelection] = []
@@ -95,6 +99,13 @@ final class SubtitleRig: @unchecked Sendable {
     }
   }
 
+  func sayMine(_ text: String) {
+    with {
+      $0.queuedMine.append([sound(1), sound(0.5, level: 0)])
+      $0.passes.append(.success([said(text, ending: 0.9)]))
+    }
+  }
+
   func fail(code: Int = -50) {
     with {
       $0.queued.append([sound(1.5)])
@@ -102,12 +113,13 @@ final class SubtitleRig: @unchecked Sendable {
     }
   }
 
-  func subtitler(_ choice: SubtitleChoice = english) -> LiveSubtitler {
+  func subtitler(_ choice: SubtitleChoice = english, showsMine: Bool = false) -> LiveSubtitler {
     let ticks = ticks
     let timers = timers
     return LiveSubtitler(
       .init(
         drain: { self.drain() },
+        drainMine: { self.drainMine() },
         loadRecognizer: { try self.load() },
         translate: { try await self.translate($0, from: $1, to: $2) },
         discard: { source, target in
@@ -116,11 +128,12 @@ final class SubtitleRig: @unchecked Sendable {
         status: { _, _ in await self.status() },
         detect: { _ in self.with { $0.detections.isEmpty ? nil : $0.detections.removeFirst() } },
         dictationActive: { self.with { $0.dictating } },
+        dictationStarts: { self.with { $0.starts } },
         languages: Self.languages,
         sleep: { try await ($0 == .milliseconds(300) ? ticks : timers).sleep(for: $0) },
         publish: { update in self.with { $0.updates.append(update) } },
         log: { [log] in self.with { $0.logging } ? log : nil }),
-      choice: choice)
+      choice: choice, showsMine: showsMine)
   }
 
   func start(_ subtitler: LiveSubtitler) async -> Task<Void, Never> {
@@ -147,8 +160,19 @@ final class SubtitleRig: @unchecked Sendable {
     try with { state in
       state.heard.append(samples.count)
       state.pinned.append(languages)
-      if state.dictateOnPass { state.dictating = true }
+      state.peaks.append(PCMSamples.peak(samples))
+      if state.dictateOnPass {
+        state.dictating = true
+        state.starts += 1
+      }
       return try state.passes.isEmpty ? [] : state.passes.removeFirst().get()
+    }
+  }
+
+  private func drainMine() -> [MeetingRun] {
+    with { state in
+      if state.dictateOnMineDrain { state.starts += 1 }
+      return state.queuedMine.isEmpty ? [] : state.queuedMine.removeFirst()
     }
   }
 
@@ -632,6 +656,235 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(rig.lines.map(\.marker) == [.couldNotTranslate, .couldNotTranslate])
     #expect(rig.with { $0.discarded } == ["en>de", "en>de"])
     #expect(rig.failures == ["step=recognize code=-50", "step=translate code=-42"])
+    await rig.stop(run)
+  }
+}
+
+@Suite(.timeLimit(.minutes(1))) struct MySpeechSubtitlerTests {
+  private let long = "This line is long enough to be classified."
+
+  @Test func myAudioIsDiscardedWhileTheCheckboxIsOff() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.sayMine("Mine.")
+    await rig.tick()
+    #expect(rig.with { $0.queuedMine }.isEmpty)
+    #expect(rig.with { $0.heard }.isEmpty)
+    #expect(rig.lines.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func myBacklogIsDiscardedAfterLoad() async {
+    let rig = SubtitleRig()
+    rig.with { $0.queuedMine.append([sound(1.5)]) }
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    await rig.tick()
+    #expect(rig.with { $0.queuedMine }.isEmpty)
+    #expect(rig.with { $0.heard }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func theFirstTickAfterTurningItOnIsDiscarded() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler()
+    let run = await rig.start(subtitler)
+    await subtitler.showMine(true)
+    rig.with { $0.queuedMine.append([sound(1.5)]) }
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    rig.sayMine("Now.")
+    await rig.tick()
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "Now.", marker: nil, mine: true)])
+    await rig.stop(run)
+  }
+
+  @Test func theOtherSideIsHeardFirstAndIdsAreShared() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.say("Theirs.")
+    rig.sayMine("Mine.")
+    await rig.tick()
+    #expect(
+      rig.lines == [
+        SubtitleLine(id: 0, text: "Theirs.", marker: nil),
+        SubtitleLine(id: 1, text: "Mine.", marker: nil, mine: true),
+      ])
+    await rig.stop(run)
+  }
+
+  @Test func myLineIsTranslatedFromItsDetectedLanguageWhateverSpeechIsSetTo() async {
+    let rig = SubtitleRig()
+    rig.with { $0.detections = ["ru"] }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman, showsMine: true))
+    rig.sayMine(long)
+    await rig.tick()
+    #expect(rig.with { $0.translated } == ["ru>de \(long)"])
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "de:\(long)", marker: nil, mine: true)])
+    await rig.stop(run)
+  }
+
+  @Test func myAudioIsNotBoosted() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with { $0.queuedMine.append([sound(1.5, level: 400)]) }
+    await rig.tick()
+    #expect(rig.with { $0.peaks } == [MeetingRun.value(400)])
+    await rig.stop(run)
+  }
+
+  @Test func myAudioBelowItsFloorRunsNoPass() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with { $0.queuedMine.append([sound(1.5, level: 300)]) }
+    await rig.tick()
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func myAudioIsDiscardedWhileADictationLastsAndOneTickAfter() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with {
+      $0.dictating = true
+      $0.starts = 1
+    }
+    for _ in 0..<3 {
+      rig.with { $0.queuedMine.append([sound(1.5)]) }
+      await rig.tick()
+    }
+    rig.with {
+      $0.dictating = false
+      $0.queuedMine.append([sound(1.5)])
+    }
+    await rig.tick()
+    #expect(rig.with { $0.queuedMine }.isEmpty)
+    #expect(rig.with { $0.heard }.isEmpty)
+    rig.sayMine("After.")
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["After."])
+    await rig.stop(run)
+  }
+
+  @Test func aDictationStartedAndCancelledBetweenTicksDiscardsMyAudio() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with {
+      $0.queuedMine.append([sound(1.5)])
+      $0.starts = 1
+    }
+    await rig.tick()
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    rig.sayMine("After.")
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["After."])
+    await rig.stop(run)
+  }
+
+  @Test func aDictationStartedDuringTheOtherSidesCommitDiscardsMyAudio() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.say("Theirs.")
+    rig.with {
+      $0.queuedMine.append([sound(1.5)])
+      $0.dictateOnPass = true
+    }
+    await rig.tick()
+    rig.with {
+      $0.dictating = false
+      $0.dictateOnPass = false
+    }
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["Theirs."])
+    #expect(rig.with { $0.heard } == [24_000])
+    #expect(rig.with { $0.queuedMine }.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func pendingShowsWhileEitherSideHasUnfinishedText() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with {
+      $0.queued.append([sound(3)])
+      $0.passes.append(.success([said("there", ending: 2.9)]))
+    }
+    rig.sayMine("Mine.")
+    await rig.tick()
+    #expect(rig.lines.map(\.text) == ["Mine."])
+    #expect(rig.pendings == [true])
+    await rig.stop(run)
+  }
+
+  @Test func turningItOffClearsMyPending() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler(showsMine: true)
+    let run = await rig.start(subtitler)
+    rig.with {
+      $0.queuedMine.append([sound(3)])
+      $0.passes.append(.success([said("half", ending: 2.9)]))
+    }
+    await rig.tick()
+    #expect(rig.pendings == [true])
+    await subtitler.showMine(false)
+    await rig.tick()
+    #expect(rig.pendings == [true, false])
+    #expect(rig.with { $0.heard } == [48_000])
+    await rig.stop(run)
+  }
+
+  @Test func aDictationStartedJustBeforeMyDrainDiscardsMyAudio() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.sayMine("Dictated.")
+    rig.with { $0.dictateOnMineDrain = true }
+    await rig.tick()
+    #expect(rig.with { $0.heard }.isEmpty)
+    #expect(rig.lines.isEmpty)
+    await rig.stop(run)
+  }
+
+  @Test func turningItOffHidesTheFooterMyLineRaised() async {
+    let rig = SubtitleRig()
+    rig.with {
+      $0.answers = [.status(.supported)]
+      $0.detections = ["ru"]
+    }
+    let subtitler = rig.subtitler(SubtitleRig.toGerman, showsMine: true)
+    let run = await rig.start(subtitler)
+    rig.sayMine(long)
+    await rig.tick()
+    #expect(rig.footers == [true])
+    await subtitler.showMine(false)
+    await rig.tick()
+    #expect(rig.footers == [true, false])
+    await rig.stop(run)
+  }
+
+  @Test func myShortLineFollowsMyLastDetectedLanguageNotTheOtherSides() async {
+    let rig = SubtitleRig()
+    rig.with { $0.detections = ["ru", "pl"] }
+    let detecting = SubtitleChoice(source: .detect, target: SubtitleLanguage(identifier: "de"))
+    let run = await rig.start(rig.subtitler(detecting, showsMine: true))
+    rig.say(long)
+    rig.sayMine("Short.")
+    await rig.tick()
+    #expect(rig.with { $0.translated } == ["ru>de \(long)", "en>de Short."])
+    await rig.stop(run)
+  }
+
+  @Test func theFooterShowsWhileEitherSidesLatestLineNeedsALanguage() async {
+    let rig = SubtitleRig()
+    rig.with {
+      $0.answers = [.status(.supported), .status(.installed)]
+      $0.detections = ["ru"]
+    }
+    let run = await rig.start(rig.subtitler(SubtitleRig.toGerman, showsMine: true))
+    rig.say("Theirs.")
+    rig.sayMine(long)
+    await rig.tick()
+    #expect(rig.lines.map(\.marker) == [.notDownloaded, nil])
+    #expect(rig.footers == [true, true])
     await rig.stop(run)
   }
 }

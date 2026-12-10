@@ -132,21 +132,27 @@ kept, under which key, and how to play, save and delete them.
 
 **With *Live Subtitles (Beta)* on** — a switch in Vocula's menu, below *Record
 Meeting (Beta)* — a recording also shows, in a floating *Subtitles* panel, what
-the other side says while they say it. Only the sound other apps play is used,
-never your microphone. It is recognised on this Mac by a Parakeet model that
-subtitles load for themselves while they run, and translated on this Mac by
-Apple's Translation framework into a language macOS has installed, or not at
-all. The text is held in memory only — the last 500 lines, until subtitles start
-again or Vocula quits — and is never written to disk, to the meeting or to the
-diagnostic log; the recording and its transcript are the same with subtitles or
-without. So that subtitles can be switched on in the middle of a call, every
-recording, subtitles on or off, keeps a second buffer of the sound other apps
-play in memory, which only subtitles read. The panel floats over every Space and
-over full-screen apps; it carries macOS's flag asking that other apps not be
-shown its contents, but whether a screen share honours that has not been
-measured (see the last section). Closing the panel while a meeting records turns
-subtitles off, for later meetings too; the switch, the two languages and where
-the panel sits are remembered in Vocula's settings.
+the other side says while they say it, and — only while *Show My Speech* is
+ticked in the panel's footer, which it is not at first — what you say into the
+microphone the meeting records, each such line starting with *Me*, whether or
+not you are muted in the call, since Vocula hears the microphone, not the call
+app; nothing you say is shown from the sentence under way when a dictation
+starts until about three seconds after it ends. Both are recognised on this Mac
+by a Parakeet model that subtitles load for themselves while they run, and
+translated on this Mac by Apple's Translation framework into a language macOS
+has installed, or not at all. The text is held in memory only — the last 500
+lines, until subtitles start again or Vocula quits — and is never written to
+disk, to the meeting or to the diagnostic log; the recording and its transcript
+are the same with subtitles or without. So that subtitles can be switched on in
+the middle of a call, every recording, subtitles on or off, keeps in memory a
+second buffer of the sound other apps play and another of the microphone's,
+which only subtitles read. The panel floats over every Space and over
+full-screen apps; it carries macOS's flag asking that other apps not be shown
+its contents, but whether a screen share honours that has not been measured
+(see the last section). Closing the panel while a meeting records turns
+subtitles off, for later meetings too; the switch, the two languages, the text
+size, *Show My Speech* and where the panel sits are remembered in Vocula's
+settings.
 
 ## Putting the text in place
 
@@ -398,7 +404,8 @@ advertising:
   and full-screen app and carries macOS's flag asking that its contents not be
   shared with other apps, but whether Zoom, Meet or anything else sharing your
   screen shows it anyway has not been measured. Until it is, assume the people
-  you share your screen with can read it.
+  you share your screen with can read it — your own lines too, while *Show My
+  Speech* is ticked.
 - **What you dictate into.** Once text is inserted it belongs to the receiving
   application and whatever that application does with it.
 
@@ -419,9 +426,10 @@ the files they open nothing.
 Settings and permissions are remembered elsewhere, and deleting the app does not
 clear them: `defaults delete app.vocula.mac` removes your languages, key
 bindings, microphone order, appearance, the *Live Subtitles (Beta)* switch with
-its two languages, and where the Subtitles panel sits, and `tccutil reset Microphone
-app.vocula.mac`, `tccutil reset Accessibility app.vocula.mac` and `tccutil reset
-AudioCapture app.vocula.mac` withdraw the three permissions — quit Vocula
+its two languages, text size and *Show My Speech*, and where the Subtitles
+panel sits, and `tccutil reset Microphone app.vocula.mac`, `tccutil reset
+Accessibility app.vocula.mac` and `tccutil reset AudioCapture app.vocula.mac`
+withdraw the three permissions — quit Vocula
 first: a reset under a running copy can stall the Mac's keyboard. If you built
 the app yourself, `./scripts/uninstall-local.sh` does all of this and reports
 what it found. A login-item registration is the one thing no script can reach —

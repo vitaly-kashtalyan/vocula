@@ -2,21 +2,24 @@ import Foundation
 
 struct SubtitleAudio: Sendable {
   static let capSeconds = 14.0
+  static let mineFloorPeak: Float = 0.01
 
   private static let floorSeconds = 1.0
-  private static let floorPeak: Float = 0.001
 
+  private let floorPeak: Float
   private(set) var samples: [Float] = []
 
-  init() {}
+  init(floorPeak: Float = 0.001) {
+    self.floorPeak = floorPeak
+  }
 
   var duration: Double { Double(samples.count) / Double(MeetingRecording.sampleRate) }
 
   var peak: Float { PCMSamples.peak(samples) }
 
-  var canRecognise: Bool { duration >= Self.floorSeconds && peak >= Self.floorPeak }
+  var canRecognise: Bool { duration >= Self.floorSeconds && peak >= floorPeak }
 
-  var isInaudible: Bool { duration >= Self.floorSeconds && peak < Self.floorPeak }
+  var isInaudible: Bool { duration >= Self.floorSeconds && peak < floorPeak }
 
   mutating func append(_ runs: [MeetingRun]) {
     for run in runs {

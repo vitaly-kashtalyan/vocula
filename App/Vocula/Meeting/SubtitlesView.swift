@@ -81,7 +81,7 @@ struct SubtitlesView: View {
 
   private func row(_ line: SubtitleLine, newest: Bool) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(verbatim: line.text)
+      Text(Self.attributedLine(line))
         .foregroundStyle(newest ? Theme.accentText : Theme.textPrimary)
       if let marker = line.marker {
         Self.marker(marker)
@@ -91,6 +91,14 @@ struct SubtitlesView: View {
     }
     .fixedSize(horizontal: false, vertical: true)
     .accessibilityElement(children: .combine)
+  }
+
+  static func attributedLine(_ line: SubtitleLine) -> AttributedString {
+    let text = AttributedString(line.text)
+    guard line.mine else { return text }
+    var label = AttributedString(MenuCopy.meetingSpeakerLabel(.me) + ":")
+    label.foregroundColor = Theme.textSecondary
+    return label + AttributedString(" ") + text
   }
 
   @ViewBuilder
@@ -138,6 +146,12 @@ private struct SubtitlesFooter: View {
       .help(Text(MenuCopy.subtitlesTargetLabel))
       .accessibilityIdentifier("subtitles.target")
       .accessibilityLabel(Text(MenuCopy.subtitlesTargetLabel))
+      Toggle(isOn: mine) {
+        Text(MenuCopy.subtitlesMine).lineLimit(1)
+      }
+      .toggleStyle(.checkbox)
+      .help(Text(MenuCopy.subtitlesMine))
+      .accessibilityIdentifier("subtitles.mine")
       Spacer(minLength: 8)
       Button {
         subtitles.resize(larger: false)
@@ -174,6 +188,12 @@ private struct SubtitlesFooter: View {
     Binding(
       get: { subtitles.choice.source },
       set: { pick(SubtitleChoice(source: $0, target: subtitles.choice.target)) })
+  }
+
+  private var mine: Binding<Bool> {
+    Binding(
+      get: { subtitles.showsMine },
+      set: { subtitles.showMine($0) })
   }
 
   private var target: Binding<SubtitleLanguage?> {

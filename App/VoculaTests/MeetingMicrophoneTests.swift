@@ -33,6 +33,7 @@ private func fill(_ list: UnsafeMutablePointer<AudioBufferList>, channel: Int, _
     #expect(chosen.value == 0)
     #expect(mic.callbacks == 0)
     #expect(mic.drain().runs.isEmpty)
+    #expect(mic.drainListener().runs.isEmpty)
   }
 
   @Test func aStartAfterStopThrowsAtOnce() async {
@@ -91,6 +92,20 @@ private func fill(_ list: UnsafeMutablePointer<AudioBufferList>, channel: Int, _
     let runs = capture.buffer.drain { samples, _ in Array(samples) }.runs
     #expect(runs.map(\.samples) == [ramp.map(MeetingRun.sample)])
     #expect(runs.map(\.start) == [1_000_000_000])
+  }
+
+  @Test func theSubtitlesHearTheMicrophoneThroughTheirOwnBuffer() throws {
+    let capture = try #require(
+      MeetingMicrophone.Capture(channels: 1, maximumFrames: 512, rate: 16_000))
+    let ramp = (0..<256).map { Float($0) / 1000 }
+    _ = capture.deliver(frames: 256, hostNanos: 1_000_000_000) { list in
+      fill(list, channel: 0, ramp)
+      return noErr
+    }
+    let recorded = capture.buffer.drain { samples, _ in Array(samples) }.runs
+    let listened = capture.listener.drain { samples, _ in Array(samples) }.runs
+    #expect(recorded.map(\.samples) == [ramp.map(MeetingRun.sample)])
+    #expect(listened == recorded)
   }
 
   @Test func aCaptureNeedsAChannelAndARateTheBufferTakes() {

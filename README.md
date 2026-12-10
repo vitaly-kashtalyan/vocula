@@ -81,8 +81,8 @@ Nothing you say. Ever.
 
 | What | Where it happens |
 | --- | --- |
-| Audio capture | This Mac. The microphone opens on the record key and closes on release — except while you record a meeting, when it stays open until the meeting stops and records everything it hears, anything you dictate meanwhile included; the sound other apps play is recorded too, both kept on disk, AES-GCM encrypted, beside the encrypted transcript Vocula makes of them on this Mac after the meeting, until you delete the meeting. Every recording also keeps the other apps' sound in a second buffer in memory, which only *Live Subtitles (Beta)* read. |
-| Speech detection and transcription | This Mac — detection on the CPU; transcription on the Neural Engine with Parakeet, or the GPU with Whisper. A recorded meeting's call is also split into its speakers here, through Core ML. With *Live Subtitles (Beta)* on, the other side of a recorded call is also recognised while it is said, on the Neural Engine with a Parakeet of its own; the text stays in memory and is never written down. |
+| Audio capture | This Mac. The microphone opens on the record key and closes on release — except while you record a meeting, when it stays open until the meeting stops and records everything it hears, anything you dictate meanwhile included; the sound other apps play is recorded too, both kept on disk, AES-GCM encrypted, beside the encrypted transcript Vocula makes of them on this Mac after the meeting, until you delete the meeting. Every recording also keeps the other apps' sound and the microphone's in a second buffer each, in memory, which only *Live Subtitles (Beta)* read. |
+| Speech detection and transcription | This Mac — detection on the CPU; transcription on the Neural Engine with Parakeet, or the GPU with Whisper. A recorded meeting's call is also split into its speakers here, through Core ML. With *Live Subtitles (Beta)* on, the other side of a recorded call — and your side, with *Show My Speech* ticked — is also recognised while it is said, on the Neural Engine with a Parakeet of its own; the text stays in memory and is never written down. |
 | Subtitle translation | This Mac, through Apple's Translation framework, between languages installed on this Mac. One that is not, picked or already chosen when the panel opens, lets macOS offer to download it from Apple. |
 | Clean-up, if you switch it on | This Mac, on the GPU. The model sees the transcript and nothing else. |
 | Dictation history | This Mac, AES-GCM encrypted, one file per day, kept a year. The key is in your login keychain. |
@@ -144,9 +144,10 @@ levels the meeting already measures for its 15-minute stop, so nothing new is
 read or stored. No offer acts by itself: nothing records until you choose
 *Record*, and an offer to stop leaves the meeting recording until you choose
 *Stop Recording*. While *Live Subtitles (Beta)* is ticked in the menu, a
-recording also shows the other side in a floating panel:
-recognised while they speak by a Parakeet loaded for subtitles alone — never
-your microphone — translated on this Mac by Apple's Translation framework into a
+recording also shows the other side in a floating panel, and you too while
+*Show My Speech* is ticked in its footer, which it is not at first: recognised
+while spoken by a Parakeet loaded for subtitles alone, from the sound the
+meeting records, translated on this Mac by Apple's Translation framework into a
 language already installed, kept in memory (the last 500 lines) and never
 written to disk or to the diagnostic log. A subtitled meeting that starts while
 Parakeet is missing downloads it (555 MB) from the same GitHub releases, which
@@ -220,11 +221,12 @@ silent recording, a refusal and a dead microphone all cost nothing.
   copy of the recognition model in memory for as long as it runs, and while it
   splits a call into speakers up to about 0.8 GB more for a meeting of an hour
   (measured: 0.65 GB at 30 minutes, 0.77 GB at an hour); a meeting over two
-  hours is not split. Every recording also holds a second buffer of the other
-  apps' sound for subtitles, on or off: two 30-second halves at the rate that
-  sound arrives, about 11.5 MB at 48 kHz and up to about 92 MB at 384 kHz —
-  computed, not measured; while subtitles run they hold a Parakeet of their own
-  in memory, which has not been measured. Playing a recording holds it decrypted in memory, about
+  hours is not split. Every recording also holds two more buffers for
+  subtitles, on or off, one of the other apps' sound and one of the
+  microphone's: each two 30-second halves at the rate its sound arrives, about
+  11.5 MB at 48 kHz and up to about 92 MB at 384 kHz — computed, not measured;
+  while subtitles run they hold a Parakeet of their own in memory, which has
+  not been measured. Playing a recording holds it decrypted in memory, about
   230 MB per hour of meeting while it is put together and about 115 MB while it
   plays; saving one holds about 230 MB per hour while it is written — computed
   from the format, not measured.
@@ -286,8 +288,8 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2037 tests: 1483 from `swift test` (the sum of the totals it prints, one per test
-target), 521 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
+2065 tests: 1501 from `swift test` (the sum of the totals it prints, one per test
+target), 531 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
 suite against a translated interface, which is the run that catches layout. Three of
 the 33 check English copy and skip whenever a language is set, so a run without
@@ -400,32 +402,44 @@ Stated here rather than discovered later.
   elsewhere. This version still cannot transcribe a meeting again, and a
   meeting transcribed by a version that deleted its audio has none to play. A
   Bluetooth headset's or an iPhone's microphone is never recorded in a meeting:
-  when dictation uses one, the meeting records other apps alone.
-- **Live Subtitles (Beta) is a beta, and subtitles only the other side.** Ticked
-  in the menu below *Record Meeting (Beta)*, it opens a floating *Subtitles*
-  panel while a meeting records, showing what other apps play — never your
-  microphone — recognised by a Parakeet Ultra of its own (never Whisper, whatever
-  dictation uses, so only Parakeet's 25 languages) and translated by Apple's
-  Translation framework into a language macOS has installed; a line it cannot
-  translate is shown as said, with a note saying why. *Speech* tells the
+  when dictation uses one, the meeting records other apps alone, and *Show My
+  Speech* shows nothing.
+- **Live Subtitles (Beta) is a beta.** Ticked in the menu below *Record Meeting
+  (Beta)*, it opens a floating *Subtitles* panel while a meeting records, showing
+  what other apps play — and, while *Show My Speech* is ticked in its footer (it
+  is not at first), what you say into the meeting's microphone, each such line
+  starting with *Me* — recognised by a Parakeet Ultra of its own (never Whisper,
+  whatever dictation uses, so only Parakeet's 25 languages) and translated by
+  Apple's Translation framework into a language macOS has installed; a line it
+  cannot translate is shown as said, with a note saying why. *Speech* tells the
   translator what is spoken — English unless you pick another — and never steers
   recognition; *Detect Automatically* never detects Estonian, Latvian,
   Lithuanian, Maltese or Slovenian, and gives a sentence under 30 characters the
-  last language it detected. A new choice applies from the next line; earlier
-  lines are never translated again. A line ends where a meeting's transcript
-  would end a sentence, so an abbreviation such as "Dr." can split one. While you
-  dictate, subtitles pause, and only the last 14 seconds before they resume are
-  subtitled; a dictation already held when subtitles start is not waited for.
-  The panel floats over every Space and full-screen app; whether a screen share
-  shows it is not measured. It cannot be reached from the keyboard — the mouse
-  and VoiceOver only — and VoiceOver hears each of its status lines once a run,
-  never the subtitles. The text stays in memory, the last 500 lines, and is never
-  saved. Closing the panel while a meeting records turns the switch off, for
-  later meetings too; the switch, the languages and where the panel sits are
-  remembered. A Parakeet that will not load says so in the panel and is not
-  deleted. Once subtitles have installed Parakeet, dictation may run it while its
-  own model is not ready, and a dictation that finds it unreadable deletes the
-  copy subtitles use.
+  last language it detected. Your own lines are always detected automatically,
+  whatever *Speech* says, so yours in one of those five languages are not
+  translated correctly. A new choice applies from the next line; earlier lines
+  are never translated again. A line ends where a meeting's transcript would end
+  a sentence, so an abbreviation such as "Dr." can split one. While you dictate,
+  subtitles pause, and only the last 14 seconds of the other side before they
+  resume are subtitled; of yours, nothing is shown from the sentence under way
+  when a dictation starts until about three seconds after it ends, or just after
+  you cancel it. The panel floats over every Space and full-screen app; whether
+  a screen share shows it is not measured. It cannot be reached from the
+  keyboard — the mouse and VoiceOver only — and VoiceOver hears each of its
+  status lines once a run, never the subtitles. The text stays in memory, the
+  last 500 lines, and is never saved. Closing the panel while a meeting records
+  turns the switch off, for later meetings too; the switch, the languages, the
+  text size, *Show My Speech* and where the panel sits are remembered. A
+  Parakeet that will not load says so in the panel and is not deleted. Once
+  subtitles have installed Parakeet, dictation may run it while its own model is
+  not ready, and a dictation that finds it unreadable deletes the copy subtitles
+  use. Your lines are not cleared of echo: on speakers the microphone also hears
+  the other side, whose words can then appear a second time as yours — the
+  meeting's transcript leaves such repeats out, the panel does not — and speech
+  of yours too quiet to reach 1% of the microphone's full scale is not shown
+  live, though it is recorded and transcribed. While *Show My Speech* is ticked,
+  the other side's lines can come a little later — about a tenth of a second,
+  measured — as one model recognises both in turn.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.

@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Foundation
 import Observation
+import SwiftUI
 import Synchronization
 import Testing
 
@@ -11,6 +12,7 @@ import Testing
 private let enabledKey = "meeting.subtitles.enabled"
 private let sourceKey = "meeting.subtitles.source"
 private let targetKey = "meeting.subtitles.target"
+private let mineKey = "meeting.subtitles.mine"
 
 private func sound(_ seconds: Double, level: Int16 = 3_000) -> MeetingRun {
   MeetingRun(start: 0, samples: Array(repeating: level, count: Int((seconds * 16_000).rounded())))
@@ -24,8 +26,10 @@ private func until(_ condition: () -> Bool) async {
 private final class Probe: @unchecked Sendable {
   struct State {
     var queued: [[MeetingRun]] = []
+    var queuedMine: [[MeetingRun]] = []
     var drains = 0
     var words: [[TimedText]] = []
+    var passes = 0
     var loads = 0
     var alive = 0
     var mostAlive = 0
@@ -56,6 +60,17 @@ private final class Probe: @unchecked Sendable {
       $0.drains += 1
       return $0.queued.isEmpty ? [] : $0.queued.removeFirst()
     }
+  }
+
+  func sayMine(_ text: String) {
+    with {
+      $0.queuedMine.append([sound(1), sound(0.5, level: 0)])
+      $0.words.append([TimedText(start: 0.5, end: 0.9, text: text)])
+    }
+  }
+
+  func drainMine() -> [MeetingRun] {
+    with { $0.queuedMine.isEmpty ? [] : $0.queuedMine.removeFirst() }
   }
 
   func load() async -> any MeetingRecognizing {
@@ -109,7 +124,10 @@ private final class FakeRecognizer: MeetingRecognizing, @unchecked Sendable {
   deinit { probe.with { $0.alive -= 1 } }
 
   func recognize(_ samples: [Float], languages: LanguageSelection) async throws -> [TimedText] {
-    probe.with { $0.words.isEmpty ? [] : $0.words.removeFirst() }
+    probe.with {
+      $0.passes += 1
+      return $0.words.isEmpty ? [] : $0.words.removeFirst()
+    }
   }
 }
 
@@ -190,7 +208,7 @@ private final class Rig {
   func subtitles(isSecondCopy: Bool = false) -> LiveSubtitles {
     let subtitles = LiveSubtitles(environment(isSecondCopy: isSecondCopy))
     let probe = probe
-    subtitles.listenerReady { probe.drain() }
+    subtitles.listenerReady(call: { probe.drain() }, mine: { probe.drainMine() })
     return subtitles
   }
 
@@ -249,14 +267,14 @@ struct LiveSubtitlesTests {
     #expect(keys.map { UserDefaults.standard.object(forKey: $0) as? NSObject } == before)
   }
 
-  @Test func nothingIsSubscribedWithTheSwitchOnAndNoRecording() {
+  @Test func onlyDictationIsFollowedWithTheSwitchOnAndNoRecording() {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
     let subtitles = rig.subtitles()
     subtitles.pipelineStarted(rig.fanout)
     #expect(subtitles.switchOn)
-    #expect(rig.fanout.subscriberCount == 0)
+    #expect(rig.fanout.subscriberCount == 1)
     #expect(rig.shown == 0)
     #expect(subtitles.run == nil)
     #expect(!subtitles.running)
@@ -269,7 +287,6 @@ struct LiveSubtitlesTests {
     subtitles.pipelineStarted(rig.fanout)
     subtitles.recordingEdge(.recordingStarted)
     #expect(rig.shown == 0)
-    #expect(rig.fanout.subscriberCount == 0)
     subtitles.setSwitch(true)
     #expect(rig.shown == 1)
     #expect(subtitles.running)
@@ -314,7 +331,7 @@ struct LiveSubtitlesTests {
     #expect(!subtitles.running)
     await subtitles.run?.value
     #expect(rig.probe.with { $0.recognizer } == nil)
-    #expect(rig.fanout.subscriberCount == 0)
+    #expect(rig.fanout.subscriberCount == 1)
     #expect(rig.hidden == 0)
   }
 
@@ -378,8 +395,109 @@ struct LiveSubtitlesTests {
     await rig.tick()
     #expect(rig.probe.with { $0.drains } == drains)
     await rig.stop(subtitles)
-    #expect(rig.fanout.subscriberCount == 1)
+    #expect(rig.fanout.subscriberCount == 2)
     _ = recorder
+  }
+
+  @Test func aDictationHeldBeforeTheRecordingIsYieldedTo() async throws {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    let subtitles = rig.subtitles()
+    subtitles.pipelineStarted(rig.fanout)
+    try #require(rig.fanout.subscriberCount == 1)
+    rig.fanout.emit(.start(session: 1))
+    await until { subtitles.yieldsToDictation }
+    subtitles.recordingEdge(.recordingStarted)
+    #expect(subtitles.yieldsToDictation)
+    await rig.untilSleeping()
+    #expect(rig.probe.with { $0.loads } == 0)
+    rig.fanout.emit(.cancel(session: 1, reason: .escape))
+    await until { !subtitles.yieldsToDictation }
+    await rig.listen()
+    #expect(rig.probe.with { $0.loads } == 1)
+    await rig.stop(subtitles)
+  }
+
+  @Test func myLinesReachThePanelOnlyWhileTheCheckboxIsOn() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    let subtitles = rig.subtitles()
+    await subtitles.showMine(true).value
+    subtitles.recordingEdge(.recordingStarted)
+    await rig.listen()
+    rig.probe.sayMine("Mine.")
+    await rig.tick()
+    #expect(subtitles.lines.map(\.text) == ["Mine."])
+    #expect(subtitles.lines.map(\.mine) == [true])
+    await subtitles.showMine(false).value
+    rig.probe.with { $0.queuedMine.append([sound(1.5)]) }
+    await rig.tick()
+    #expect(rig.probe.with { $0.queuedMine }.isEmpty)
+    #expect(rig.probe.with { $0.passes } == 1)
+    #expect(subtitles.lines.count == 1)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aDictationStartedAndCancelledDiscardsMySpeech() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.defaults.set(true, forKey: mineKey)
+    let subtitles = rig.subtitles()
+    subtitles.pipelineStarted(rig.fanout)
+    subtitles.recordingEdge(.recordingStarted)
+    await rig.listen()
+    rig.probe.with { $0.queuedMine.append([sound(1.5)]) }
+    rig.fanout.emit(.start(session: 1))
+    await until { subtitles.yieldsToDictation }
+    rig.fanout.emit(.cancel(session: 1, reason: .escape))
+    await until { !subtitles.yieldsToDictation }
+    await rig.tick()
+    await rig.tick()
+    #expect(rig.probe.with { $0.passes } == 0)
+    rig.probe.sayMine("After.")
+    await rig.tick()
+    #expect(subtitles.lines.map(\.text) == ["After."])
+    await rig.stop(subtitles)
+  }
+
+  @Test func showingMySpeechIsOffByDefaultAndRemembered() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles()
+    #expect(!subtitles.showsMine)
+    await subtitles.showMine(true).value
+    #expect(subtitles.showsMine)
+    #expect(rig.defaults.object(forKey: mineKey) as? Bool == true)
+    #expect(rig.subtitles().showsMine)
+  }
+
+  @Test func aSecondCopyKeepsMySpeechInMemoryOnly() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles(isSecondCopy: true)
+    await subtitles.showMine(true).value
+    #expect(subtitles.showsMine)
+    #expect(rig.defaults.object(forKey: mineKey) == nil)
+  }
+
+  @Test func tickingMySpeechShowsAtOnce() {
+    let subtitles = Rig().subtitles()
+    subtitles.showMine(true)
+    #expect(subtitles.showsMine)
+  }
+
+  @Test func myLineStartsWithTheMeLabelInTheSecondaryColour() {
+    let me = MenuCopy.meetingSpeakerLabel(.me)
+    let mine = SubtitlesView.attributedLine(
+      SubtitleLine(id: 0, text: "Hello.", marker: nil, mine: true))
+    #expect(String(mine.characters) == "\(me): Hello.")
+    #expect(mine.runs.first?.foregroundColor == Theme.textSecondary)
+    #expect(mine.runs.last?.foregroundColor == nil)
+    let theirs = SubtitlesView.attributedLine(SubtitleLine(id: 0, text: "Hello.", marker: nil))
+    #expect(theirs == AttributedString("Hello."))
   }
 
   @Test func aNewPipelineLiftsTheYield() async {
@@ -423,7 +541,7 @@ struct LiveSubtitlesTests {
     environment.translate = { _, _, _ in throw NSError(domain: NSCocoaErrorDomain, code: 4) }
     let subtitles = LiveSubtitles(environment)
     let probe = rig.probe
-    subtitles.listenerReady { probe.drain() }
+    subtitles.listenerReady(call: { probe.drain() }, mine: { [] })
     subtitles.recordingEdge(.recordingStarted)
     await rig.untilSleeping()
     rig.logs = true

@@ -10562,7 +10562,7 @@
       }
     },
     "meeting.speaker.me" : {
-      "comment" : "Label of the user's own lines in a meeting transcript: what the microphone heard. Shown in the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat; one short word.",
+      "comment" : "Label of the user's own lines: what the microphone heard. Shown in a meeting transcript (the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat) and at the start of the user's own lines in the Subtitles panel, inside the subtitle text and followed by a colon the app adds; one short word.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -15242,7 +15242,7 @@
       }
     },
     "menu.item.liveSubtitles" : {
-      "comment" : "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, while a meeting records, a floating panel shows what the other people on the call say as text, translated if the user chose a language. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
+      "comment" : "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, while a meeting records, a floating panel shows what the other people on the call say as text, and what the user says if they tick Show My Speech in the panel, translated if the user chose a language. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -23402,7 +23402,7 @@
       }
     },
     "subtitles.empty" : {
-      "comment" : "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call, not the user's microphone. A long translation wraps.",
+      "comment" : "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call; the user's own speech appears only once they tick Show My Speech. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -23641,6 +23641,66 @@
         }
       }
     },
+    "subtitles.mine" : {
+      "comment" : "Checkbox in the footer of the Subtitles panel. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Meine Worte anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show My Speech"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar lo que digo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Afficher ce que je dis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostra ciò che dico"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pokazuj moje wypowiedzi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar minha fala"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показывать мою речь"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показувати моє мовлення"
+          }
+        }
+      }
+    },
     "subtitles.newLines" : {
       "comment" : "Button that appears over the bottom of the Subtitles panel's text once the user scrolls up to read older lines while new ones keep arriving: clicking it scrolls to the newest line and keeps following new ones. Drawn on one line in a small capsule beside a downward arrow: a long translation is cut off when the panel is narrow, so keep it to a word or two.",
       "extractionState" : "extracted_with_value",
@@ -23702,7 +23762,7 @@
       }
     },
     "subtitles.panel.title" : {
-      "comment" : "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two.",
+      "comment" : "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, and what the user says if they tick Show My Speech, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -23822,7 +23882,7 @@
       }
     },
     "subtitles.source.detect" : {
-      "comment" : "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word.",
+      "comment" : "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -24362,7 +24422,7 @@
       }
     },
     "subtitles.target.none" : {
-      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow.",
+      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {

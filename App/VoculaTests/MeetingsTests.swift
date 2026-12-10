@@ -1367,6 +1367,7 @@ private final class SpyHooks: SubtitleMeetingHooks {
   var handed: [StreamFanout<DictationSignal>] = []
   var onEvent: (SubtitleLifecycle.Event) -> Void = { _ in }
   private var drain: (@Sendable () -> [MeetingRun])?
+  private var drainMine: (@Sendable () -> [MeetingRun])?
 
   func recordingEdge(_ event: SubtitleLifecycle.Event) {
     events.append(event)
@@ -1377,9 +1378,16 @@ private final class SpyHooks: SubtitleMeetingHooks {
 
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) { handed.append(signals) }
 
-  func listenerReady(_ drain: @escaping @Sendable () -> [MeetingRun]) { self.drain = drain }
+  func listenerReady(
+    call: @escaping @Sendable () -> [MeetingRun], mine: @escaping @Sendable () -> [MeetingRun]
+  ) {
+    drain = call
+    drainMine = mine
+  }
 
   func drained() -> [MeetingRun]? { drain?() }
+
+  func drainedMine() -> [MeetingRun]? { drainMine?() }
 }
 
 @MainActor
@@ -1479,6 +1487,29 @@ struct MeetingSubtitleHookTests {
     #expect(rig.system.listenerDrains == 1)
     #expect(rig.mic.listenerDrains == 0)
     await finishes(rig.meetings.toggle())
+  }
+
+  @Test func myListenerIsReadFromTheMicrophone() async throws {
+    let hooks = SpyHooks()
+    let rig = Rig(hooks: hooks)
+    try await rig.record()
+    #expect(hooks.drainedMine() == StubTrack.heard)
+    #expect(rig.mic.listenerDrains == 1)
+    #expect(rig.system.listenerDrains == 0)
+    await finishes(rig.meetings.toggle())
+    #expect(hooks.drainedMine() == [])
+  }
+
+  @Test func aReopenedMicrophoneReplacesTheOldOne() {
+    let box = SubtitleListenerBox()
+    let (first, second) = (StubTrack(), StubTrack())
+    box.begin(meeting: 1)
+    box.set(first, for: 1)
+    box.set(second, for: 1)
+    box.set(StubTrack(), for: 2)
+    #expect(box.drain() == StubTrack.heard)
+    #expect(first.listenerDrains == 0)
+    #expect(second.listenerDrains == 1)
   }
 
   @Test func aDrainBeforeTheTapExistsIsEmpty() async {

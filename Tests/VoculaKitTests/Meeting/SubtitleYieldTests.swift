@@ -57,6 +57,18 @@ import Testing
     #expect(!yield.isActive(at: 12 * s))
   }
 
+  @Test func everyStartIsCountedEvenOnceCancelledOrTornDown() {
+    var yield = SubtitleYield()
+    #expect(yield.starts == 0)
+    yield.apply(.start(session: 1), at: 10 * s)
+    yield.apply(.cancel(session: 1, reason: .escape), at: 10 * s + 100 * ms)
+    yield.apply(.stop(session: 2, reason: .releasedHold), at: 11 * s)
+    yield.apply(.start(session: 3), at: 12 * s)
+    yield.pipelineEnded()
+    #expect(yield.starts == 2)
+    #expect(!yield.isActive(at: 12 * s))
+  }
+
   @Test func aStaleStopIsIgnored() {
     var yield = SubtitleYield()
     yield.apply(.stop(session: 1, reason: .releasedHold), at: 10 * s)
