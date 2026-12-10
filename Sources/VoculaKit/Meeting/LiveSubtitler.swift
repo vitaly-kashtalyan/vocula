@@ -8,11 +8,13 @@ public struct SubtitleLine: Equatable, Sendable, Identifiable {
   public let id: Int
   public let text: String
   public let marker: SubtitleMarker?
+  public let mine: Bool
 
-  public init(id: Int, text: String, marker: SubtitleMarker?) {
+  public init(id: Int, text: String, marker: SubtitleMarker?, mine: Bool = false) {
     self.id = id
     self.text = text
     self.marker = marker
+    self.mine = mine
   }
 }
 
@@ -26,6 +28,7 @@ public enum SubtitleUpdate: Equatable, Sendable {
 public actor LiveSubtitler {
   public struct Dependencies: Sendable {
     public var drain: @Sendable () -> [MeetingRun]
+    public var drainMine: @Sendable () -> [MeetingRun]
     public var loadRecognizer: @Sendable () async throws -> any MeetingRecognizing
     public var translate:
       @Sendable (String, SubtitleLanguage, SubtitleLanguage) async throws -> String
@@ -33,6 +36,7 @@ public actor LiveSubtitler {
     public var status: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?
     public var detect: @Sendable (String) -> String?
     public var dictationActive: @Sendable () async -> Bool
+    public var dictationStarts: @Sendable () async -> Int
     public var languages: [SubtitleLanguage]
     public var sleep: @Sendable (Duration) async throws -> Void
     public var publish: @Sendable (SubtitleUpdate) async -> Void
@@ -40,6 +44,7 @@ public actor LiveSubtitler {
 
     public init(
       drain: @escaping @Sendable () -> [MeetingRun],
+      drainMine: @escaping @Sendable () -> [MeetingRun],
       loadRecognizer: @escaping @Sendable () async throws -> any MeetingRecognizing,
       translate:
         @escaping @Sendable (String, SubtitleLanguage, SubtitleLanguage) async throws -> String,
@@ -48,18 +53,21 @@ public actor LiveSubtitler {
         @escaping @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?,
       detect: @escaping @Sendable (String) -> String?,
       dictationActive: @escaping @Sendable () async -> Bool,
+      dictationStarts: @escaping @Sendable () async -> Int,
       languages: [SubtitleLanguage],
       sleep: @escaping @Sendable (Duration) async throws -> Void,
       publish: @escaping @Sendable (SubtitleUpdate) async -> Void,
       log: @escaping @Sendable () async -> DiagnosticLog?
     ) {
       self.drain = drain
+      self.drainMine = drainMine
       self.loadRecognizer = loadRecognizer
       self.translate = translate
       self.discard = discard
       self.status = status
       self.detect = detect
       self.dictationActive = dictationActive
+      self.dictationStarts = dictationStarts
       self.languages = languages
       self.sleep = sleep
       self.publish = publish
@@ -70,23 +78,51 @@ public actor LiveSubtitler {
   private static let cadence: Duration = .milliseconds(300)
   private static let translationBound: Duration = .seconds(3)
 
+  private struct Stream {
+    var audio: SubtitleAudio
+    var pending = false
+    var lastDetected: String?
+    var needsLanguage = false
+  }
+
+  private struct Streams {
+    var call = Stream(audio: SubtitleAudio())
+    var mine = Stream(audio: SubtitleAudio(floorPeak: SubtitleAudio.mineFloorPeak))
+
+    subscript(mine isMine: Bool) -> Stream {
+      get { isMine ? mine : call }
+      set { if isMine { mine = newValue } else { call = newValue } }
+    }
+
+    var pending: Bool { call.pending || mine.pending }
+    var needsLanguage: Bool { call.needsLanguage || mine.needsLanguage }
+  }
+
   private let deps: Dependencies
   private var choice: SubtitleChoice
-  private var audio = SubtitleAudio()
+  private var showsMine: Bool
+  private var streams = Streams()
+  private var mineHeld = false
+  private var startsSeen = 0
   private var failures = SubtitleFailures()
   private var status: SubtitleStatus?
   private var pending = false
   private var nextLine = 0
-  private var lastDetected: String?
   private var lastStatus: [SubtitlePair: SubtitleAvailability] = [:]
 
-  public init(_ dependencies: Dependencies, choice: SubtitleChoice) {
+  public init(_ dependencies: Dependencies, choice: SubtitleChoice, showsMine: Bool) {
     deps = dependencies
     self.choice = choice
+    self.showsMine = showsMine
   }
 
   public func choose(_ choice: SubtitleChoice) {
     self.choice = choice
+  }
+
+  public func showMine(_ on: Bool) {
+    if on, !showsMine { mineHeld = true }
+    showsMine = on
   }
 
   public func run() async {
@@ -100,16 +136,41 @@ public actor LiveSubtitler {
     }
     guard await yielded() else { return }
     _ = deps.drain()
+    _ = deps.drainMine()
+    startsSeen = await deps.dictationStarts()
     while !Task.isCancelled {
       do { try await deps.sleep(Self.cadence) } catch { return }
-      guard !(await deps.dictationActive()) else { continue }
-      audio.append(deps.drain())
-      if audio.isInaudible {
-        audio.empty()
-        await setPending(false)
-      } else if audio.canRecognise {
-        await pass(recognizer)
+      if !(await deps.dictationActive()) {
+        streams.call.audio.append(deps.drain())
+        await advance(recognizer, mine: false)
       }
+      await listenToMine(recognizer)
+    }
+  }
+
+  private func listenToMine(_ recognizer: any MeetingRecognizing) async {
+    let starts = await deps.dictationStarts()
+    let active = await deps.dictationActive()
+    let interrupted = !showsMine || active || starts != startsSeen
+    let runs = deps.drainMine()
+    let held = mineHeld
+    startsSeen = starts
+    mineHeld = interrupted
+    guard !interrupted, !held else {
+      streams.mine.audio.empty()
+      await setPending(false, mine: true)
+      return
+    }
+    streams.mine.audio.append(runs)
+    await advance(recognizer, mine: true)
+  }
+
+  private func advance(_ recognizer: any MeetingRecognizing, mine: Bool) async {
+    if streams[mine: mine].audio.isInaudible {
+      streams[mine: mine].audio.empty()
+      await setPending(false, mine: mine)
+    } else if streams[mine: mine].audio.canRecognise {
+      await pass(recognizer, mine: mine)
     }
   }
 
@@ -120,48 +181,50 @@ public actor LiveSubtitler {
     return !Task.isCancelled
   }
 
-  private func pass(_ recognizer: any MeetingRecognizing) async {
-    let boosted = audio.boosted()
+  private func pass(_ recognizer: any MeetingRecognizing, mine: Bool) async {
+    let audio = streams[mine: mine].audio
+    let samples = mine ? audio.samples : audio.boosted()
     let words: [TimedText]
-    do { words = try await recognizer.recognize(boosted, languages: .default) } catch {
+    do { words = try await recognizer.recognize(samples, languages: .default) } catch {
       guard !Task.isCancelled else { return }
-      audio.empty()
+      streams[mine: mine].audio.empty()
       failures.passFailed()
       await failed(.recognize, code: SubtitleFailures.code(of: error))
-      await setPending(false)
+      await setPending(false, mine: mine)
       if failures.cannotRecognise { await show(.cannotRecognise) }
       return
     }
     failures.passSucceeded()
     await show(nil)
     let cut = SubtitleCut(
-      words: words, duration: audio.duration, quietTail: SubtitleAudio.quietTail(boosted))
-    audio.drop(seconds: cut.dropSeconds)
-    if let text = cut.committed { await commit(text) }
-    await setPending(cut.pending)
+      words: words, duration: audio.duration, quietTail: SubtitleAudio.quietTail(samples))
+    streams[mine: mine].audio.drop(seconds: cut.dropSeconds)
+    if let text = cut.committed { await commit(text, mine: mine) }
+    await setPending(cut.pending, mine: mine)
   }
 
-  private func commit(_ text: String) async {
-    guard await yielded(), let (shown, marker) = await rendered(text, choice: choice) else {
-      return
-    }
-    let line = SubtitleLine(id: nextLine, text: shown, marker: marker)
+  private func commit(_ text: String, mine: Bool) async {
+    guard await yielded() else { return }
+    let choice = mine ? SubtitleChoice(source: .detect, target: choice.target) : choice
+    guard let (shown, marker) = await rendered(text, choice: choice, mine: mine) else { return }
+    let line = SubtitleLine(id: nextLine, text: shown, marker: marker, mine: mine)
     nextLine += 1
     await deps.publish(.line(line))
   }
 
-  private func rendered(_ text: String, choice: SubtitleChoice) async
+  private func rendered(_ text: String, choice: SubtitleChoice, mine: Bool) async
     -> (String, SubtitleMarker?)?
   {
     let source = SubtitleLanguages.effectiveSource(
-      choice.source, detected: detected(text, for: choice.source), among: deps.languages)
+      choice.source, detected: detected(text, for: choice.source, mine: mine),
+      among: deps.languages)
     guard let target = choice.target, target != source else {
-      await deps.publish(.needsTranslationLanguage(false))
+      await needsLanguage(false, mine: mine)
       return (text, nil)
     }
     let pair = SubtitlePair(source: source, target: target)
     let status = await availability(of: pair)
-    await deps.publish(.needsTranslationLanguage(status == .supported))
+    await needsLanguage(status == .supported, mine: mine)
     guard let status else { return (text, .couldNotTranslate) }
     switch status {
     case .installed: return await translation(of: text, pair)
@@ -170,10 +233,11 @@ public actor LiveSubtitler {
     }
   }
 
-  private func detected(_ text: String, for source: SubtitleSourceChoice) -> String? {
+  private func detected(_ text: String, for source: SubtitleSourceChoice, mine: Bool) -> String? {
     guard source == .detect else { return nil }
-    let code = SubtitleLanguages.detected(deps.detect(text), length: text.count, last: lastDetected)
-    lastDetected = code
+    let code = SubtitleLanguages.detected(
+      deps.detect(text), length: text.count, last: streams[mine: mine].lastDetected)
+    streams[mine: mine].lastDetected = code
     return code
   }
 
@@ -210,10 +274,16 @@ public actor LiveSubtitler {
     return (text, .couldNotTranslate)
   }
 
-  private func setPending(_ pending: Bool) async {
-    guard pending != self.pending else { return }
-    self.pending = pending
-    await deps.publish(.pending(pending))
+  private func setPending(_ pending: Bool, mine: Bool) async {
+    streams[mine: mine].pending = pending
+    guard streams.pending != self.pending else { return }
+    self.pending = streams.pending
+    await deps.publish(.pending(self.pending))
+  }
+
+  private func needsLanguage(_ needs: Bool, mine: Bool) async {
+    streams[mine: mine].needsLanguage = needs
+    await deps.publish(.needsTranslationLanguage(streams.needsLanguage))
   }
 
   private func show(_ status: SubtitleStatus?) async {

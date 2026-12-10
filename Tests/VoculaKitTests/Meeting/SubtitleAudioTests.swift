@@ -84,6 +84,16 @@ import Testing
     #expect(!audio.canRecognise)
   }
 
+  @Test func myFloorIsAboveRoomNoise() {
+    var audio = SubtitleAudio(floorPeak: SubtitleAudio.mineFloorPeak)
+    audio.append([run(seconds: 1, value: 300)])
+    #expect(audio.isInaudible)
+    #expect(!audio.canRecognise)
+    audio.empty()
+    audio.append([run(seconds: 1, value: 330)])
+    #expect(audio.canRecognise)
+  }
+
   @Test func quietTailDetected() {
     #expect(SubtitleAudio.quietTail(loud(seconds: 2) + Array(repeating: 0, count: 8_000)))
     #expect(!SubtitleAudio.quietTail(loud(seconds: 2.5)))

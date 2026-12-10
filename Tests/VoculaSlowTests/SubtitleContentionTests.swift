@@ -110,17 +110,20 @@ struct SubtitleContentionTests {
     let subtitler = LiveSubtitler(
       LiveSubtitler.Dependencies(
         drain: { rig.drain() },
+        drainMine: { [] },
         loadRecognizer: { recognizer },
         translate: { text, _, _ in text },
         discard: { _, _ in },
         status: { _, _ in .installed },
         detect: { _ in nil },
         dictationActive: { rig.dictationActive },
+        dictationStarts: { 0 },
         languages: [SubtitleLanguages.english],
         sleep: { try await Task.sleep(for: $0) },
         publish: { _ in },
         log: { nil }),
-      choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil))
+      choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),
+      showsMine: false)
     var session = 0
 
     func dictate(_ subtitles: Subtitles) async throws -> Duration {
