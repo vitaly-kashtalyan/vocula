@@ -99,13 +99,13 @@ private final class ContentionRig: @unchecked Sendable {
   }
 }
 
-private struct CountedRecognizer: MeetingRecognizing {
+struct CountedRecognizer: MeetingRecognizing {
   let recognizer: ParakeetMeetingRecognizer
-  let rig: ContentionRig
+  let passed: @Sendable () -> Void
 
   func recognize(_ samples: [Float], languages: LanguageSelection) async throws -> [TimedText] {
     let words = try await recognizer.recognize(samples, languages: languages)
-    rig.passed()
+    passed()
     return words
   }
 }
@@ -157,7 +157,7 @@ struct SubtitleContentionTests {
     let engine = ParakeetEngine(modelDirectory: modelDirectory)
     let recognizer = CountedRecognizer(
       recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: modelDirectory),
-      rig: rig)
+      passed: { rig.passed() })
     let subtitler = Self.subtitler(rig, recognizer, showsMine: true)
     var session = 0
 

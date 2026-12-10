@@ -61,16 +61,6 @@ private final class NoiseFeed: @unchecked Sendable {
   }
 }
 
-private struct CountingRecognizer: MeetingRecognizing {
-  let recognizer: ParakeetMeetingRecognizer
-  let feed: NoiseFeed
-
-  func recognize(_ samples: [Float], languages: LanguageSelection) async throws -> [TimedText] {
-    defer { feed.passed() }
-    return try await recognizer.recognize(samples, languages: languages)
-  }
-}
-
 @Suite(
   "My speech in the subtitles: room noise",
   .enabled(if: FileManager.default.fileExists(atPath: ultra.path), "needs Parakeet Ultra"))
@@ -78,8 +68,9 @@ struct MySpeechNoiseTests {
   @Test("A minute of pink noise on the microphone shows no line of mine", arguments: [0.01, 0.03])
   func pinkNoiseShowsNoLine(peak: Float) async throws {
     let feed = NoiseFeed(pinkNoise(seconds: 60, peak: peak, seed: 20_261_210))
-    let recognizer = CountingRecognizer(
-      recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: ultra), feed: feed)
+    let recognizer = CountedRecognizer(
+      recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: ultra),
+      passed: { feed.passed() })
     let subtitler = LiveSubtitler(
       LiveSubtitler.Dependencies(
         drain: { [] },

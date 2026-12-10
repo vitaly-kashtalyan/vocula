@@ -1504,13 +1504,12 @@ struct MeetingSubtitleHookTests {
     let box = SubtitleListenerBox()
     let (first, second) = (StubTrack(), StubTrack())
     box.begin(meeting: 1)
-    box.set(first, for: 1, mine: true)
-    box.set(second, for: 1, mine: true)
-    box.set(StubTrack(), for: 2, mine: true)
-    #expect(box.drain(mine: true) == StubTrack.heard)
+    box.set(first, for: 1)
+    box.set(second, for: 1)
+    box.set(StubTrack(), for: 2)
+    #expect(box.drain() == StubTrack.heard)
     #expect(first.listenerDrains == 0)
     #expect(second.listenerDrains == 1)
-    #expect(box.drain(mine: false) == [])
   }
 
   @Test func aDrainBeforeTheTapExistsIsEmpty() async {

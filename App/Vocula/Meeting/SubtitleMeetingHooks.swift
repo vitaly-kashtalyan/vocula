@@ -12,30 +12,21 @@ protocol SubtitleMeetingHooks: AnyObject {
 }
 
 final class SubtitleListenerBox: Sendable {
-  private struct Held {
-    let meeting: Int
-    var call: (any SubtitleListenerSource)?
-    var mine: (any SubtitleListenerSource)?
-  }
-
-  private let held = Mutex<Held?>(nil)
+  private let held = Mutex<(meeting: Int, source: (any SubtitleListenerSource)?)?>(nil)
 
   func begin(meeting: Int) {
-    held.withLock { $0 = Held(meeting: meeting) }
+    held.withLock { $0 = (meeting, nil) }
   }
 
-  func set(_ source: any SubtitleListenerSource, for meeting: Int, mine: Bool) {
-    held.withLock {
-      guard $0?.meeting == meeting else { return }
-      if mine { $0?.mine = source } else { $0?.call = source }
-    }
+  func set(_ source: any SubtitleListenerSource, for meeting: Int) {
+    held.withLock { if $0?.meeting == meeting { $0?.source = source } }
   }
 
   func clear(meeting: Int) {
     held.withLock { if $0?.meeting == meeting { $0 = nil } }
   }
 
-  func drain(mine: Bool) -> [MeetingRun] {
-    held.withLock { mine ? $0?.mine : $0?.call }?.drainListener().runs ?? []
+  func drain() -> [MeetingRun] {
+    held.withLock { $0?.source }?.drainListener().runs ?? []
   }
 }
