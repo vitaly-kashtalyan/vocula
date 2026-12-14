@@ -196,7 +196,7 @@ struct InstallUpdateCopyTests {
 }
 
 @MainActor
-@Suite("Last checked records only a check that read the feed")
+@Suite("Last checked records only a check that read the feed", .serialized)
 struct LastSuccessfulCheckTests {
   final class CountingDefaults: UserDefaults, @unchecked Sendable {
     var synchronizations = 0
@@ -273,6 +273,7 @@ struct LastSuccessfulCheckTests {
       watch.cancel()
       #expect(shown == [earlier, clock])
       #expect(store.object(forKey: key) as? Date == clock)
+      #expect(!controller.responds(to: NSSelectorFromString("updaterDidNotFindUpdate:error:")))
     }
   }
 
@@ -357,11 +358,12 @@ struct LastSuccessfulCheckTests {
   @Test("a record is never replaced by Sparkle's date")
   func aRecordIsNeverReplacedBySparklesDate() {
     withStore { store in
-      store.set(clock, forKey: key)
+      let kept = Date(timeIntervalSince1970: 1_750_000_000)
+      store.set(kept, forKey: key)
       let controller = UpdaterController(store: store, now: { clock })
       controller.seed(from: earlier, relaunchedByUpdate: true)
-      #expect(controller.lastSuccessfulCheck == clock)
-      #expect(store.object(forKey: key) as? Date == clock)
+      #expect(controller.lastSuccessfulCheck == kept)
+      #expect(store.object(forKey: key) as? Date == kept)
     }
   }
 
