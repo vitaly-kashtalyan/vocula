@@ -89,6 +89,11 @@ final class UpdaterController: NSObject, ObservableObject {
       ? .standard : nil
   }
 
+  func seed(from sparkle: Date?, relaunchedByUpdate: Bool) {
+    guard relaunchedByUpdate, let sparkle, lastSuccessfulCheck == nil else { return }
+    record(sparkle)
+  }
+
   private func record(_ date: Date) {
     guard let store else { return }
     lastSuccessfulCheck = date
@@ -100,11 +105,12 @@ final class UpdaterController: NSObject, ObservableObject {
     controller?.updater.automaticallyChecksForUpdates = on
   }
 
-  func start() {
+  func start(relaunchedByUpdate: Bool) {
     guard controller == nil else { return }
     let controller = SPUStandardUpdaterController(
       startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
     self.controller = controller
+    seed(from: controller.updater.lastUpdateCheckDate, relaunchedByUpdate: relaunchedByUpdate)
     controller.updater.clearFeedURLFromUserDefaults()
     controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
     controller.updater.publisher(for: \.automaticallyChecksForUpdates)

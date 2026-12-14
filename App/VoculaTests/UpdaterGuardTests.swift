@@ -318,4 +318,47 @@ struct LastSuccessfulCheckTests {
       #expect(UpdaterController(store: store).lastSuccessfulCheck == clock)
     }
   }
+
+  @Test("a relaunch after an update adopts Sparkle's date")
+  func aRelaunchAfterAnUpdateAdoptsSparklesDate() {
+    withStore { store in
+      let controller = UpdaterController(store: store, now: { clock })
+      let before = store.synchronizations
+      controller.seed(from: earlier, relaunchedByUpdate: true)
+      #expect(controller.lastSuccessfulCheck == earlier)
+      #expect(store.object(forKey: key) as? Date == earlier)
+      #expect(store.synchronizations == before + 1)
+    }
+  }
+
+  @Test("an ordinary launch adopts nothing")
+  func anOrdinaryLaunchAdoptsNothing() {
+    withStore { store in
+      let controller = UpdaterController(store: store, now: { clock })
+      controller.seed(from: earlier, relaunchedByUpdate: false)
+      #expect(controller.lastSuccessfulCheck == nil)
+      #expect(store.object(forKey: key) == nil)
+    }
+  }
+
+  @Test("a record is never replaced by Sparkle's date")
+  func aRecordIsNeverReplacedBySparklesDate() {
+    withStore { store in
+      store.set(clock, forKey: key)
+      let controller = UpdaterController(store: store, now: { clock })
+      controller.seed(from: earlier, relaunchedByUpdate: true)
+      #expect(controller.lastSuccessfulCheck == clock)
+      #expect(store.object(forKey: key) as? Date == clock)
+    }
+  }
+
+  @Test("no Sparkle date adopts nothing")
+  func noSparkleDateAdoptsNothing() {
+    withStore { store in
+      let controller = UpdaterController(store: store, now: { clock })
+      controller.seed(from: nil, relaunchedByUpdate: true)
+      #expect(controller.lastSuccessfulCheck == nil)
+      #expect(store.object(forKey: key) == nil)
+    }
+  }
 }

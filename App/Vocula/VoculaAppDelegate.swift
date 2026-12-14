@@ -25,6 +25,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   }
   private var launchDidFinish = false
   private var didDecideOnboarding = false
+  private var relaunchedByUpdate = false
 
   override init() {
     let store = ModelStore.app()
@@ -162,7 +163,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
         argumentsDisableUpdates: ProcessInfo.processInfo.arguments
           .contains(UpdaterController.disableArgument))
     else { return }
-    updater.start()
+    updater.start(relaunchedByUpdate: relaunchedByUpdate)
   }
 
   private func presentOnboardingIfNeeded() {
@@ -181,7 +182,9 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       ? nil
       : Relaunch.sectionAfterAVersionChange(
         current: Bundle.main.build, upgradedFromAnUntrackedBuild: !wasFirstLaunch)
-    guard let section = Relaunch.takeRequestedSection(.standard) ?? afterAnUpdate else { return }
+    let requested = Relaunch.takeRequestedSection(.standard)
+    relaunchedByUpdate = requested == .permissions
+    guard let section = requested ?? afterAnUpdate else { return }
     open(section)
   }
 
