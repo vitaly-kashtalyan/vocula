@@ -44,9 +44,7 @@ final class UpdaterController: NSObject, ObservableObject {
 
   private var controller: SPUStandardUpdaterController?
 
-  private enum Keys {
-    static let lastSuccessfulCheck = "updates.lastSuccessfulCheck"
-  }
+  private static let lastSuccessfulCheckKey = "updates.lastSuccessfulCheck"
 
   private let store: UserDefaults?
   private let now: () -> Date
@@ -60,7 +58,7 @@ final class UpdaterController: NSObject, ObservableObject {
   ) {
     self.store = store
     self.now = now
-    lastSuccessfulCheck = store?.object(forKey: Keys.lastSuccessfulCheck) as? Date
+    lastSuccessfulCheck = store?.object(forKey: Self.lastSuccessfulCheckKey) as? Date
     super.init()
   }
 
@@ -97,7 +95,7 @@ final class UpdaterController: NSObject, ObservableObject {
   private func record(_ date: Date) {
     guard let store else { return }
     lastSuccessfulCheck = date
-    store.set(date, forKey: Keys.lastSuccessfulCheck)
+    store.set(date, forKey: Self.lastSuccessfulCheckKey)
     store.synchronize()
   }
 
