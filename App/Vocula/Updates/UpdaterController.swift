@@ -14,6 +14,7 @@ final class UpdaterController: NSObject, ObservableObject {
   @Published private(set) var canCheck = false
   @Published private(set) var automaticallyChecks = false
   @Published private(set) var availableVersion: String? = UpdaterController.pretendedUpdate
+  @Published private(set) var lastSuccessfulCheck: Date?
 
   var diagnose: ((String, String) -> Void)?
   var startProbe: (SPUUpdater) -> Void = { $0.checkForUpdateInformation() }
@@ -43,6 +44,24 @@ final class UpdaterController: NSObject, ObservableObject {
 
   private var controller: SPUStandardUpdaterController?
 
+  private static let lastSuccessfulCheckKey = "updates.lastSuccessfulCheck"
+
+  private let store: UserDefaults?
+  private let now: () -> Date
+
+  init(
+    store: UserDefaults? = UpdaterController.store(
+      isSecondCopy: VoculaAppDelegate.isSecondCopy,
+      argumentsDisableUpdates: ProcessInfo.processInfo.arguments.contains(
+        UpdaterController.disableArgument)),
+    now: @escaping () -> Date = Date.init
+  ) {
+    self.store = store
+    self.now = now
+    lastSuccessfulCheck = store?.object(forKey: Self.lastSuccessfulCheckKey) as? Date
+    super.init()
+  }
+
   // A found update cannot be produced without a served feed, so the one state
   // no test could otherwise reach is substituted here.
   nonisolated static var pretendedUpdate: String? {
@@ -62,17 +81,34 @@ final class UpdaterController: NSObject, ObservableObject {
     return !argumentsDisableUpdates
   }
 
-  var lastSuccessfulCheck: Date? { controller?.updater.lastUpdateCheckDate }
+  nonisolated static func store(isSecondCopy: Bool, argumentsDisableUpdates: Bool) -> UserDefaults?
+  {
+    mayStart(isSecondCopy: isSecondCopy, argumentsDisableUpdates: argumentsDisableUpdates)
+      ? .standard : nil
+  }
+
+  func seed(from sparkle: Date?, relaunchedByUpdate: Bool) {
+    guard relaunchedByUpdate, let sparkle, lastSuccessfulCheck == nil else { return }
+    record(sparkle)
+  }
+
+  private func record(_ date: Date) {
+    guard let store else { return }
+    lastSuccessfulCheck = date
+    store.set(date, forKey: Self.lastSuccessfulCheckKey)
+    store.synchronize()
+  }
 
   func setAutomaticallyChecks(_ on: Bool) {
     controller?.updater.automaticallyChecksForUpdates = on
   }
 
-  func start() {
+  func start(relaunchedByUpdate: Bool) {
     guard controller == nil else { return }
     let controller = SPUStandardUpdaterController(
       startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
     self.controller = controller
+    seed(from: controller.updater.lastUpdateCheckDate, relaunchedByUpdate: relaunchedByUpdate)
     controller.updater.clearFeedURLFromUserDefaults()
     controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
     controller.updater.publisher(for: \.automaticallyChecksForUpdates)
@@ -101,10 +137,12 @@ extension UpdaterController: SPUUpdaterDelegate {
   // Closing the update window tells Sparkle nothing.
   func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
     availableVersion = item.displayVersionString
+    record(now())
   }
 
   func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
     availableVersion = nil
+    record(now())
   }
 
   // Neither choice reaches updaterDidNotFindUpdate: both abort the cycle with a
