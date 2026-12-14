@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Sparkle
 import Testing
@@ -264,9 +265,13 @@ struct LastSuccessfulCheckTests {
   @Test("a check that found nothing records the clock's time")
   func findingNothingRecordsTheClock() {
     withStore { store in
+      store.set(earlier, forKey: key)
       let controller = UpdaterController(store: store, now: { clock })
+      var shown: [Date?] = []
+      let watch = controller.$lastSuccessfulCheck.sink { shown.append($0) }
       controller.updaterDidNotFindUpdate(updater)
-      #expect(controller.lastSuccessfulCheck == clock)
+      watch.cancel()
+      #expect(shown == [earlier, clock])
       #expect(store.object(forKey: key) as? Date == clock)
     }
   }
@@ -281,6 +286,7 @@ struct LastSuccessfulCheckTests {
   @Test("a check that found an update records the clock's time")
   func findingAnUpdateRecordsTheClock() {
     withStore { store in
+      store.set(earlier, forKey: key)
       let controller = UpdaterController(store: store, now: { clock })
       controller.updater(updater, didFindValidUpdate: SUAppcastItem.empty())
       #expect(controller.lastSuccessfulCheck == clock)
