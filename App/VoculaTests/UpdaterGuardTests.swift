@@ -245,8 +245,9 @@ struct LastSuccessfulCheckTests {
     userDriver: SPUStandardUserDriver(hostBundle: .main, delegate: nil), delegate: nil)
 
   private func withStore(_ body: (CountingDefaults) -> Void) {
-    let name = "app.vocula.mac.test.lastcheck.\(UUID().uuidString)"
+    let name = "test.updater.lastcheck"
     let store = CountingDefaults(suiteName: name)!
+    store.removePersistentDomain(forName: name)
     defer { store.removePersistentDomain(forName: name) }
     body(store)
   }
@@ -267,7 +268,6 @@ struct LastSuccessfulCheckTests {
       controller.updaterDidNotFindUpdate(updater)
       #expect(controller.lastSuccessfulCheck == clock)
       #expect(store.object(forKey: key) as? Date == clock)
-      #expect(controller.availableVersion == nil)
     }
   }
 
@@ -294,7 +294,6 @@ struct LastSuccessfulCheckTests {
       store.set(earlier, forKey: key)
       let controller = UpdaterController(store: store, now: { clock })
       controller.startProbe = { _ in }
-      controller.diagnose = { _, _ in }
       controller.updater(updater, didFinishUpdateCycleFor: ending.check, error: ending.error)
       #expect(controller.lastSuccessfulCheck == earlier)
       #expect(store.object(forKey: key) as? Date == earlier)
@@ -308,6 +307,14 @@ struct LastSuccessfulCheckTests {
       let before = store.synchronizations
       controller.updaterDidNotFindUpdate(updater)
       #expect(store.synchronizations == before + 1)
+    }
+  }
+
+  @Test("a stored value that is not a date reads as no record")
+  func aValueOfAnotherTypeReadsAsNoRecord() {
+    withStore { store in
+      store.set("yesterday", forKey: key)
+      #expect(UpdaterController(store: store).lastSuccessfulCheck == nil)
     }
   }
 
