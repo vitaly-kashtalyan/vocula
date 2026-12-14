@@ -288,8 +288,8 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2076 tests: 1501 from `swift test` (the sum of the totals it prints, one per test
-target), 542 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
+2077 tests: 1501 from `swift test` (the sum of the totals it prints, one per test
+target), 543 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
 suite against a translated interface, which is the run that catches layout. Three of
 the 33 check English copy and skip whenever a language is set, so a run without
