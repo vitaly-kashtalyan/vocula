@@ -70,8 +70,11 @@ private final class Probe: @unchecked Sendable {
   }
 
   func drainMine() -> [MeetingRun] {
-    with { $0.queuedMine.isEmpty ? [] : $0.queuedMine.removeFirst() }
+    let runs = with { $0.queuedMine.isEmpty ? [] : $0.queuedMine.removeFirst() }
+    return runs.map { MeetingRun(start: $0.start + Self.mineApart, samples: $0.samples) }
   }
+
+  private static let mineApart: UInt64 = 3_600_000_000_000
 
   func load() async -> any MeetingRecognizing {
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
