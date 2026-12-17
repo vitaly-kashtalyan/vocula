@@ -637,7 +637,30 @@ final class TranscriberRig: @unchecked Sendable {
     #expect(lines.count == 1)
     #expect(
       lines.first
-        == "meetings=2 audioSeconds=3 pieces=2 utterances=2 echoDropped=0 skippedChunks=0"
-        + " tookSeconds=0 model=largeV3Turbo")
+        == "meetings=2 audioSeconds=3 pieces=2 utterances=2 echoDropped=0 echoSeconds=0"
+        + " skippedChunks=0 tookSeconds=0 model=largeV3Turbo")
+  }
+
+  @Test func theCallHeardFromTheSpeakersIsSuppressedOnMyTrack() async throws {
+    let rig = TranscriberRig()
+    let theirs = syntheticVoice(seconds: 8, seed: 1, pitch: 140)
+    try rig.meeting(
+      lasting: 9,
+      mic: [MeetingRun(start: rig.s, samples: roomEcho(theirs).map(MeetingRun.sample))],
+      system: [MeetingRun(start: rig.s, samples: theirs.map(MeetingRun.sample))])
+    await rig.run()
+    #expect(rig.lines("meeting.transcribed").first?.contains(" echoSeconds=8 ") == true)
+  }
+
+  @Test func myVoiceBesideAnUnrelatedCallIsNotSuppressed() async throws {
+    let rig = TranscriberRig()
+    let theirs = syntheticVoice(seconds: 8, seed: 1, pitch: 140)
+    let mine = syntheticVoice(seconds: 8, seed: 2, pitch: 210)
+    try rig.meeting(
+      lasting: 9,
+      mic: [MeetingRun(start: rig.s, samples: mine.map(MeetingRun.sample))],
+      system: [MeetingRun(start: rig.s, samples: theirs.map(MeetingRun.sample))])
+    await rig.run()
+    #expect(rig.lines("meeting.transcribed").first?.contains(" echoSeconds=0 ") == true)
   }
 }

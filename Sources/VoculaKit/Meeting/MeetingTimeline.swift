@@ -6,6 +6,12 @@ public enum MeetingTimeline {
     return Int(
       HostTime.adding(elapsed, MeetingRun.nanosPerSample / 2) / MeetingRun.nanosPerSample)
   }
+
+  static func placing(_ samples: [Int16], at: Int, after placed: Int) -> (
+    silence: Int, samples: ArraySlice<Int16>
+  ) {
+    (max(0, at - placed), samples.dropFirst(max(0, placed - at)))
+  }
 }
 
 public struct MeetingTally: Equatable, Sendable {

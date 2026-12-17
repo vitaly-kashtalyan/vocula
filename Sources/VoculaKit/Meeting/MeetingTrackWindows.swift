@@ -40,10 +40,9 @@ struct MeetingTrackWindows: Sendable {
     for run in chunk.runs {
       let at = MeetingTimeline.offset(of: run.start, anchor: anchor)
       guard at <= lastStart else { throw Failure.pastEnd }
-      let placed = placed
-      if at > placed { append(.silence(at - placed)) }
-      let skip = max(0, placed - at)
-      if skip < run.samples.count { append(.samples(run.samples.dropFirst(skip))) }
+      let part = MeetingTimeline.placing(run.samples, at: at, after: placed)
+      if part.silence > 0 { append(.silence(part.silence)) }
+      if !part.samples.isEmpty { append(.samples(part.samples)) }
     }
   }
 

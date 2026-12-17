@@ -288,7 +288,7 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2077 tests: 1501 from `swift test` (the sum of the totals it prints, one per test
+2101 tests: 1525 from `swift test` (the sum of the totals it prints, one per test
 target), 543 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
 suite against a translated interface, which is the run that catches layout. Three of
@@ -377,9 +377,12 @@ Stated here rather than discovered later.
   numbered in the order they first spoke and told apart on this Mac) — a line no
   single speaker can be given, two people at once, reads *Others*, and so does the
   whole call when the separation fails, takes too long, or the meeting ran over
-  two hours. Speech the model misses is missing from the transcript, and so is a reply
-  of yours that repeats, two words or more in a row, what the other side just
-  said, which is dropped as echo; what you dictate during it is left out. A meeting ended by quitting Vocula, or one whose transcription a quit
+  two hours. On speakers your microphone hears the other side too, so before your
+  lines are recognised, what the call played is silenced on your track, found by
+  comparing the two; a word you say over the other side can go with it unless
+  you are clearly louder at your microphone than the speakers. Speech the model misses is
+  missing from the transcript, and so is a reply of yours that repeats, two words
+  or more in a row, what the other side just said, which is dropped as echo; what you dictate during it is left out. A meeting ended by quitting Vocula, or one whose transcription a quit
   interrupted, is transcribed after the next meeting you record ends. A meeting
   that ends before the speaker separation model has arrived shows as not
   transcribed, under a line saying how much of the model has arrived, and is
@@ -433,11 +436,12 @@ Stated here rather than discovered later.
   Parakeet that will not load says so in the panel and is not deleted. Once
   subtitles have installed Parakeet, dictation may run it while its own model is
   not ready, and a dictation that finds it unreadable deletes the copy subtitles
-  use. Your lines are not cleared of echo: on speakers the microphone also hears
-  the other side, whose words can then appear a second time as yours — the
-  meeting's transcript leaves such repeats out, the panel does not — and speech
-  of yours too quiet to reach 1% of the microphone's full scale is not shown
-  live, though it is recorded and transcribed. While *Show My Speech* is ticked,
+  use. On speakers the microphone also hears the other side, so the panel
+  silences what the call played on your line the same way the transcript does;
+  until it has heard enough of the call to tell whether your microphone hears
+  it — usually the first four seconds — what you say while they talk is not
+  shown. Speech of yours too quiet to reach 1% of the microphone's full scale
+  is not shown live either, though it is recorded and transcribed. While *Show My Speech* is ticked,
   the other side's lines can come a little later — about a tenth of a second,
   measured — as one model recognises both in turn.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an

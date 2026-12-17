@@ -25,6 +25,7 @@ final class SubtitleRig: @unchecked Sendable {
   struct State {
     var queued: [[MeetingRun]] = []
     var queuedMine: [[MeetingRun]] = []
+    var mineShift: UInt64 = 3_600_000_000_000
     var starts = 0
     var peaks: [Float] = []
     var drains = 0
@@ -172,7 +173,8 @@ final class SubtitleRig: @unchecked Sendable {
   private func drainMine() -> [MeetingRun] {
     with { state in
       if state.dictateOnMineDrain { state.starts += 1 }
-      return state.queuedMine.isEmpty ? [] : state.queuedMine.removeFirst()
+      let runs = state.queuedMine.isEmpty ? [] : state.queuedMine.removeFirst()
+      return runs.map { MeetingRun(start: $0.start + state.mineShift, samples: $0.samples) }
     }
   }
 
@@ -662,6 +664,35 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
 
 @Suite(.timeLimit(.minutes(1))) struct MySpeechSubtitlerTests {
   private let long = "This line is long enough to be classified."
+
+  @Test func theCallHeardFromTheSpeakersNeverBecomesMine() async {
+    let rig = SubtitleRig()
+    let theirs = syntheticVoice(seconds: 10, seed: 1, pitch: 140)
+    let heard = roomEcho(theirs)
+    let tick = 4_800
+    func piece(_ samples: [Float], at index: Int) -> MeetingRun {
+      MeetingRun(
+        start: UInt64(index) * MeetingRun.nanosPerSample,
+        samples: samples[index..<min(index + tick, samples.count)].map(MeetingRun.sample))
+    }
+    rig.with {
+      $0.mineShift = 0
+      $0.passes = Array(repeating: .success([said("Words.", ending: 0.1)]), count: 100)
+    }
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    for index in stride(from: 0, to: theirs.count, by: tick) {
+      rig.with {
+        $0.queued.append([piece(theirs, at: index)])
+        $0.queuedMine.append([piece(heard, at: index)])
+      }
+      await rig.tick()
+    }
+    let mine = rig.lines.filter(\.mine).map(\.text)
+    let others = rig.lines.filter { !$0.mine }
+    #expect(!others.isEmpty)
+    #expect(mine.isEmpty)
+    await rig.stop(run)
+  }
 
   @Test func myAudioIsDiscardedWhileTheCheckboxIsOff() async {
     let rig = SubtitleRig()

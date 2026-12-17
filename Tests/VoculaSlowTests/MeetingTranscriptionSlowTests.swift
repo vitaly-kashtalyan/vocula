@@ -30,59 +30,67 @@ private func ready(_ urls: URL...) -> Bool {
   urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
 }
 
+private func transcribed(
+  mic: MeetingRun?, system: MeetingRun?, until end: UInt64, model: MeetingModel?,
+  recognizer: @escaping @Sendable () async throws -> any MeetingRecognizing,
+  diarizer: @escaping @Sendable () async throws -> any MeetingDiarizing = { NoTurns() }
+) async throws -> (transcript: MeetingTranscript, tally: String) {
+  let root = FileManager.default.temporaryDirectory
+    .appendingPathComponent("vocula-meeting-slow-\(UUID().uuidString)")
+  defer { try? FileManager.default.removeItem(at: root) }
+  let store = MeetingStore(directory: root)
+  let cipher = PassthroughCipher()
+  var header = MeetingHeader(id: UUID(), startedAt: Date(), anchor: 1_000_000_000)
+  _ = try await store.begin(header, cipher: cipher, recovering: false)
+  for (track, run) in [(MeetingTrack.mic, mic), (.system, system)] {
+    guard let run else { continue }
+    try await store.write(
+      MeetingChunk(track: track, sequence: 0, runs: [run]), of: header.id, cipher: cipher)
+  }
+  header.finish(atHost: end, by: .stopped)
+  try await store.update(header, cipher: cipher)
+  let log = DiagnosticLog(fileURL: root.appendingPathComponent("diagnostics.json"))
+  let transcriber = MeetingTranscriber(
+    MeetingTranscriber.Dependencies(
+      store: store,
+      cipher: { PassthroughCipher() },
+      model: { model },
+      makeRecognizer: { _ in try await recognizer() },
+      makeDetector: { WhisperVADDetector(modelPath: detectorModel) },
+      diarization: MeetingDiarization(
+        state: MeetingDiarizerState(), isInstalled: { true }, load: diarizer,
+        discard: {}, wallClock: { Date() }),
+      now: { DispatchTime.now().uptimeNanoseconds },
+      sleep: { try await Task.sleep(for: $0) },
+      publish: { _ in },
+      log: log))
+  await transcriber.run()
+  let audio = root.appendingPathComponent("\(header.id.uuidString)/audio").path
+  #expect(
+    try FileManager.default.contentsOfDirectory(atPath: audio).contains {
+      $0.hasSuffix(".sealed")
+    })
+  let tally = log.recent(10).first { $0.kind == "meeting.transcribed" }?.detail ?? ""
+  return (try await store.transcript(of: header.id, cipher: cipher), tally)
+}
+
 @Suite(
   "A recorded meeting becomes Me and Others",
   .enabled(if: ready(whisperModel, detectorModel, parakeetModel)))
 struct MeetingTranscriptionSlowTests {
   private let s: UInt64 = 1_000_000_000
 
-  private func plantMeeting(in store: MeetingStore) async throws -> MeetingHeader {
-    let cipher = PassthroughCipher()
-    var header = MeetingHeader(id: UUID(), startedAt: Date(), anchor: s)
-    _ = try await store.begin(header, cipher: cipher, recovering: false)
-    let mic = try fixture("en-phrase").map(MeetingRun.sample)
-    let system = try fixture("ru-phrase").map(MeetingRun.sample)
-    try await store.write(
-      MeetingChunk(track: .mic, sequence: 0, runs: [MeetingRun(start: 2 * s, samples: mic)]),
-      of: header.id, cipher: cipher)
-    try await store.write(
-      MeetingChunk(
-        track: .system, sequence: 0, runs: [MeetingRun(start: 7 * s, samples: system)]),
-      of: header.id, cipher: cipher)
-    header.finish(atHost: 10 * s, by: .stopped)
-    try await store.update(header, cipher: cipher)
-    return header
-  }
-
   private func transcribe(
     with recognizer: @escaping @Sendable () async throws -> any MeetingRecognizing
   ) async throws -> MeetingTranscript {
-    let root = FileManager.default.temporaryDirectory
-      .appendingPathComponent("vocula-meeting-slow-\(UUID().uuidString)")
-    let store = MeetingStore(directory: root)
-    let header = try await plantMeeting(in: store)
-    let languages = LanguageSelection(codes: ["en", "ru"], autoDetect: true)
-    let transcriber = MeetingTranscriber(
-      MeetingTranscriber.Dependencies(
-        store: store,
-        cipher: { PassthroughCipher() },
-        model: { MeetingModel(model: .largeV3Turbo, languages: languages) },
-        makeRecognizer: { _ in try await recognizer() },
-        makeDetector: { WhisperVADDetector(modelPath: detectorModel) },
-        diarization: MeetingDiarization(
-          state: MeetingDiarizerState(), isInstalled: { true }, load: { NoTurns() },
-          discard: {}, wallClock: { Date() }),
-        now: { DispatchTime.now().uptimeNanoseconds },
-        sleep: { try await Task.sleep(for: $0) },
-        publish: { _ in },
-        log: nil))
-    await transcriber.run()
-    let audio = root.appendingPathComponent("\(header.id.uuidString)/audio").path
-    #expect(
-      try FileManager.default.contentsOfDirectory(atPath: audio).contains {
-        $0.hasSuffix(".sealed")
-      })
-    return try await store.transcript(of: header.id, cipher: PassthroughCipher())
+    try await transcribed(
+      mic: MeetingRun(start: 2 * s, samples: try fixture("en-phrase").map(MeetingRun.sample)),
+      system: MeetingRun(start: 7 * s, samples: try fixture("ru-phrase").map(MeetingRun.sample)),
+      until: 10 * s,
+      model: MeetingModel(
+        model: .largeV3Turbo, languages: LanguageSelection(codes: ["en", "ru"], autoDetect: true)),
+      recognizer: recognizer
+    ).transcript
   }
 
   @Test func whisperTurnsItIntoMeThenOthers() async throws {
@@ -93,16 +101,8 @@ struct MeetingTranscriptionSlowTests {
     #expect(transcript.utterances.allSatisfy { !$0.text.isEmpty })
     #expect(transcript.utterances.first.map { $0.start >= 1 && $0.start < 3 } == true)
     #expect(transcript.utterances.last.map { $0.start >= 5.9 && $0.start < 8 } == true)
-    #expect(transcript.utterances.first.map { latin($0.text) } == true)
-    #expect(transcript.utterances.last.map { cyrillic($0.text) } == true)
-  }
-
-  private func latin(_ text: String) -> Bool {
-    text.unicodeScalars.contains { ("a"..."z").contains($0) || ("A"..."Z").contains($0) }
-  }
-
-  private func cyrillic(_ text: String) -> Bool {
-    text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
+    #expect(transcript.utterances.first.map { hasLatin($0.text) } == true)
+    #expect(transcript.utterances.last.map { hasCyrillic($0.text) } == true)
   }
 
   @Test func parakeetTurnsItIntoMeThenOthers() async throws {
@@ -111,8 +111,8 @@ struct MeetingTranscriptionSlowTests {
     }
     #expect(transcript.utterances.map(\.speaker) == [.me, .others])
     #expect(transcript.utterances.allSatisfy { !$0.text.isEmpty })
-    #expect(transcript.utterances.first.map { latin($0.text) } == true)
-    #expect(transcript.utterances.last.map { cyrillic($0.text) } == true)
+    #expect(transcript.utterances.first.map { hasLatin($0.text) } == true)
+    #expect(transcript.utterances.last.map { hasCyrillic($0.text) } == true)
   }
 }
 
@@ -252,42 +252,15 @@ struct MeetingDiarizationSlowTests {
     let spans = turns(of: audio)
     try #require(spans.count == 6)
 
-    let root = FileManager.default.temporaryDirectory
-      .appendingPathComponent("vocula-diarization-slow-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: root) }
-    let store = MeetingStore(directory: root)
-    let cipher = PassthroughCipher()
-    var header = MeetingHeader(id: UUID(), startedAt: Date(), anchor: s)
-    _ = try await store.begin(header, cipher: cipher, recovering: false)
-    try await store.write(
-      MeetingChunk(
-        track: .system, sequence: 0,
-        runs: [MeetingRun(start: s + s, samples: audio.map(MeetingRun.sample))]),
-      of: header.id, cipher: cipher)
-    header.finish(atHost: s + UInt64(Double(audio.count) / 16_000 * 1e9) + 2 * s, by: .stopped)
-    try await store.update(header, cipher: cipher)
-
-    let languages = LanguageSelection(codes: ["en"], autoDetect: true)
-    let transcriber = MeetingTranscriber(
-      MeetingTranscriber.Dependencies(
-        store: store,
-        cipher: { PassthroughCipher() },
-        model: { MeetingModel(model: .parakeetUltra, languages: languages) },
-        makeRecognizer: { _ in
-          try await ParakeetMeetingRecognizer.load(modelDirectory: parakeetModel)
-        },
-        makeDetector: { WhisperVADDetector(modelPath: detectorModel) },
-        diarization: MeetingDiarization(
-          state: MeetingDiarizerState(), isInstalled: { true },
-          load: { try await ParakeetMeetingDiarizer.load(modelDirectory: diarizerModel) },
-          discard: {}, wallClock: { Date() }),
-        now: { DispatchTime.now().uptimeNanoseconds },
-        sleep: { try await Task.sleep(for: $0) },
-        publish: { _ in },
-        log: nil))
-    await transcriber.run()
-    let transcript = try await store.transcript(of: header.id, cipher: cipher)
-    let lines = transcript.utterances
+    let lines = try await transcribed(
+      mic: nil,
+      system: MeetingRun(start: s + s, samples: audio.map(MeetingRun.sample)),
+      until: s + UInt64(Double(audio.count) / 16_000 * 1e9) + 2 * s,
+      model: MeetingModel(
+        model: .parakeetUltra, languages: LanguageSelection(codes: ["en"], autoDetect: true)),
+      recognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: parakeetModel) },
+      diarizer: { try await ParakeetMeetingDiarizer.load(modelDirectory: diarizerModel) }
+    ).transcript.utterances
 
     #expect(Set(lines.map(\.speaker)) == [.numbered(1), .numbered(2)])
     for line in lines {
@@ -299,5 +272,68 @@ struct MeetingDiarizationSlowTests {
         line.speaker == .numbered(index % 2 + 1),
         "turn \(index) at \(line.start): \(line.speaker.rawValue) said \(line.text)")
     }
+  }
+}
+
+func heardFromTheSpeakers(_ call: [Float]) -> [Float] {
+  var state: UInt64 = 11
+  func noise() -> Float {
+    state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+    return Float(state >> 40) / Float(1 << 24) * 2 - 1
+  }
+  let delay = 480
+  let tail = 6_400
+  var taps: [(at: Int, gain: Float)] = [(delay, 0.3)]
+  for offset in stride(from: 8, to: tail, by: 16) {
+    taps.append((delay + offset, 0.2 * noise() * exp(-6.9 * Float(offset) / Float(tail))))
+  }
+  let driven = call.map { tanh(2 * $0) / 2 }
+  var out = (0..<call.count).map { _ in 0.0003 * noise() }
+  for tap in taps where tap.at < call.count {
+    for index in tap.at..<call.count { out[index] += tap.gain * driven[index - tap.at] }
+  }
+  return out
+}
+
+func speakerScenario() throws -> (call: [Float], mic: [Float]) {
+  let theirs = try fixture("two-voices")
+  let mine = try fixture("ru-phrase")
+  let pause = [Float](repeating: 0, count: 16_000)
+  let call = theirs + pause + [Float](repeating: 0, count: mine.count) + pause
+  let spoken = [Float](repeating: 0, count: theirs.count) + pause + mine + pause
+  return (call, zip(heardFromTheSpeakers(call), spoken).map { $0 + $1 })
+}
+
+func hasLatin(_ text: String) -> Bool {
+  text.unicodeScalars.contains { ("a"..."z").contains($0) || ("A"..."Z").contains($0) }
+}
+
+func hasCyrillic(_ text: String) -> Bool {
+  text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
+}
+
+@Suite(
+  "The call heard from the speakers is not mine",
+  .enabled(if: ready(detectorModel, parakeetModel)))
+struct MeetingEchoSlowTests {
+  private let s: UInt64 = 1_000_000_000
+
+  @Test func theCallFromTheSpeakersStaysOutOfMyLines() async throws {
+    let (call, mic) = try speakerScenario()
+    let (transcript, tally) = try await transcribed(
+      mic: MeetingRun(start: s, samples: mic.map(MeetingRun.sample)),
+      system: MeetingRun(start: s, samples: call.map(MeetingRun.sample)),
+      until: s + HostTime.nanos(Double(call.count) / 16_000),
+      model: MeetingModel(
+        model: .parakeetUltra, languages: LanguageSelection(codes: ["en", "ru"], autoDetect: true)),
+      recognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: parakeetModel) })
+    let myLines = transcript.utterances.filter { $0.speaker == .me }.map(\.text)
+    let theirLines = transcript.utterances.filter { $0.speaker != .me }.map(\.text)
+    print("ECHO-SLOW me=\(myLines) others=\(theirLines.count) tally=\(tally)")
+    #expect(myLines.contains(where: hasCyrillic))
+    #expect(!myLines.contains(where: hasLatin))
+    #expect(theirLines.contains(where: hasLatin))
+    #expect(tally.contains(" echoDropped=0 "))
+    #expect(!tally.contains(" echoSeconds=0 "))
   }
 }

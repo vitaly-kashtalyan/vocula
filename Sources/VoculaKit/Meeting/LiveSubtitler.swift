@@ -102,6 +102,7 @@ public actor LiveSubtitler {
   private var choice: SubtitleChoice
   private var showsMine: Bool
   private var streams = Streams()
+  private var echo = SubtitleEcho()
   private var mineHeld = false
   private var startsSeen = 0
   private var failures = SubtitleFailures()
@@ -141,7 +142,9 @@ public actor LiveSubtitler {
     while !Task.isCancelled {
       do { try await deps.sleep(Self.cadence) } catch { return }
       if !(await deps.dictationActive()) {
-        streams.call.audio.append(deps.drain())
+        let call = deps.drain()
+        echo.hear(call)
+        streams.call.audio.append(call)
         await advance(recognizer, mine: false)
       }
       await listenToMine(recognizer)
@@ -157,12 +160,13 @@ public actor LiveSubtitler {
     startsSeen = starts
     mineHeld = interrupted
     guard !interrupted, !held else {
+      echo.forget()
       streams.mine.audio.empty()
       await setPending(false, mine: true)
       if !showsMine, streams.mine.needsLanguage { await needsLanguage(false, mine: true) }
       return
     }
-    streams.mine.audio.append(runs)
+    streams.mine.audio.append(echo.clean(runs))
     await advance(recognizer, mine: true)
   }
 

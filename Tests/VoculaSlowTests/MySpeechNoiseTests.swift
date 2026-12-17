@@ -22,34 +22,41 @@ private func pinkNoise(seconds: Double, peak: Float, seed: UInt64) -> [Int16] {
   return raw.map { MeetingRun.sample($0 * scale) }
 }
 
-private final class NoiseFeed: @unchecked Sendable {
+private final class TickFeed: @unchecked Sendable {
   private static let chunk = MeetingRecording.sampleRate * 3 / 10
+  private static let origin: UInt64 = 5_000_000_000
 
-  private let samples: [Int16]
+  private let call: [Int16]
+  private let mic: [Int16]
   private let lock = NSLock()
-  private var fed = 0
-  private var idle = 0
-  private var heard: [String] = []
+  private var now = 0
+  private var callFed = 0
+  private var micFed = 0
+  private var shown: [SubtitleLine] = []
   private var recognised = 0
 
-  init(_ samples: [Int16]) { self.samples = samples }
+  init(call: [Int16] = [], mic: [Int16]) {
+    self.call = call
+    self.mic = mic
+  }
 
-  var finished: Bool { lock.withLock { idle > 10 } }
-  var lines: [String] { lock.withLock { heard } }
+  var finished: Bool { lock.withLock { now > max(call.count, mic.count) + 10 * Self.chunk } }
+  var lines: [SubtitleLine] { lock.withLock { shown } }
   var passes: Int { lock.withLock { recognised } }
 
-  func drain() -> [MeetingRun] {
+  func tick() { lock.withLock { now += Self.chunk } }
+
+  func drainCall() -> [MeetingRun] {
     lock.withLock {
-      guard fed < samples.count else {
-        idle += 1
-        return []
-      }
-      let end = min(fed + Self.chunk, samples.count)
-      defer { fed = end }
-      return [
-        MeetingRun(
-          start: UInt64(fed) * MeetingRun.nanosPerSample, samples: Array(samples[fed..<end]))
-      ]
+      defer { callFed = min(now, call.count) }
+      return Self.runs(call, from: callFed, to: now)
+    }
+  }
+
+  func drainMic() -> [MeetingRun] {
+    lock.withLock {
+      defer { micFed = min(now, mic.count) }
+      return Self.runs(mic, from: micFed, to: now)
     }
   }
 
@@ -57,24 +64,14 @@ private final class NoiseFeed: @unchecked Sendable {
 
   func publish(_ update: SubtitleUpdate) {
     guard case .line(let line) = update else { return }
-    lock.withLock { heard.append(line.text) }
+    lock.withLock { shown.append(line) }
   }
-}
 
-@Suite(
-  "My speech in the subtitles: room noise",
-  .enabled(if: FileManager.default.fileExists(atPath: ultra.path), "needs Parakeet Ultra"))
-struct MySpeechNoiseTests {
-  @Test("A minute of pink noise on the microphone shows no line of mine", arguments: [0.01, 0.03])
-  func pinkNoiseShowsNoLine(peak: Float) async throws {
-    let feed = NoiseFeed(pinkNoise(seconds: 60, peak: peak, seed: 20_261_210))
-    let recognizer = CountedRecognizer(
-      recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: ultra),
-      passed: { feed.passed() })
-    let subtitler = LiveSubtitler(
+  func subtitler(_ recognizer: any MeetingRecognizing) -> LiveSubtitler {
+    LiveSubtitler(
       LiveSubtitler.Dependencies(
-        drain: { [] },
-        drainMine: { feed.drain() },
+        drain: { self.drainCall() },
+        drainMine: { self.drainMic() },
         loadRecognizer: { recognizer },
         translate: { text, _, _ in text },
         discard: { _, _ in },
@@ -84,16 +81,57 @@ struct MySpeechNoiseTests {
         dictationStarts: { 0 },
         languages: [SubtitleLanguages.english],
         sleep: { _ in
-          if feed.finished { throw CancellationError() }
+          self.tick()
+          if self.finished { throw CancellationError() }
           await Task.yield()
         },
-        publish: { feed.publish($0) },
+        publish: { self.publish($0) },
         log: { nil }),
       choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),
       showsMine: true)
-    await subtitler.run()
-    print("pink noise at peak \(peak): \(feed.passes) passes, lines \(feed.lines)")
+  }
+
+  private static func runs(_ samples: [Int16], from fed: Int, to now: Int) -> [MeetingRun] {
+    let end = min(now, samples.count)
+    guard fed < end else { return [] }
+    return [
+      MeetingRun(
+        start: origin + UInt64(fed) * MeetingRun.nanosPerSample,
+        samples: Array(samples[fed..<end]))
+    ]
+  }
+}
+
+@Suite(
+  "My speech in the subtitles: room noise",
+  .enabled(if: FileManager.default.fileExists(atPath: ultra.path), "needs Parakeet Ultra"))
+struct MySpeechNoiseTests {
+  @Test("A minute of pink noise on the microphone shows no line of mine", arguments: [0.01, 0.03])
+  func pinkNoiseShowsNoLine(peak: Float) async throws {
+    let feed = TickFeed(mic: pinkNoise(seconds: 60, peak: peak, seed: 20_261_210))
+    let recognizer = CountedRecognizer(
+      recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: ultra),
+      passed: { feed.passed() })
+    await feed.subtitler(recognizer).run()
+    print("pink noise at peak \(peak): \(feed.passes) passes, lines \(feed.lines.map(\.text))")
     #expect(feed.passes > 0)
     #expect(feed.lines.isEmpty)
+  }
+}
+
+@Suite(
+  "My speech in the subtitles: the call from the speakers",
+  .enabled(if: FileManager.default.fileExists(atPath: ultra.path), "needs Parakeet Ultra"))
+struct MySpeechEchoTests {
+  @Test func theCallFromTheSpeakersIsNotShownAsMine() async throws {
+    let (call, mic) = try speakerScenario()
+    let feed = TickFeed(call: call.map(MeetingRun.sample), mic: mic.map(MeetingRun.sample))
+    await feed.subtitler(try await ParakeetMeetingRecognizer.load(modelDirectory: ultra)).run()
+    let lines = feed.lines
+    print("ECHO-LIVE \(lines.map { "\($0.mine ? "me" : "them"): \($0.text)" })")
+    let myLines = lines.filter(\.mine).map(\.text)
+    #expect(myLines.contains(where: hasCyrillic))
+    #expect(!myLines.contains(where: hasLatin))
+    #expect(lines.filter { !$0.mine }.map(\.text).contains(where: hasLatin))
   }
 }
