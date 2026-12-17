@@ -165,6 +165,7 @@ public final class DiagnosticLog: @unchecked Sendable {
     "pieces": .number,
     "utterances": .number,
     "echoDropped": .number,
+    "echoSeconds": .number,
     "skippedChunks": .number,
     "tookSeconds": .number,
     "attempt": .number,

@@ -87,12 +87,19 @@ public actor MeetingTranscriber {
     var pieces = 0
     var utterances = 0
     var echoDropped = 0
+    var echoSamples = 0
     var skipped = 0
   }
 
   private struct Carry {
     var samples: [Float] = []
     var start = 0
+  }
+
+  private struct EchoReference {
+    var names: ArraySlice<String>
+    var windows: MeetingTrackWindows
+    var suppressor = EchoSuppressor()
   }
 
   private let deps: Dependencies
@@ -310,28 +317,30 @@ public actor MeetingTranscriber {
       throw Self.meetingStop(error)
     }
     var windows = MeetingTrackWindows(anchor: header.anchor, end: end)
+    var echo: EchoReference?
+    if track == .mic {
+      do {
+        echo = EchoReference(
+          names: ArraySlice(try await deps.store.chunkNames(of: header.id, track: .system)),
+          windows: MeetingTrackWindows(anchor: header.anchor, end: end))
+      } catch {
+        throw Self.meetingStop(error)
+      }
+    }
     var opened = 0
     var carry = Carry()
     var out: [TimedText] = []
     var gathered: [Int16] = []
     for name in names {
-      try checkCancelled()
-      let chunk: MeetingChunk?
-      do {
-        chunk = try await deps.store.readChunk(
-          of: header.id, track: track, name: name, cipher: cipher)
-      } catch {
-        throw Self.meetingStop(error)
-      }
-      if let chunk {
+      if try await read(name, of: track, in: header, cipher: cipher, into: &windows) {
         opened += 1
-        do { try windows.add(chunk) } catch { throw Stop.meeting(step: "open", code: 0) }
       } else {
         tally.skipped += 1
       }
       while let window = windows.next(final: false) {
         if gather { gathered += window.samples }
-        out += try await handle(window, isLast: false, carry: &carry, model: model)
+        let heard = try await withoutEcho(window, &echo, of: header, cipher: cipher)
+        out += try await handle(heard, isLast: false, carry: &carry, model: model)
       }
     }
     if !names.isEmpty && opened == 0 { throw Stop.meeting(step: "open", code: 0) }
@@ -339,12 +348,47 @@ public actor MeetingTranscriber {
     while let window = next {
       next = windows.next(final: true)
       if gather { gathered += window.samples }
-      out += try await handle(window, isLast: next == nil, carry: &carry, model: model)
+      let heard = try await withoutEcho(window, &echo, of: header, cipher: cipher)
+      out += try await handle(heard, isLast: next == nil, carry: &carry, model: model)
     }
     if !carry.samples.isEmpty {
       out += try await recognize(carry.samples, at: carry.start, model: model)
     }
     return (out, gathered)
+  }
+
+  private func withoutEcho(
+    _ window: MeetingWindow, _ echo: inout EchoReference?, of header: MeetingHeader,
+    cipher: any HistoryCipher
+  ) async throws -> MeetingWindow {
+    guard var reference = echo else { return window }
+    var far = reference.windows.next(final: false)
+    while far == nil, let name = reference.names.popFirst() {
+      _ = try await read(name, of: .system, in: header, cipher: cipher, into: &reference.windows)
+      far = reference.windows.next(final: false)
+    }
+    let cleaned = reference.suppressor.clean(
+      window.samples, reference: (far ?? reference.windows.next(final: true))?.samples ?? [])
+    echo = reference
+    if cleaned.suppressed { tally.echoSamples += window.samples.count }
+    return MeetingWindow(start: window.start, samples: cleaned.samples)
+  }
+
+  private func read(
+    _ name: String, of track: MeetingTrack, in header: MeetingHeader, cipher: any HistoryCipher,
+    into windows: inout MeetingTrackWindows
+  ) async throws -> Bool {
+    try checkCancelled()
+    let chunk: MeetingChunk?
+    do {
+      chunk = try await deps.store.readChunk(
+        of: header.id, track: track, name: name, cipher: cipher)
+    } catch {
+      throw Self.meetingStop(error)
+    }
+    guard let chunk else { return false }
+    do { try windows.add(chunk) } catch { throw Stop.meeting(step: "open", code: 0) }
+    return true
   }
 
   private func handle(
@@ -462,6 +506,7 @@ public actor MeetingTranscriber {
       "pieces=\(tally.pieces)",
       "utterances=\(tally.utterances)",
       "echoDropped=\(tally.echoDropped)",
+      "echoSeconds=\(tally.echoSamples / Int(AudioFormat.sampleRate))",
       "skippedChunks=\(tally.skipped)",
       "tookSeconds=\(took / 1_000_000_000)",
     ]

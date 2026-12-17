@@ -2,6 +2,7 @@ import Foundation
 
 struct SubtitleAudio: Sendable {
   static let capSeconds = 14.0
+  static let callFloorPeak: Float = 0.001
   static let mineFloorPeak: Float = 0.01
 
   private static let floorSeconds = 1.0
@@ -9,7 +10,7 @@ struct SubtitleAudio: Sendable {
   private let floorPeak: Float
   private(set) var samples: [Float] = []
 
-  init(floorPeak: Float = 0.001) {
+  init(floorPeak: Float = SubtitleAudio.callFloorPeak) {
     self.floorPeak = floorPeak
   }
 

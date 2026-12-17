@@ -301,7 +301,7 @@ opens it again; each transcription pass that recognised any audio or wrote a
 transcript writes one line
 saying how many meetings it transcribed, how many seconds of audio and pieces it
 went through, how many lines the transcripts hold and how many of your words were
-dropped as echo, how many of the recording's three-second pieces it could not open, how long it took,
+dropped as echo, for how many seconds of your track the call's sound was found in it and removed, how many of the recording's three-second pieces it could not open, how long it took,
 and which model it used — never the text. When a call could not be split into
 speakers, a line says at which step and with which error code. Renaming, pinning, opening, copying,
 exporting or deleting a meeting in *Meetings (Beta)*, and playing or saving its
