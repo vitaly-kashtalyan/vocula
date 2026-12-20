@@ -77,6 +77,7 @@ struct SubtitlesView: View {
       Divider()
       SubtitlesFooter(subtitles: subtitles)
     }
+    .background(Theme.windowBackground)
   }
 
   private func row(_ line: SubtitleLine, newest: Bool) -> some View {
