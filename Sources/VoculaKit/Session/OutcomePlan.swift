@@ -6,7 +6,6 @@ public struct OutcomePlan: Equatable, Sendable {
     public let detail: String
   }
 
-  public var recordsUsage = false
   public var forgetsHold = false
   public var line: Line?
   public var notice: String?
@@ -26,8 +25,6 @@ public enum OutcomePolicy {
   ) -> OutcomePlan {
     var plan = OutcomePlan()
     switch state {
-    case .sent:
-      plan.recordsUsage = true
     case .noSpeech:
       plan.forgetsHold = true
       plan.line = OutcomePlan.Line(
@@ -49,7 +46,7 @@ public enum OutcomePolicy {
         forRawReason: reason,
         historyIsRecording: historyIsRecording,
         inputIsSilenced: silenced)
-    case .recorded, .transcribing, .transcribed:
+    case .sent, .recorded, .transcribing, .transcribed:
       break
     }
     return plan

@@ -284,10 +284,6 @@ public actor DictationController {
     }
   }
 
-  public func skip(session: Int) async {
-    await gate.finish(session)
-  }
-
   private func finishPending(_ session: Int) async {
     pending = max(0, pending - 1)
     await gate.finish(session)

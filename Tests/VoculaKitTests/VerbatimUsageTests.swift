@@ -4,7 +4,7 @@ import Testing
 @Suite("Text(verbatim:) means data, and only data")
 struct VerbatimUsageTests {
   private static let copyNamespaces = [
-    "MenuCopy.", "CommonCopy.", "HistoryScreenCopy.", "LicenceScreenCopy.", "OnboardingScreenCopy.",
+    "MenuCopy.", "CommonCopy.", "HistoryScreenCopy.", "OnboardingScreenCopy.",
     "MicrophoneScreenCopy.", "LanguageScreenCopy.", "DiagnosticsScreenCopy.", "KeyboardScreenCopy.",
     "ModelScreenCopy.", "StatusScreenCopy.", "RefinementScreenCopy.", "AppearanceScreenCopy.",
     "SidebarCopy.",

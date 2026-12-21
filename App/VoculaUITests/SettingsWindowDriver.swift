@@ -70,7 +70,7 @@ enum Sidebar {
     "keyboard", "languages", "microphone", "models", "refinement",
     "meetings",
     "history", "diagnostics",
-    "licence", "appearance",
+    "appearance",
   ]
   static let groups = ["dictation", "data", "app"]
 

@@ -23,17 +23,16 @@ Dictation for macOS that runs entirely on your Mac, in up to 100 languages.</p>
 <!-- A screen recording of one dictation goes here, once there is one to record:
      hold the key, speak a sentence, watch it land in a text field. -->
 
-There is no account and no sign-in, and nothing you dictate ever leaves this
-Mac. The app itself talks to one place, this project's GitHub releases, for two
-things: it fetches a model by itself whenever one it needs is missing — the
+Vocula is free, all of it: no trial, no daily limit, no key. There is no account and
+no sign-in, and nothing you dictate ever leaves this Mac. The app itself talks
+to one place, this project's GitHub releases, for two things: it fetches a model by itself whenever one it needs is missing — the
 speech model at launch, the speaker separation model the first time you record a
 meeting, and Parakeet for *Live Subtitles (Beta)* when a subtitled meeting
 starts — and the clean-up model if you ask for it; and — while you leave the
 switch on — it asks once a day whether a newer version of Vocula exists. The one
 other request is macOS's: a subtitle translation language this Mac does not
 have, picked or already chosen when the Subtitles panel opens, lets macOS offer
-to download it from Apple. Your licence is checked
-here, offline.
+to download it from Apple.
 
 ## How it works
 
@@ -86,7 +85,6 @@ Nothing you say. Ever.
 | Subtitle translation | This Mac, through Apple's Translation framework, between languages installed on this Mac. One that is not, picked or already chosen when the panel opens, lets macOS offer to download it from Apple. |
 | Clean-up, if you switch it on | This Mac, on the GPU. The model sees the transcript and nothing else. |
 | Dictation history | This Mac, AES-GCM encrypted, one file per day, kept a year. The key is in your login keychain. |
-| Licence check | This Mac. An Ed25519 signature against a public key compiled into the binary. |
 | Model download | This project's GitHub releases. The speech model is fetched by itself at launch whenever it is missing, waiting for a connection macOS does not mark as expensive or Low Data; the Models screen's button and the clean-up model download on request. The 19 MB speaker separation model is fetched by itself when a meeting starts recording and it is missing, over any connection but one in Low Data Mode, a personal hotspot included; it has no button. Parakeet Ultra (555 MB) is fetched by itself for *Live Subtitles (Beta)* when a meeting starts recording with them on, or they are switched on during one, and it is missing — whatever engine dictation uses — waiting, like the speech model, for a connection that is neither expensive nor Low Data, and cancelled when subtitles stop. SHA-256 verified. |
 | Update check | This project's GitHub releases, once a day, while the switch on Settings → Permissions is on. It asks whether a newer version exists and sends nothing about you. A newer version is named in the menu bar menu and on Settings → Permissions, and is downloaded only when you choose Install. |
 
@@ -113,7 +111,7 @@ by [Sparkle](https://github.com/sparkle-project/Sparkle), pinned by commit in
 `App/project.yml`, and it fetches one signed XML file from the same GitHub
 releases the models come from.
 
-No telemetry, no analytics, no crash reporting, no licence server. The
+No telemetry, no analytics, no crash reporting. The
 third-party components in the app are the two recognition engines — whisper.cpp
 and FluidAudio — MLX and swift-transformers for the optional clean-up model, and Sparkle, every
 one and every package they pull in pinned by exact version, commit or checksum
@@ -169,19 +167,14 @@ Download the signed, notarised build from
 Drag Vocula into Applications and open it from there: a copy opened from the
 disk image cannot update itself.
 
-## Buying a build
+## The signed build, and your own
 
-The source builds into a working app. Nothing is held back and there is no
-reduced edition; the licence check is in this repository like everything else —
-`LicenceVerifier` and the trial that gates it are a few files you can read, and
-delete.
+The download and the source are the same app, whole: there is no paid edition
+and nothing is held back. What the download is, exactly: this source, compiled
+once, signed with a Developer ID certificate and notarised by Apple.
 
-What the paid build is, exactly: this source, compiled once, signed with a
-Developer ID certificate and notarised by Apple.
-
-Whether that is worth paying for is your call, but the difference is measurable
-rather than a matter of taste. macOS binds Accessibility and Microphone to a
-bundle id **and its signature**, and the encrypted history key is ACL'd to the
+The signature is the one difference. macOS binds Accessibility and Microphone to
+a bundle id **and its signature**, and the encrypted history key is ACL'd to the
 same signature. An ad-hoc signature changes on every build.
 
 > [!IMPORTANT]
@@ -191,14 +184,8 @@ same signature. An ad-hoc signature changes on every build.
 > that. It can still record a meeting: it gets its own System Audio Recording
 > prompt and records (measured); whether a rebuild asks again is not measured.
 
-Building it yourself is free, and of course always will be.
 `App/Signing.xcconfig` ships ad-hoc by default precisely so that a stranger with
 no Apple account can clone this repository and get a running app.
-
-A build from source runs unlimited for thirty days, then ten inserted dictations
-a day until a key is pasted into Settings → Licence. A dictation only counts
-against that if the text actually reached your caret: a cancelled gesture, a
-silent recording, a refusal and a dead microphone all cost nothing.
 
 ## Requirements
 
@@ -288,8 +275,8 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2101 tests: 1525 from `swift test` (the sum of the totals it prints, one per test
-target), 543 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
+2062 tests: 1498 from `swift test` (the sum of the totals it prints, one per test
+target), 531 in the hosted app bundle, 33 driving the real interface. The UI tests are opt-in with `TEST_RUNNER_VOCULA_UI_TESTS=1` because
 they take over the screen, and `TEST_RUNNER_VOCULA_UI_LANG=de` runs the same
 suite against a translated interface, which is the run that catches layout. Three of
 the 33 check English copy and skip whenever a language is set, so a run without
@@ -450,9 +437,6 @@ Stated here rather than discovered later.
   A meeting stops by itself only after 15 minutes in which nothing was heard,
   and any sound from any app counts, however faint — so a meeting forgotten
   beside music or a video keeps the Mac awake until you choose *Stop Meeting*.
-- **A licence cannot be revoked individually.** Verification is offline, so
-  there is no server to ask — which is the whole point, and the cost is that a
-  refund leaves a working key.
 - **A dictated command lands at a shell prompt; it does not run itself.** The
   transcript is folded to one line before it is pasted — and so is whatever the
   clean-up model returns — so nothing in it carries a Return. A modal editor is the exception that remains: in vim's normal mode
@@ -482,8 +466,8 @@ something breaks there, the fix is usually to move the *decision* into
 ## Open source, but not open contribution
 
 Pull requests are not accepted, and that is a policy rather than a backlog: a
-merged patch leaves its author's copyright in the tree, which ends any
-possibility of relicensing work whose binary is sold. A fork-and-close workflow
+merged patch leaves its author's copyright in the tree, and the licence of the
+whole could then never be changed without them. A fork-and-close workflow
 would be dishonest about that, so it is said here, before anyone does the work.
 
 What is genuinely wanted: bug reports, measurements that contradict something

@@ -370,8 +370,8 @@ trust, and it is built from this same public source, but it is a different file
 than the one you checked.
 
 An update is downloaded only when you choose to install it. Nothing is
-installed until you say so. There are no accounts, no telemetry, no analytics,
-no crash reporting and no licence server.
+installed until you say so. There are no accounts, no telemetry, no analytics
+and no crash reporting.
 
 **A translation language, from Apple, only when you accept it.** Subtitles
 translate only between languages macOS has installed. When the Subtitles panel

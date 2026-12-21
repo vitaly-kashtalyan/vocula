@@ -6,10 +6,10 @@ cd "$(dirname "$0")/.."
 [ -f App/project.yml ] || { echo "screenshots: not the repository root" >&2; exit 1; }
 [ $# -gt 0 ] || set -- en
 
-# History, Diagnostics and Licence draw the owner's own data: real transcripts,
-# real device names, a real e-mail. The rest is read out of SettingsSection so
-# that a section added there cannot be forgotten here.
-withheld=" history diagnostics licence "
+# History and Diagnostics draw the owner's own data: real transcripts, real
+# device names. The rest is read out of SettingsSection so that a section added
+# there cannot be forgotten here.
+withheld=" history diagnostics "
 sections=""
 for section in $(awk '/^  case status/{f=1} f{printf "%s ", $0; if ($0 !~ /,$/) exit}' \
   App/Vocula/UI/SettingsWindow.swift | sed 's/case//; s/,/ /g'); do

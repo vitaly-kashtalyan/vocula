@@ -1239,49 +1239,6 @@ struct EngineRefusalReleasesRecorderTests {
   }
 }
 
-private actor ResumeOnce {
-  private var continuation: CheckedContinuation<Bool, Never>?
-  init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
-  func fire(_ value: Bool) {
-    continuation?.resume(returning: value)
-    continuation = nil
-  }
-}
-
-private func finished(
-  within bound: Duration,
-  _ work: @escaping @Sendable () async -> Void
-) async -> Bool {
-  await withCheckedContinuation { continuation in
-    let once = ResumeOnce(continuation)
-    Task {
-      await work()
-      await once.fire(true)
-    }
-    Task {
-      try? await Task.sleep(for: bound)
-      await once.fire(false)
-    }
-  }
-}
-
-@Suite("A gesture refused before the controller ever saw it")
-struct RefusedGestureTests {
-  @Test("it does not wedge the insert order of every dictation after it")
-  func refusedSessionDoesNotWedgeTheQueue() async {
-    let history = FakeHistory()
-    let controller = makeController(history: history)
-
-    await controller.skip(session: 1)
-    await controller.handle(.start(session: 2))
-    await controller.handle(.stop(session: 2, reason: .releasedHold))
-
-    let drained = await finished(within: .seconds(10)) { await controller.drain() }
-    #expect(drained, "the insert queue was left waiting on a session that never ran")
-    #expect(await history.states.contains { $0.1 == .sent })
-  }
-}
-
 @Suite("Refinement in the pipeline")
 struct RefinementPipelineTests {
   private func insertedText(

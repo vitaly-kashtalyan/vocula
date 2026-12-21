@@ -77,7 +77,6 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.setActivationPolicy(.regular)
     guard !Self.isHostingTests else { return }
-    UsageLedger().startTrialIfNeeded()
     AppSettings().appearance.apply()
     if Self.anotherCopyIsRunning {
       NSRunningApplication.runningApplications(

@@ -86,7 +86,6 @@ translation must pick one word per row and use it in prose too.
 | `Subtitles` | `subtitles.panel.title`, the panel the menu item opens |
 | `History` | `settings.section.history` |
 | `Diagnostics` | `settings.section.diagnostics` |
-| `Licence` | `settings.section.licence` |
 | `Appearance` | `settings.section.appearance` |
 | `Dictation`, `Data`, `App` | The three sidebar group headings |
 | `Copy the last transcript` | The menu item, quoted by every refusal that offers recovery |
@@ -129,11 +128,11 @@ waiting on a native reader):
 **Plural categories are not a translator's choice, they are CLDR's**, and the
 same three English words have three different right answers:
 
-| Locale | what `one` covers | so `licence.trialDaysLeft` one-form is |
+| Locale | what `one` covers | so a one-form may be |
 |---|---|---|
-| `en`, `es`, `de`, `fr`, `it`, `pt-BR` | exactly 1 | the words "last day" |
-| `ru`, `uk` | 1, 21, 31, 101 | a COUNT — "last day" would lie at 21 |
-| `pl` | exactly 1 (21 is `many`) | the words "last day" |
+| `en`, `es`, `de`, `fr`, `it`, `pt-BR` | exactly 1 | words without the number, such as "last day" |
+| `ru`, `uk` | 1, 21, 31, 101 | a COUNT only — "last day" would lie at 21 |
+| `pl` | exactly 1 (21 is `many`) | words without the number, such as "last day" |
 
 `App/VoculaTests/RussianPluralTests` asserts the value at n = 1, 2, 5, 21 and
 101 for exactly this reason. A set-size assertion passes with the forms in the

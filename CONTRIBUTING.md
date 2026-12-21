@@ -10,10 +10,9 @@ copyright inside this tree, permanently and without a paper trail. GPL-3.0
 keeps distribution working, but it does not consolidate ownership, and two
 things stop being possible the moment a single foreign line lands:
 
-- **Relicensing.** Vocula is GPL-3.0 with a paid, notarised binary. Selling that
-  binary under any other terms — a commercial licence beside the GPL one, which
-  is the ordinary shape of this model — needs permission from every copyright
-  holder in the tree, for ever.
+- **Relicensing.** Vocula is free, under GPL-3.0. Moving it to another licence,
+  or offering it under a second one beside the GPL, needs permission from every
+  copyright holder in the tree, for ever.
 - **A clean title.** Anyone acquiring or licensing this work has to be told who
   owns what. "Some of it, from strangers, over several years" is an answer that
   ends conversations.
@@ -44,9 +43,9 @@ Open an issue. There is no template to fill in.
 ## Forking
 
 Fork freely — that is what GPL-3.0 is for, and it needs no permission or
-notification. Ship your own build, change whatever you like, including the
-licence check. The obligation the licence puts on you is to carry it forward:
-your fork stays GPL-3.0 and its source stays available to whoever you give it to.
+notification. Ship your own build, change whatever you like. The obligation
+the licence puts on you is to carry it forward: your fork stays GPL-3.0 and its
+source stays available to whoever you give it to.
 
 ## Building it
 

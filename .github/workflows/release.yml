@@ -164,7 +164,7 @@ jobs:
       # Release strips the symbols out of the binary and leaves them here. A
       # crash report from a shipped build is unreadable without the dSYM of
       # that exact build, and it cannot be reproduced: the signature carries a
-      # nonce. Kept beside the run, not in the release — buyers do not need it.
+      # nonce. Kept beside the run, not in the release — users do not need it.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: Vocula-symbols
@@ -186,7 +186,7 @@ jobs:
 
           # The changelog alone reaches the in-app update pane. The standing
           # description below it is written for a stranger on a release page and
-          # would tell a buyer mid-update to drag a DMG they are not downloading.
+          # would tell a user mid-update to drag a DMG they are not downloading.
           #
           # sed: Sparkle renders this as markdown, where generate-notes' leading
           # HTML comment is not hidden but printed.

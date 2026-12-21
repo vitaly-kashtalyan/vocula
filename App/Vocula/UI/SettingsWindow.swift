@@ -5,7 +5,7 @@ import VoculaKit
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
   case status, permissions, keyboard, languages, microphone, models, refinement, meetings,
-    history, diagnostics, licence, appearance
+    history, diagnostics, appearance
 
   var id: Self { self }
 
@@ -51,10 +51,6 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
       return .init(
         "settings.section.diagnostics", defaultValue: "Diagnostics",
         comment: "Sidebar section: the diagnostic log.")
-    case .licence:
-      return .init(
-        "settings.section.licence", defaultValue: "Licence",
-        comment: "Sidebar section: trial state and licence key.")
     case .appearance:
       return .init(
         "settings.section.appearance", defaultValue: "Appearance",
@@ -88,7 +84,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         .init(
           "settings.group.app", defaultValue: "App",
           comment: "Sidebar group heading, shown upper-cased."),
-        [.licence, .appearance]
+        [.appearance]
       ),
     ]
 
@@ -104,7 +100,6 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case .microphone: return "mic"
     case .history: return "clock.arrow.circlepath"
     case .diagnostics: return "stethoscope"
-    case .licence: return "key"
     case .appearance: return "circle.lefthalf.filled"
     }
   }
@@ -234,8 +229,6 @@ struct SettingsWindowView: View {
       MeetingsSettingsSection(meetings: meetings)
     case .history:
       HistorySettingsSection(model: historyModel, menu: menu)
-    case .licence:
-      LicenceSettingsView()
     case .appearance:
       AppearanceSettingsView()
     }
