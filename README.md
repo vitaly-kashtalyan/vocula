@@ -108,7 +108,7 @@ Whisper was not run on that test.
 | --- | --- | --- |
 | **A cleaner sentence** | about ½ s more per dictation | an optional local model drops filler words, and your own words are pasted if it loses a number, a "not" or a question |
 | **No accidental commands** | 1 line per paste | line breaks become spaces, so a shell runs nothing by itself |
-| **A history only you can open** | 1 encrypted file per day, kept a year | the key stays in your login keychain |
+| **An encrypted history** | 1 sealed file per day, kept a year | the key is in your login keychain |
 | **Calls written down** (beta) | speakers told apart in calls up to 2 hours | the recording is transcribed on your Mac when the call ends |
 | **Live subtitles** (beta) | 25 languages heard | a second Parakeet listens, and Apple's Translation translates on your Mac |
 | **Code you can check** | 2062 tests | every decision lives in a kit that needs no hardware to test |
