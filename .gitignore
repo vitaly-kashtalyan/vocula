@@ -37,11 +37,13 @@ App/Local.xcconfig
 
 # Every markdown file at the ROOT is a maintainer's note until it is named here.
 # Anchored, so it cannot reach the tracked .md under .github/, Localization/ and
-# Packaging/. The four exceptions are what a stranger is owed: how to build it,
-# what it stores, that patches are not accepted, and where to report a hole.
+# Packaging/. The five exceptions are what a stranger is owed: how to build it,
+# what it stores, what does not work, that patches are not accepted, and where
+# to report a hole.
 /*.md
 !/README.md
 !/PRIVACY.md
+!/LIMITATIONS.md
 !/CONTRIBUTING.md
 !/SECURITY.md
 docs/

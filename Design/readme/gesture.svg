@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" width="900" height="250" role="img" aria-label="Hold the key, speak, release: the text lands at the caret">
+<title>Hold the key, speak, release: the text lands at the caret</title>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#EAE7E5}
+.h{font-size:26px;font-weight:600}
+.q{font-size:20px;fill:#A19E9A}
+.n{font-size:36px;font-weight:700;letter-spacing:-.5px}
+.c{fill:#110F0D}
+.m{text-anchor:middle}
+.k{animation:k 5s infinite}
+.w{transform-box:fill-box;transform-origin:center;transform:scaleY(.12);animation:w 5s infinite}
+.s{animation:s 5s infinite}
+.i{animation:i 1s steps(1) infinite}
+@keyframes k{0%,8%{transform:translateY(0)}12%,56%{transform:translateY(6px)}60%,100%{transform:translateY(0)}}
+@keyframes w{0%,12%{transform:scaleY(.12)}18%{transform:scaleY(.9)}25%{transform:scaleY(.45)}32%{transform:scaleY(1)}40%{transform:scaleY(.55)}48%{transform:scaleY(.95)}56%,100%{transform:scaleY(.12)}}
+@keyframes s{0%,61%{opacity:0}62%,96%{opacity:1}100%{opacity:0}}
+@keyframes i{0%{opacity:1}50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.w{transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect class="c" width="288" height="250" rx="24"/><rect class="c" x="306" width="288" height="250" rx="24"/><rect class="c" x="612" width="288" height="250" rx="24"/>
+<rect x="103" y="43" width="82" height="82" rx="18" fill="#36322E"/>
+<g class="k"><rect x="103" y="35" width="82" height="82" rx="18" fill="#EAE7E5"/><text x="144" y="86" class="m" style="font-size:30px;font-weight:600;fill:#110F0D">fn</text></g>
+<text x="144" y="178" class="h m">Hold</text><text x="144" y="210" class="q m">in any app</text>
+<g fill="#F3AE58"><rect class="w" style="animation-delay:0s" x="373" y="73" width="8" height="14" rx="4"/><rect class="w" style="animation-delay:0.06s" x="389" y="65" width="8" height="30" rx="4"/><rect class="w" style="animation-delay:0.12s" x="405" y="56" width="8" height="48" rx="4"/><rect class="w" style="animation-delay:0.18s" x="421" y="67" width="8" height="26" rx="4"/><rect class="w" style="animation-delay:0s" x="437" y="50" width="8" height="60" rx="4"/><rect class="w" style="animation-delay:0.06s" x="453" y="61" width="8" height="38" rx="4"/><rect class="w" style="animation-delay:0.12s" x="469" y="53" width="8" height="54" rx="4"/><rect class="w" style="animation-delay:0.18s" x="485" y="69" width="8" height="22" rx="4"/><rect class="w" style="animation-delay:0s" x="501" y="60" width="8" height="40" rx="4"/><rect class="w" style="animation-delay:0.06s" x="517" y="72" width="8" height="16" rx="4"/></g>
+<text x="450" y="178" class="h m">Speak</text><text x="450" y="210" class="q m">recognised on your Mac</text>
+<rect x="648" y="50" width="216" height="60" rx="12" fill="#1D1A17" stroke="#36322E" stroke-width="2"/>
+<text x="666" y="87" class="s" style="font-size:21px">Your words here</text><rect class="i" x="826" y="66" width="3" height="28" fill="#F3AE58"/>
+<text x="756" y="178" class="h m">Release</text><text x="756" y="210" class="q m">the text is at the caret</text>
+</svg>
