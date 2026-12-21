@@ -25,8 +25,6 @@ public struct AppSettings: @unchecked Sendable {
   public static let autoDetectLanguageDefault = LanguageSelection.default.autoDetect
   public static let pinnedLanguageKey = "language.pinned"
   public static let pinnedLanguageDefault = ""
-  public static let licenceKeyKey = "licence.key"
-  public static let licenceKeyDefault = ""
   public static let microphonePriorityKey = "audio.microphonePriority"
   public static let microphonePriorityDefault = ""
   public static let microphonePriorityMigratedKey = "audio.microphonePriorityMigrated"
@@ -107,11 +105,6 @@ public struct AppSettings: @unchecked Sendable {
 
   public func restoreLanguages(for family: ModelFamily) {
     languages = storedLanguages(for: family) ?? EngineLanguages.narrow(languages, to: family)
-  }
-
-  public var licenceKey: String {
-    get { defaults.string(forKey: Self.licenceKeyKey) ?? Self.licenceKeyDefault }
-    nonmutating set { defaults.set(newValue, forKey: Self.licenceKeyKey) }
   }
 
   public var microphonePriority: MicrophonePriorityList {

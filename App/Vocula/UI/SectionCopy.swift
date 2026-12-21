@@ -89,87 +89,6 @@ enum HistoryScreenCopy {
     comment: "Right end of the heat map's density legend.")
 }
 
-enum LicenceScreenCopy {
-  static let licensedTo = LocalizedStringResource(
-    "licence.licensedTo", defaultValue: "Licensed to",
-    comment: "Row label; the value beside it is the licence holder's own name.")
-  static let unlimited = LocalizedStringResource(
-    "licence.unlimited",
-    defaultValue:
-      "Unlimited dictation, on every Mac of yours. Verified right here, with no network connection at all, which is why there is no sign-in and no account.",
-    comment:
-      "States that LICENCE VERIFICATION is offline. This is a privacy claim about the product and must keep saying that checking the licence makes no network connection. Do NOT widen it to the whole app: Vocula fetches the speech model once and checks for its own updates daily."
-  )
-  static let personalLicence = LocalizedStringResource(
-    "licence.personal",
-    defaultValue:
-      "It is a personal licence, and it carries your address: please keep it to yourself.",
-    comment: "Asks the user not to share their key.")
-  static let removeItem = LocalizedStringResource(
-    "licence.remove.item", defaultValue: "Remove Licence…",
-    comment: "Button opening the remove-licence confirmation.")
-  static let removeTitle = LocalizedStringResource(
-    "licence.remove.title", defaultValue: "Remove this licence from this Mac?",
-    comment: "Confirmation dialog title.")
-  static let removeButton = LocalizedStringResource(
-    "licence.remove.button", defaultValue: "Remove Licence",
-    comment: "Confirms removing the licence.")
-  static let removeMessage = LocalizedStringResource(
-    "licence.remove.message",
-    defaultValue:
-      "Vocula will go back to ten dictations a day here. You can paste the key again at any time — it is in your receipt, and this is the only place it is stored.",
-    comment: "Confirmation dialog body. The daily number must agree with TrialPolicy.")
-  static let clockRow = LocalizedStringResource(
-    "licence.clock.row", defaultValue: "Latest date seen",
-    comment: "Row label; the value beside it is a date this Mac once reported.")
-  static let clockReset = LocalizedStringResource(
-    "licence.clock.reset", defaultValue: "Follow the Clock",
-    comment: "Button that makes the trial follow the system clock again.")
-  static let clockExplained = LocalizedStringResource(
-    "licence.clock.explained",
-    defaultValue:
-      "Your free use is measured against the latest date this Mac has reported, so that setting the clock back does not extend it. That date is in the future. If it was wrong — a flat battery, a restored virtual machine — this puts the trial back on the system clock.",
-    comment: "Explains why a wrong clock can end a trial early and what the button does.")
-  static let status = LocalizedStringResource(
-    "licence.status", defaultValue: "Status",
-    comment: "Row label for the trial or licence state.")
-  static let freeUse = LocalizedStringResource(
-    "licence.freeUse", defaultValue: "Free use",
-    comment: "Row label for what the trial still allows.")
-  static let offlineCheck = LocalizedStringResource(
-    "licence.offlineCheck",
-    defaultValue:
-      "Vocula checks your key on this Mac, with no network connection at all. That is why there is no sign-in, no account, and no limit on how many of your own Macs one licence will open.",
-    comment:
-      "A privacy claim about the product: LICENCE VERIFICATION is offline, and must keep saying so. Do NOT widen it to the whole app — the model download and the update check both use the network."
-  )
-  static let pasteButton = LocalizedStringResource(
-    "licence.paste.button", defaultValue: "Paste Licence Key",
-    comment: "Reads a licence key from the clipboard.")
-  static let clearButton = LocalizedStringResource(
-    "licence.clear", defaultValue: "Clear",
-    comment: "Empties the licence key field.")
-  static let notAKey = LocalizedStringResource(
-    "licence.notAKey",
-    defaultValue:
-      "That is not a Vocula licence key. What was pasted is above — check that the whole key was copied; it is about 120 characters and your mail client may have wrapped it across several lines, which is fine.",
-    comment: "Shown when the pasted text does not verify. 120 is the key's own length.")
-  static let pasteHint = LocalizedStringResource(
-    "licence.paste.hint",
-    defaultValue:
-      "Copy the key from your receipt, then press the button. Line breaks and spaces do not matter.",
-    comment: "Shown above an empty licence field.")
-  static let fieldPlaceholder = LocalizedStringResource(
-    "licence.field.placeholder", defaultValue: "Paste your licence key here",
-    comment: "Placeholder inside the licence key field.")
-  static let notActivated = LocalizedStringResource(
-    "licence.notActivated", defaultValue: "Not activated",
-    comment: "Status shown when no licence key is present.")
-  static let notRecognised = LocalizedStringResource(
-    "licence.notRecognised", defaultValue: "Not recognised",
-    comment: "Status shown when a key is present but does not verify.")
-}
-
 enum OnboardingScreenCopy {
   static func rowGranted(_ title: String) -> LocalizedStringResource {
     LocalizedStringResource(
@@ -743,12 +662,6 @@ extension KeyboardScreenCopy {
     "keyboard.state.releaseWithoutPress", defaultValue: "Only the release arrives",
     comment:
       "Row state: the press never came. Distinct from the press-only state by more than a word.")
-}
-
-extension LicenceScreenCopy {
-  static let buy = LocalizedStringResource(
-    "licence.buy", defaultValue: "Buy a licence…",
-    comment: "Opens the website. The checkout itself is English and out of scope.")
 }
 
 extension LanguageScreenCopy {

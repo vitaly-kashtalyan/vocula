@@ -9,7 +9,6 @@ enum CountedText {
   ) -> String {
     let format = bundle.localizedString(forKey: copy.key, value: nil, table: nil)
     guard format != copy.key else { return "\(copy.count)" }
-    let arguments: [CVarArg] = [copy.count] + copy.extra.map { $0 as CVarArg }
-    return String(format: format, locale: locale, arguments: arguments)
+    return String(format: format, locale: locale, copy.count)
   }
 }

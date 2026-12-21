@@ -21,19 +21,9 @@ struct CountedCopyTests {
       HistoryCopy.retentionDays(count: 1).key,
       HistoryCopy.words(count: 1).key,
       HistoryCopy.willBeDeleted(count: 1).key,
-      LicenceCopy.trialDaysLeft(count: 1).key,
-      LicenceCopy.dictationsLeftToday(count: 1, of: 10).key,
-      LicenceCopy.dictationsLeftNotice(count: 1).key,
       LanguageCopy.enginesLanguages(count: 1).key,
     ]
     #expect(Set(keys).count == keys.count)
     #expect(keys.allSatisfy { !$0.contains(" ") })
-  }
-
-  @Test("a second number is an argument, not a second plural")
-  func theLimitIsAnArgument() {
-    let copy = LicenceCopy.dictationsLeftToday(count: 3, of: 10)
-    #expect(copy.count == 3)
-    #expect(copy.extra == [10])
   }
 }

@@ -29,10 +29,6 @@ struct VoculaApp: App {
       settingsNavigation.selection = section
       openWindow(id: Self.mainWindowID)
     }
-    appDelegate.coordinator.presentLicence = { [settingsNavigation, openWindow] in
-      settingsNavigation.selection = .licence
-      openWindow(id: Self.mainWindowID)
-    }
     return Group {
       MenuBarExtra(isInserted: $menuBarIconVisible) {
         MenuBarContentView(

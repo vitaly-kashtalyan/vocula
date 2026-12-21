@@ -12,9 +12,6 @@ struct CountedTextTests {
     HistoryCopy.retentionDays(count: 2),
     HistoryCopy.words(count: 2),
     HistoryCopy.willBeDeleted(count: 2),
-    LicenceCopy.trialDaysLeft(count: 2),
-    LicenceCopy.dictationsLeftToday(count: 2, of: 10),
-    LicenceCopy.dictationsLeftNotice(count: 2),
     LanguageCopy.enginesLanguages(count: 99),
   ]
 
@@ -40,8 +37,6 @@ struct CountedTextTests {
   func singularAndPluralDiffer() {
     #expect(inEnglish(HistoryCopy.dictations(count: 1)) == "1 dictation")
     #expect(inEnglish(HistoryCopy.dictations(count: 2)) == "2 dictations")
-    #expect(inEnglish(LicenceCopy.trialDaysLeft(count: 1)) == "Trial · last day")
-    #expect(inEnglish(LicenceCopy.trialDaysLeft(count: 3)) == "Trial · 3 days left")
   }
 
   @Test("the distinction survives in the interface's own language")
@@ -49,13 +44,6 @@ struct CountedTextTests {
     #expect(
       CountedText.text(HistoryCopy.dictations(count: 1))
         != CountedText.text(HistoryCopy.dictations(count: 2)))
-  }
-
-  @Test("the second number is carried through, not swallowed")
-  func bothNumbersRender() {
-    let text = CountedText.text(LicenceCopy.dictationsLeftToday(count: 3, of: 10))
-    #expect(text.contains("3"))
-    #expect(text.contains("10"))
   }
 
   @Test("German plural forms resolve")

@@ -23,13 +23,10 @@ can read. Please do not open a public issue for anything in the list below.
 - Subtitle text reaching the disk, the diagnostic log or the network, or *Live
   Subtitles (Beta)* subtitling your microphone while *Show My Speech* is off, or
   showing anything you say during a dictation.
-- Forging a licence, or making the verifier accept one it should not.
 - Code execution through a model download, a build script, or a workflow here.
 
 ## Not in scope
 
-- Removing the licence check in your own build. The source is GPL-3.0 and that
-  is what the licence permits. It is a design decision, not a vulnerability.
 - Anything that needs code already running as you on an unlocked Mac. That
   threat model is stated plainly in [PRIVACY.md](PRIVACY.md) and is not
   defended against.
@@ -37,10 +34,6 @@ can read. Please do not open a public issue for anything in the list below.
   It is how insertion works, and PRIVACY.md says so. Likewise a meeting
   transcript you copy yourself (*Copy Transcript*, *Copy*) or export to a file
   (*Export…*): from there it is yours.
-- A licence key that keeps working after a refund, or one forwarded to a
-  friend. Verification is offline by design, so there is no server to revoke
-  against; that trade is deliberate and is what keeps the app from phoning
-  home.
 
 ## What to expect
 

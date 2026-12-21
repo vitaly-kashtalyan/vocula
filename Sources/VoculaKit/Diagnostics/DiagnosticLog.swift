@@ -87,7 +87,6 @@ public final class DiagnosticLog: @unchecked Sendable {
     "update.failed",
     "gesture.longHold",
     "gesture.rapidRetap",
-    "session.blocked",
     "audio.deviceMissing",
     "audio.deviceRefused",
     "audio.conversionFailed",

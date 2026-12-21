@@ -20,25 +20,10 @@ struct OutcomePlanTests {
       alreadyExplained: alreadyExplained)
   }
 
-  @Test("a sent dictation counts against the day and says nothing")
-  func sentCountsAndIsQuiet() {
-    let plan = plan(.sent)
-    #expect(plan.recordsUsage)
-    #expect(plan.line == nil)
-    #expect(plan.notice == nil)
-  }
-
   @Test(
-    "only a sent dictation counts",
-    arguments: [SessionState.recorded, .noSpeech, .transcribing, .transcribed, .rejected, .failed])
-  func nothingElseCounts(_ state: SessionState) {
-    #expect(plan(state, reason: "engineFailed").recordsUsage == false)
-  }
-
-  @Test(
-    "the states in flight ask for nothing",
-    arguments: [SessionState.recorded, .transcribing, .transcribed])
-  func inFlightStatesAreInert(_ state: SessionState) {
+    "a sent dictation and the states in flight ask for nothing",
+    arguments: [SessionState.sent, .recorded, .transcribing, .transcribed])
+  func quietStatesAreInert(_ state: SessionState) {
     #expect(plan(state) == OutcomePlan())
   }
 

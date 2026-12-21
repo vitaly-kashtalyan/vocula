@@ -52,19 +52,10 @@ struct RussianPluralTests {
     return String(format: format, locale: Locale(identifier: "ru"), count)
   }
 
-  @Test("the trial's one-form is a COUNT in Russian, never \"last day\"")
-  func trialDaysNeverSaysLastDay() throws {
-    #expect(try render("licence.trialDaysLeft", 1) == "Пробный · остался 1 день")
-    #expect(try render("licence.trialDaysLeft", 21) == "Пробный · остался 21 день")
-    #expect(try render("licence.trialDaysLeft", 3) == "Пробный · осталось 3 дня")
-    #expect(try render("licence.trialDaysLeft", 7) == "Пробный · осталось 7 дней")
-  }
-
   @Test("every counted key has four Russian forms that differ where they must")
   func countedKeysTakeFourForms() throws {
     for key in [
       "history.records", "history.retentionDays", "history.words",
-      "licence.dictationsLeftNotice",
     ] {
       let one = try render(key, 1)
       let few = try render(key, 3)

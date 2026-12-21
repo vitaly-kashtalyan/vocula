@@ -256,19 +256,6 @@ final class AppCoordinator: ObservableObject {
       for await signal in stream {
         self?.logSignal(signal)
         self?.noteGestureShape(signal)
-        if let self {
-          switch self.admits(signal) {
-          case .refuse(let session):
-            self.forgetGestureShape(signal)
-            await controller.skip(session: session)
-            continue
-          case .swallow:
-            self.forgetGestureShape(signal)
-            continue
-          case .admit:
-            break
-          }
-        }
         self?.trackOnset(signal)
         Cue.play(for: signal)
         await controller.handle(signal)
@@ -483,16 +470,6 @@ final class AppCoordinator: ObservableObject {
     }
   }
 
-  // A gesture the trial wall refuses never reaches the controller, so it never
-  // produces the outcome that would clear what noteGestureShape recorded.
-  private func forgetGestureShape(_ signal: DictationSignal) {
-    switch signal {
-    case .start(let session), .stop(let session, _), .cancel(let session, _):
-      gestureBeganAt[session] = nil
-      gestureHeldFor[session] = nil
-    }
-  }
-
   private func noteGestureShape(_ signal: DictationSignal) {
     let now = ContinuousClock.now
     let kbd = monitor?.lastKeyboardType ?? 0
@@ -521,47 +498,6 @@ final class AppCoordinator: ObservableObject {
 
   private static func milliseconds(_ duration: Duration) -> Int {
     Int(duration / .milliseconds(1))
-  }
-
-  let usage = UsageLedger()
-
-  private var blockedGestures = BlockedGestures()
-
-  var presentLicence: (() -> Void)?
-
-  private var licencePromptedDay: String {
-    get { settings.defaults.string(forKey: "licence.promptedDay") ?? "" }
-    set { settings.defaults.set(newValue, forKey: "licence.promptedDay") }
-  }
-
-  private func admits(_ signal: DictationSignal) -> GestureAdmission {
-    let admission = blockedGestures.admits(signal) {
-      usage.advance()
-      return usage.entitlement(licensed: isLicensed).allowsDictation
-    }
-    guard case .refuse(let session) = admission else {
-      return admission
-    }
-    log("session.blocked", "session=\(session)")
-    indicator.note(
-      String(
-        localized: "indicator.dailyLimit",
-        defaultValue: "Daily limit reached. More tomorrow, or add a licence.",
-        comment:
-          "Drawn on the indicator strip, which clamps at three lines; IndicatorChipSizeTests measures every locale against it."
-      ),
-      for: Self.refusalDismissDelay, alert: true)
-    let today = UsageLedger.dayKey(usage.now(), calendar: .current)
-    if licencePromptedDay != today {
-      licencePromptedDay = today
-      presentLicence?()
-    }
-    return admission
-  }
-
-  private var isLicensed: Bool {
-    if case .licensed = LicenceVerifier.verdict(for: settings.licenceKey) { return true }
-    return false
   }
 
   func cycleLanguage() {
@@ -718,14 +654,6 @@ final class AppCoordinator: ObservableObject {
       historyIsRecording: settings.isRecordingHistory && !recordingFailed,
       alreadyExplained: refusalDedup.alreadyExplained(session: session))
     gestureHeldFor[session] = nil
-    if plan.recordsUsage {
-      usage.recordDictation()
-      if case .limited(1) = usage.entitlement(licensed: isLicensed) {
-        indicator.note(
-          CountedText.text(LicenceCopy.dictationsLeftNotice(count: 1)),
-          alert: true)
-      }
-    }
     if let line = plan.line { log(line.event, line.detail) }
     if let notice = plan.notice {
       indicator.note(notice, for: Self.refusalDismissDelay, alert: true)
