@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 68" width="340" height="68" role="img" aria-label="Download Vocula for macOS, free">
+<title>Download Vocula for macOS, free</title>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#EAE7E5}
+.h{font-size:26px;font-weight:600}
+.q{font-size:20px;fill:#A19E9A}
+.n{font-size:36px;font-weight:700;letter-spacing:-.5px}
+.b{font-size:24px;font-weight:600;fill:#110F0D}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="340" height="68" rx="34" fill="#F3AE58"/>
+<path d="M50 22v18m-8-8 8 8 8-8M40 47h20" fill="none" stroke="#110F0D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="78" y="42" class="b">Download for macOS</text>
+</svg>

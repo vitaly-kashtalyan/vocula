@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" role="img" aria-label="Time to recognise a short phrase: Parakeet Ultra 32 to 36 ms, Whisper 217 to 230 ms">
+<title>Time to recognise a short phrase: Parakeet Ultra 32 to 36 ms, Whisper 217 to 230 ms</title>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#EAE7E5}
+.h{font-size:26px;font-weight:600}
+.q{font-size:20px;fill:#A19E9A}
+.n{font-size:36px;font-weight:700;letter-spacing:-.5px}
+.a{transform-box:fill-box;transform-origin:left;animation:6s linear infinite}
+.p{animation-name:p}.v{animation-name:v}
+@keyframes p{0%{transform:scaleX(0)}5.7%,100%{transform:scaleX(1)}}
+@keyframes v{0%{transform:scaleX(0)}37.2%,100%{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="900" height="340" rx="24" fill="#110F0D"/>
+<text x="48" y="66"><tspan class="h">Parakeet Ultra</tspan><tspan class="q" dx="14">Neural Engine, 25 languages</tspan></text>
+<rect class="a p" x="48" y="86" width="87.7" height="28" rx="4" fill="#F3AE58"/><text x="153.7" y="113" class="n">32–36 ms</text>
+<text x="48" y="178"><tspan class="h">Whisper</tspan><tspan class="q" dx="14">GPU, about 100 languages</tspan></text>
+<rect class="a v" x="48" y="198" width="560" height="28" rx="4" fill="#A19E9A"/><text x="626" y="225" class="n">217–230 ms</text>
+<path d="M48 262h804" stroke="#36322E" stroke-width="2"/>
+<text x="48" y="302" class="q">Phrases of 1.4–2.5 s, one M5 Pro. The bars run 10× slower than real time.</text>
+</svg>

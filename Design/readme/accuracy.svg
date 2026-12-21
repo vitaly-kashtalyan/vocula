@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-label="Word errors per 100 words with Parakeet Ultra: Russian 3.9, German 4.2, English 4.9, Ukrainian 6.1, Polish 6.8">
+<title>Word errors per 100 words with Parakeet Ultra: Russian 3.9, German 4.2, English 4.9, Ukrainian 6.1, Polish 6.8</title>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#EAE7E5}
+.h{font-size:26px;font-weight:600}
+.q{font-size:20px;fill:#A19E9A}
+.n{font-size:36px;font-weight:700;letter-spacing:-.5px}
+.a{transform-box:fill-box;transform-origin:left;animation:g .9s ease-out both}
+@keyframes g{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="900" height="400" rx="24" fill="#110F0D"/>
+<text x="48" y="62" class="h">Word errors per 100 words</text><text x="852" y="62" class="q" text-anchor="end">lower is better</text>
+<text x="48" y="116" class="q" style="fill:#EAE7E5">Russian</text><rect class="a" x="180" y="98" width="327.6" height="22" rx="4" fill="#F3AE58"/><text x="523.6" y="118" class="h">3.9</text>
+<text x="48" y="162" class="q" style="fill:#EAE7E5">German</text><rect class="a" x="180" y="144" width="352.8" height="22" rx="4" fill="#F3AE58"/><text x="548.8" y="164" class="h">4.2</text>
+<text x="48" y="208" class="q" style="fill:#EAE7E5">English</text><rect class="a" x="180" y="190" width="411.6" height="22" rx="4" fill="#F3AE58"/><text x="607.6" y="210" class="h">4.9</text>
+<text x="48" y="254" class="q" style="fill:#EAE7E5">Ukrainian</text><rect class="a" x="180" y="236" width="512.4" height="22" rx="4" fill="#F3AE58"/><text x="708.4" y="256" class="h">6.1</text>
+<text x="48" y="300" class="q" style="fill:#EAE7E5">Polish</text><rect class="a" x="180" y="282" width="571.2" height="22" rx="4" fill="#F3AE58"/><text x="767.2" y="302" class="h">6.8</text>
+<path d="M48 328h804" stroke="#36322E" stroke-width="2"/>
+<text x="48" y="366" class="q">FLEURS, 100 sentences per language, one M5 Pro. The other 20 are unmeasured.</text>
+</svg>

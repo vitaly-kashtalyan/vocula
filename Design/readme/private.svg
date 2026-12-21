@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-label="Every stage runs on your Mac. No words or sounds go out; models, updates and subtitle languages come in">
+<title>Every stage runs on your Mac. No words or sounds go out; models, updates and subtitle languages come in</title>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#EAE7E5}
+.h{font-size:26px;font-weight:600}
+.q{font-size:20px;fill:#A19E9A}
+.n{font-size:36px;font-weight:700;letter-spacing:-.5px}
+.d{animation:d 5s cubic-bezier(.5,0,.5,1) infinite}
+.r{stroke-dasharray:8 8;animation:r 1.2s linear infinite}
+@keyframes d{0%{transform:translateY(0);opacity:0}6%{opacity:1}90%{opacity:1}96%,100%{transform:translateY(256px);opacity:0}}
+@keyframes r{to{stroke-dashoffset:32}}
+.z{font-size:120px;font-weight:700;letter-spacing:-4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="900" height="430" rx="24" fill="#110F0D"/>
+<rect x="32" y="32" width="556" height="366" rx="20" fill="#1D1A17" stroke="#F3AE58" stroke-width="3"/>
+<text x="64" y="76" class="q">Your Mac</text>
+<path d="M76 112v256" stroke="#36322E" stroke-width="4"/>
+<circle cx="76" cy="112" r="9" fill="#1D1A17" stroke="#A19E9A" stroke-width="3"/><text x="106" y="121"><tspan class="h">Microphone</tspan><tspan class="q" dx="14">opens when you hold the key</tspan></text>
+<circle cx="76" cy="176" r="9" fill="#1D1A17" stroke="#A19E9A" stroke-width="3"/><text x="106" y="185"><tspan class="h">Speech detector</tspan><tspan class="q" dx="14">CPU</tspan></text>
+<circle cx="76" cy="240" r="9" fill="#1D1A17" stroke="#A19E9A" stroke-width="3"/><text x="106" y="249"><tspan class="h">Parakeet or Whisper</tspan><tspan class="q" dx="14">Neural Engine or GPU</tspan></text>
+<circle cx="76" cy="304" r="9" fill="#1D1A17" stroke="#A19E9A" stroke-width="3"/><text x="106" y="313"><tspan class="h">Clean-up</tspan><tspan class="q" dx="14">optional, GPU</tspan></text>
+<circle cx="76" cy="368" r="9" fill="#1D1A17" stroke="#A19E9A" stroke-width="3"/><text x="106" y="377"><tspan class="h">⌘V</tspan><tspan class="q" dx="14">into the app you are in</tspan></text>
+<circle class="d" cx="76" cy="112" r="9" fill="#F3AE58"/>
+<text x="632" y="142" class="z">0</text><text x="714" y="106" class="h">words sent</text><text x="714" y="138" class="h">sounds sent</text>
+<path d="M632 184h228" stroke="#36322E" stroke-width="2"/>
+<g fill="none" stroke="#A19E9A" stroke-width="3" stroke-linecap="round"><path class="r" d="M600 254h34"/><path d="m606 246-8 8 8 8"/><path class="r" d="M600 342h34"/><path d="m606 334-8 8 8 8"/></g>
+<text x="652" y="248" class="h">GitHub</text><text x="652" y="276" class="q">models and updates</text>
+<text x="652" y="336" class="h">Apple</text><text x="652" y="364" class="q">subtitle languages</text>
+</svg>
