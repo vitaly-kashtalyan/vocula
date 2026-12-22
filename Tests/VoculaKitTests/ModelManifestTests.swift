@@ -39,6 +39,24 @@ struct ModelManifestTests {
     #expect(!ModelManifest.transcriptionModels.contains(.speakerDiarizer))
   }
 
+  @Test("the live speaker model is pinned, and it is not a transcription engine")
+  func theLiveDiarizerIsPinnedAndNotAnEngine() {
+    let model = ModelManifest.descriptor(for: .liveDiarizer)
+    #expect(model.family == .parakeet)
+    #expect(model.fileName == "live-diarizer-25a90f9.zip")
+    #expect(model.unpacked == "live-diarizer-25a90f9")
+    #expect(model.licence.contains("OpenMDW-1.1"))
+    #expect(!ModelManifest.transcriptionModels.contains(.liveDiarizer))
+  }
+
+  @Test("the Parakeet credit names the live speaker model, its maker and its licence")
+  func theParakeetCreditNamesTheLiveDiarizer() {
+    let credit = ModelFamily.parakeet.engineCredit
+    for name in ["Nemotron 3 Diarization by NVIDIA", "Fluid Inference", "OpenMDW-1.1"] {
+      #expect(credit.contains(name), "\(name)")
+    }
+  }
+
   @Test("the Parakeet credit says FluidAudio also separates speakers, and whose weights")
   func theParakeetCreditNamesSpeakerSeparation() {
     let credit = ModelFamily.parakeet.engineCredit
