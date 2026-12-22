@@ -424,9 +424,9 @@ public actor MeetingTranscriber {
   private func marked(_ samples: [Float]) async throws -> [SpeechSegment] {
     try checkCancelled()
     guard let detector else { throw Stop.pass(step: "vad", code: 0) }
-    do { return try await detector.markup(samples).segments } catch SpeechDetectorError
-      .modelNotLoaded
-    {
+    do {
+      return try await detector.markup(samples).segments
+    } catch SpeechDetectorError.modelNotLoaded {
       throw Stop.pass(step: "vad", code: 0)
     } catch {
       if Task.isCancelled { throw Stop.cancelled }
