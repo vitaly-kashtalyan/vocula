@@ -24,6 +24,8 @@ can read. Please do not open a public issue for anything in the list below.
 - Subtitle text reaching the disk, the diagnostic log or the network, or *Live
   Subtitles (Beta)* subtitling your microphone while *Show My Speech* is off or
   no meeting records, or showing anything you say during a dictation.
+- Telling voices apart while *Show Speakers* is off, or from your microphone, or
+  anything about a voice reaching the disk, the log or the network.
 - Code execution through a model download, a build script, or a workflow here.
 
 ## Not in scope
