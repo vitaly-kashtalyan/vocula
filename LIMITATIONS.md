@@ -183,7 +183,8 @@ Stated here rather than discovered later.
   and unticking and ticking the box tries again. A copy that will not load is not
   deleted: if the message keeps coming back, untick the box, delete
   `~/Library/Application Support/app.vocula.mac/Models/live-diarizer-25a90f9`
-  and tick it again. Unticking alone leaves the model on disk.
+  and tick it again. Unticking alone leaves the model on disk. If the model
+  itself hangs, names come back only after you quit and reopen Vocula.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.

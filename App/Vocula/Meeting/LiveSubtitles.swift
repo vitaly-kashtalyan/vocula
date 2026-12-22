@@ -42,6 +42,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var detect: @Sendable (String) -> String?
     var preferredLanguages: @MainActor () -> [String]
     var interfaceLocale: @MainActor () -> Locale = { .interface }
+    var clock: @Sendable () -> ContinuousClock.Instant = { .now }
     var sleep: @Sendable (Duration) async throws -> Void
     var now: @Sendable () -> UInt64
     var makeSource: @Sendable () -> any PausableTrackSource
@@ -77,6 +78,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private static let modelPoll: Duration = .seconds(1)
   private static let promptLimit: Duration = .seconds(15)
+  static let freeingLimit: Duration = .seconds(10)
 
   private(set) var switchOn = false
   private(set) var running = false
@@ -225,8 +227,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     let (previous, named) = (naming, named)
     self.named = nil
     naming = Task {
-      await previous?.value
-      await named?.nameSpeakers(with: nil)
+      await freed(previous, named)
       guard !Task.isCancelled else { return }
       namesFailed = false
       guard showsSpeakers, listening,
@@ -237,6 +238,20 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       }
       await loadDiarizer()
     }
+  }
+
+  private func freed(_ previous: Task<Void, Never>?, _ named: LiveSubtitler?) async {
+    let freeing = Task {
+      await previous?.value
+      await named?.nameSpeakers(with: nil)
+    }
+    let inTime = await MeetingBound.wait(
+      for: freeing, atMost: Self.freeingLimit, sleep: environment.sleep)
+    if !inTime, !Task.isCancelled {
+      namesFailed = true
+      logFailure(.speakersFail, code: 0)
+    }
+    await freeing.value
   }
 
   private func loadDiarizer() async {
@@ -508,7 +523,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       discard: environment.discard, status: environment.status, detect: environment.detect,
       dictationActive: { sharedYield.isActive(at: now()) },
       dictationStarts: { sharedYield.starts }, languages: languages,
-      sleep: environment.sleep, clock: { .now },
+      sleep: environment.sleep, clock: environment.clock,
       publish: { [weak self] in await self?.receive($0, from: generation) },
       log: { [weak self] in await self?.currentLog() })
   }

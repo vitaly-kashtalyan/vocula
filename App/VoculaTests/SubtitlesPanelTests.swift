@@ -55,7 +55,8 @@ struct SubtitlesPanelTests {
     #expect(SubtitlesPanel(isSecondCopy: true).allowsToolTipsWhenApplicationIsInactive)
   }
 
-  @Test(arguments: ["en", "de", "es", "fr", "it", "pl", "pt-BR", "ru", "uk"])
+  @Test(
+    .timeLimit(.minutes(1)), arguments: ["en", "de", "es", "fr", "it", "pl", "pt-BR", "ru", "uk"])
   func theFooterFitsTheDefaultPanel(language: String) async throws {
     let locale = Locale(identifier: language)
     var environment = LiveSubtitles.Environment.fixture { nil }
@@ -63,7 +64,7 @@ struct SubtitlesPanelTests {
     environment.identifiers = { ["da", "fi", "nl", "pt", "zh-Hans", "zh-Hant"] }
     let subtitles = LiveSubtitles()
     subtitles.install(environment)
-    while subtitles.targets.isEmpty { await Task.yield() }
+    while subtitles.targets.isEmpty, !Task.isCancelled { await Task.yield() }
     let source = try #require(subtitles.sources.max { $0.name.count < $1.name.count })
     let target = try #require(subtitles.targets.max { $0.name.count < $1.name.count })
     _ = await subtitles.choose(

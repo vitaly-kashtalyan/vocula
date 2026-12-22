@@ -360,6 +360,20 @@ private final class FakeLiveDiarizer: LiveDiarizing, @unchecked Sendable {
     await rig.stop(run)
   }
 
+  @Test func myOwnLineIsNeverGivenACallersName() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler(showsMine: true)
+    await subtitler.nameSpeakers(with: FakeLiveDiarizer())
+    let run = await rig.start(subtitler)
+    rig.say("One.")
+    rig.sayMine("Mine.")
+    await rig.tick()
+    await settle(rig, subtitler)
+    #expect(rig.lines.map(\.mine) == [false, true])
+    #expect(rig.names == [name(0, 1)])
+    await rig.stop(run)
+  }
+
   @Test func aFailureFromBeforeTheQuietStopsNothing() async {
     let rig = SubtitleRig()
     let gate = Gate()

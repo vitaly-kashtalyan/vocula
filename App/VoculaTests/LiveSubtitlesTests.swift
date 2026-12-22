@@ -27,6 +27,7 @@ private func until(_ condition: () -> Bool) async {
 private final class Probe: @unchecked Sendable {
   struct State {
     var now: UInt64 = 1_000
+    var instant = ContinuousClock.now
     var opened = 0
     var closed = 0
     var pauses = 0
@@ -322,6 +323,7 @@ private final class Rig {
   let probe = Probe()
   let sleeper = ManualSleeper()
   let capturing = ManualSleeper()
+  let freeing = ManualSleeper()
   let fanout = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
   let log: DiagnosticLog
   let model = FakeModelSource()
@@ -354,7 +356,9 @@ private final class Rig {
   }
 
   func environment(isSecondCopy: Bool = false) -> LiveSubtitles.Environment {
-    let (probe, sleeper, capturing, voices) = (probe, sleeper, capturing, voices)
+    let (probe, sleeper, capturing, freeing, voices) = (
+      probe, sleeper, capturing, freeing, voices
+    )
     var environment = LiveSubtitles.Environment(
       defaults: defaults, isSecondCopy: isSecondCopy,
       loadRecognizer: { await probe.load() },
@@ -364,12 +368,17 @@ private final class Rig {
       status: { probe.status($0, $1) }, identifiers: { probe.identifiers() },
       detect: { _ in nil }, preferredLanguages: { self.preferred },
       sleep: {
-        try await ($0 == SubtitleCapture.cadence ? capturing : sleeper).sleep(for: $0)
+        switch $0 {
+        case SubtitleCapture.cadence: try await capturing.sleep(for: $0)
+        case LiveSubtitles.freeingLimit: try await freeing.sleep(for: $0)
+        default: try await sleeper.sleep(for: $0)
+        }
       },
       now: { probe.with { $0.now } }, makeSource: { ProbeTap(probe) },
       othersPlay: { await self.playing },
       showPanel: { _ in self.shown += 1 }, hidePanel: { self.hidden += 1 },
       log: { self.logs ? self.log : nil })
+    environment.clock = { probe.with { $0.instant } }
     environment.interfaceLocale = { Locale(identifier: "en") }
     environment.discardAll = { await self.discarded() }
     environment.announce = { self.announced.append($0) }
@@ -394,6 +403,11 @@ private final class Rig {
     capturing.fire()
     await until { capturing.sleeping > 0 }
     await settle()
+  }
+
+  func giveUpFreeing() async {
+    await until { freeing.sleeping == 2 }
+    freeing.fire()
   }
 
   func settle() async {
@@ -1338,11 +1352,49 @@ struct LiveSubtitlesSpeakersTests {
     await say("Two.", rig)
     #expect(subtitles.lines.map(\.text) == ["Two."])
     #expect(rig.voices.with { $0.loads } == 1)
+    await rig.giveUpFreeing()
+    await until { subtitles.panelLine == .names(.notWorking) }
     rig.voices.release()
-    await until { rig.voices.with { $0.loads } == 2 }
+    await subtitles.naming?.value
+    #expect(subtitles.panelLine == .none)
+    #expect(rig.voices.with { $0.loads } == 2)
     #expect(rig.voices.with { $0.mostAlive } == 1)
     await rig.stop(subtitles)
     await until { rig.voices.with { $0.alive } == 0 }
+  }
+
+  @Test func tickingAgainBesideAHungPredictionSaysTheNamesDoNotWork() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig, ticked: true)
+    await subtitles.naming?.value
+    rig.voices.with { $0.holdsPredictions = true }
+    await say("One.", rig)
+    await until { rig.voices.with { $0.held.count } == 1 }
+    subtitles.showSpeakers(false)
+    subtitles.showSpeakers(true)
+    #expect(subtitles.panelLine == .names(.delay))
+    await rig.giveUpFreeing()
+    await until { subtitles.panelLine == .names(.notWorking) }
+    #expect(rig.failures == ["step=speakersFail code=0"])
+    #expect(rig.voices.with { $0.loads } == 1)
+    rig.voices.release()
+    await subtitles.naming?.value
+    #expect(subtitles.panelLine == .names(.delay))
+    #expect(rig.voices.with { $0.mostAlive } == 1)
+    await rig.stop(subtitles)
+  }
+
+  @Test func afterFiveQuietMinutesTheOldNamesGo() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig, ticked: true)
+    await subtitles.naming?.value
+    await sayNamed("One.", rig, subtitles)
+    rig.probe.with { $0.instant += .seconds(300) }
+    await sayNamed("Two.", rig, subtitles)
+    #expect(subtitles.lines.map(\.speaker) == [nil, .numbered(1)])
+    await rig.stop(subtitles)
   }
 
   @Test func stoppingCancelsBothDownloads() async {
@@ -1777,6 +1829,26 @@ struct LiveSubtitlesWiringTests {
     #expect(!environment.model.claimedElsewhere())
     _ = try? await environment.loadRecognizer()
     #expect(warmedUp == 1)
+  }
+
+  @Test func eachModelIsReadyOnItsOwn() throws {
+    let store = ModelStore(
+      directory: FileManager.default.temporaryDirectory
+        .appendingPathComponent("vocula-ready-\(UUID().uuidString)"),
+      fileSystem: SystemModelFileSystem(),
+      manifest: [.parakeetUltra, .liveDiarizer].map(ModelManifest.descriptor(for:)))
+    defer { try? FileManager.default.removeItem(at: store.directory) }
+    let environment = LiveSubtitles.Environment.live(
+      services: SubtitleServices { _ in fatalError("nothing is fetched here") }, store: store,
+      dictationMayFetch: { false }, dictationWarmUp: {}, panel: { nil }, log: { nil })
+    #expect(!environment.speakerModel.ready())
+    for name in ModelManifest.descriptor(for: .liveDiarizer).contents {
+      try FileManager.default.createDirectory(
+        at: store.url(for: .liveDiarizer).appendingPathComponent(name),
+        withIntermediateDirectories: true)
+    }
+    #expect(environment.speakerModel.ready())
+    #expect(!environment.model.ready())
   }
 
   @Test func theSubtitlesFollowTheirDownloadersWait() async {
