@@ -51,12 +51,12 @@ Stated here rather than discovered later.
   is done or you turn clean-up off; the speech model then downloads at the next
   launch, or with "Download what is missing" on Settings → Models. The speaker
   separation model has a downloader of its own, which starts when a meeting
-  starts and can run beside these, and so does Parakeet for *Live Subtitles
-  (Beta)*. No model is fetched by two downloaders at once: while subtitles fetch
+  starts and can run beside these; Parakeet for *Live Subtitles (Beta)* has one
+  too, which starts when subtitles start. No model is fetched by two downloaders at once: while subtitles fetch
   Parakeet, dictation's request for it is refused — Settings → Models says it is
   being downloaded for Live Subtitles, and dictation's own automatic download of
   it is not tried again until the next launch — and while dictation fetches it,
-  subtitles wait and the panel says nothing.
+  subtitles wait and the panel does not say so.
 - **A language Parakeet cannot hear, missing from your Mac's language list,
   lands you on Parakeet.** The engine is chosen from the languages ticked in
   Vocula and the ones listed in System Settings → Language & Region. Someone on
@@ -119,19 +119,19 @@ Stated here rather than discovered later.
   three seconds after you finish. A program that keeps the sound output open in
   silence keeps it listening, and the Mac awake. Once its model has arrived, the
   panel says when it cannot listen: after 15 seconds of an unanswered permission
-  dialog, after a minute if it has heard nothing but silence since it started, or
-  when listening fails or delivers nothing; only then does it try again by
+  dialog, after a minute of listening if it has heard nothing but silence since it
+  started, or when listening fails or delivers nothing; only then does it try again by
   itself, at most once a minute. A model that failed to download or load is not
   tried again until you turn subtitles off and on, or restart Vocula. While a
   meeting records, *Show My Speech* appears in the panel's footer (it is not
   ticked at first) and adds what you say into the meeting's microphone, each such
   line starting with *Me*; without a recording your own speech is never shown.
-  Both are recognised by a Parakeet Ultra of its own (never Whisper, whatever
+  Other apps' sound and your speech are both recognised by a Parakeet Ultra of its own (never Whisper, whatever
   dictation uses, so only Parakeet's 25 languages) and translated by
   Apple's Translation framework into a language macOS has installed; a line it
   cannot translate is shown as said, with a note saying why. *Speech* tells the
   translator what is spoken — English unless you pick another — and never steers
-  recognition; *Detect Automatically* never detects Estonian, Latvian,
+  recognition; *Automatic* never detects Estonian, Latvian,
   Lithuanian, Maltese or Slovenian, and gives a sentence under 30 characters the
   last language it detected. Your own lines are always detected automatically,
   whatever *Speech* says, so yours in one of those five languages are not

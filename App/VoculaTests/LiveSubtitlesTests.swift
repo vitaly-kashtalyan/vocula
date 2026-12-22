@@ -878,6 +878,28 @@ struct LiveSubtitlesTests {
     await rig.stop(subtitles)
   }
 
+  @Test func aModelThatWillNotLoadEndsTheCapture() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.probe.with { $0.holdsLoads = true }
+    let probe = rig.probe
+    var environment = rig.environment()
+    environment.loadRecognizer = {
+      _ = await probe.load()
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    let subtitles = LiveSubtitles(environment)
+    subtitles.launched()
+    await until { probe.with { $0.heldLoads.count == 1 && $0.opened == 1 } }
+    probe.releaseLoads()
+    await until { probe.with { $0.closed } == 1 }
+    #expect(probe.with { $0.closed } == 1)
+    await subtitles.run?.value
+    #expect(subtitles.status == .modelFailed)
+    await rig.stop(subtitles)
+  }
+
   @Test func quittingDoesNotWaitForAnUnansweredPrompt() async {
     let rig = Rig()
     defer { rig.cleanUp() }

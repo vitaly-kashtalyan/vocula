@@ -3566,13 +3566,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Activé uniquement pendant que vous dictez ou enregistrez une réunion. Le reste du temps, il reste désactivé."
+            "value" : "Activé uniquement pendant que vous dictez ou enregistrez une réunion. Le reste du temps, il est désactivé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Attivo solo mentre detti o registri una riunione. Il resto del tempo resta spento."
+            "value" : "Attivo solo mentre detti o registri una riunione. Per il resto del tempo è spento."
           }
         },
         "pl" : {

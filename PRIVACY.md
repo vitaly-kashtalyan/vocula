@@ -171,7 +171,7 @@ in memory a second buffer of the microphone's sound, which only subtitles read.
 
 The panel floats over every Space and over full-screen apps; it carries macOS's
 flag asking that other apps not be shown its contents, but whether a screen
-share honours that has not been measured (see the last section). The switch, the
+share honours that has not been measured (see *What this does not protect you from*). The switch, the
 two languages, the text size, *Show My Speech* and where the panel sits are
 remembered in Vocula's settings.
 
