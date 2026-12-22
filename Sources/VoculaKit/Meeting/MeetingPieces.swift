@@ -6,6 +6,9 @@ enum MeetingPieces {
   static let carryReach = 48_000
   static let edge = 8_000
   static let minPiece = 8_000
+  static let minStretch = 8_000
+  static let levelBlock = 1_600
+  static let loudPeak: Float = 0.05
 
   struct Plan: Equatable, Sendable {
     let pieces: [Range<Int>]
@@ -16,15 +19,37 @@ enum MeetingPieces {
     carry + PCMSamples.boostedIfQuiet(window.map(MeetingRun.value))
   }
 
-  public static func plan(segments: [SpeechSegment], count: Int, isLast: Bool) -> Plan {
-    let ranges = segments.map { segment -> Range<Int> in
+  private static func ranges(_ segments: [SpeechSegment], count: Int) -> [Range<Int>] {
+    segments.map { segment -> Range<Int> in
       let from = min(count, max(0, PCMSamples.sampleCount(inLeading: segment.start.milliseconds)))
       return
         from..<min(count, max(from, PCMSamples.sampleCount(inLeading: segment.end.milliseconds)))
     }
     .filter { !$0.isEmpty }
     .sorted { $0.lowerBound < $1.lowerBound }
-    .flatMap { range in
+  }
+
+  static func quietStretches(in buffer: [Float], besides segments: [SpeechSegment]) -> [Range<Int>]
+  {
+    var stretches: [Range<Int>] = []
+    var from = 0
+    for marked in ranges(segments, count: buffer.count) + [buffer.count..<buffer.count] {
+      var start = from
+      for block in stride(from: from, to: marked.lowerBound, by: levelBlock) {
+        let end = min(block + levelBlock, marked.lowerBound)
+        if PCMSamples.peak(Array(buffer[block..<end])) >= loudPeak {
+          stretches.append(start..<block)
+          start = end
+        }
+      }
+      stretches.append(start..<max(start, marked.lowerBound))
+      from = max(from, marked.upperBound)
+    }
+    return stretches.filter { $0.count >= minStretch }
+  }
+
+  public static func plan(segments: [SpeechSegment], count: Int, isLast: Bool) -> Plan {
+    let ranges = ranges(segments, count: count).flatMap { range in
       stride(from: range.lowerBound, to: range.upperBound, by: maxPiece).map {
         $0..<min($0 + maxPiece, range.upperBound)
       }

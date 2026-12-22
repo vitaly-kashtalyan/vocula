@@ -35,6 +35,18 @@ import Testing
     #expect(split.filter { $0.speaker == .me } == unsplit.filter { $0.speaker == .me })
   }
 
+  @Test func theSplitHearsAQuietVoiceAsLoudAsTheRecogniserDoes() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    try rig.meeting(
+      lasting: 12,
+      system: [rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 8, for: 1, value: 100)])
+    await rig.run()
+    let track = try #require(rig.diarizer.samples.first)
+    #expect(track[32_000] == 10_000)
+    #expect(track[136_000] == 5_000)
+  }
+
   @Test func theDiarizerGetsTheRawTrack() async throws {
     let rig = TranscriberRig()
     try rig.meeting(

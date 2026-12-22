@@ -247,10 +247,17 @@ struct MeetingDiarizationSlowTests {
     return spans.map { ($0.lowerBound + callStart)...($0.upperBound + callStart) }
   }
 
-  @Test func twoVoicesBecomeTwoSpeakers() async throws {
-    let audio = try fixture("two-voices")
+  @Test("the second voice as loud as the first, and 45 dB quieter", arguments: [Float(1), 0.0056])
+  func twoVoicesBecomeTwoSpeakers(secondVoice: Float) async throws {
+    var audio = try fixture("two-voices")
     let spans = turns(of: audio)
     try #require(spans.count == 6)
+    for span in [spans[1], spans[3], spans[5]] {
+      for index in Int(
+        (span.lowerBound - callStart) * 16_000)..<Int(
+          (span.upperBound - callStart) * 16_000)
+      { audio[index] *= secondVoice }
+    }
 
     let lines = try await transcribed(
       mic: nil,
@@ -262,6 +269,8 @@ struct MeetingDiarizationSlowTests {
       diarizer: { try await ParakeetMeetingDiarizer.load(modelDirectory: diarizerModel) }
     ).transcript.utterances
 
+    let said = lines.map(\.text).joined(separator: " ").lowercased()
+    for word in ["laptops", "translations", "everyone"] { #expect(said.contains(word)) }
     #expect(Set(lines.map(\.speaker)) == [.numbered(1), .numbered(2)])
     for line in lines {
       let turn = spans.firstIndex {
