@@ -4,6 +4,7 @@ struct SubtitleCut: Equatable, Sendable {
   let committed: String?
   let dropSeconds: Double
   let pending: Bool
+  private(set) var span: ClosedRange<Double>? = nil
 }
 
 extension SubtitleCut {
@@ -34,8 +35,12 @@ extension SubtitleCut {
   }
 
   private init(committing count: Int, of words: [TimedText], drop: Double) {
-    let text = Self.join(words.prefix(count))
+    let kept = words.prefix(count)
+    let text = Self.join(kept)
     self.init(
       committed: text.isEmpty ? nil : text, dropSeconds: drop, pending: count < words.count)
+    if let first = kept.first, let last = kept.last {
+      span = first.start...max(first.start, last.end)
+    }
   }
 }

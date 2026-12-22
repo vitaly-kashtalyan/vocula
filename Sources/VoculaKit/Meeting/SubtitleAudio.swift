@@ -9,12 +9,17 @@ struct SubtitleAudio: Sendable {
 
   private let floorPeak: Float
   private(set) var samples: [Float] = []
+  private var gone = 0
 
   init(floorPeak: Float = SubtitleAudio.callFloorPeak) {
     self.floorPeak = floorPeak
   }
 
   var duration: Double { Double(samples.count) / Double(MeetingRecording.sampleRate) }
+
+  var start: Double { Double(gone) / Double(MeetingRecording.sampleRate) }
+
+  var end: Double { Double(gone + samples.count) / Double(MeetingRecording.sampleRate) }
 
   var peak: Float { PCMSamples.peak(samples) }
 
@@ -27,17 +32,22 @@ struct SubtitleAudio: Sendable {
       samples.append(contentsOf: run.samples.map(MeetingRun.value))
     }
     let cap = Int(Self.capSeconds) * MeetingRecording.sampleRate
-    if samples.count > cap { samples.removeFirst(samples.count - cap) }
+    if samples.count > cap { remove(samples.count - cap) }
   }
 
   mutating func drop(seconds: Double) {
     let wanted = (seconds * Double(MeetingRecording.sampleRate)).rounded()
     guard wanted > 0 else { return }
-    samples.removeFirst(wanted < Double(samples.count) ? Int(wanted) : samples.count)
+    remove(wanted < Double(samples.count) ? Int(wanted) : samples.count)
   }
 
   mutating func empty() {
-    samples.removeAll()
+    remove(samples.count)
+  }
+
+  private mutating func remove(_ count: Int) {
+    samples.removeFirst(count)
+    gone += count
   }
 
   func boosted() -> [Float] {

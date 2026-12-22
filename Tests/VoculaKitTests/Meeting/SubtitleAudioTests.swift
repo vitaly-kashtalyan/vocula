@@ -55,6 +55,31 @@ import Testing
     #expect(audio.samples.isEmpty)
   }
 
+  @Test func positionSurvivesTheCap() {
+    var audio = SubtitleAudio()
+    audio.append([run(seconds: 9, value: 1)])
+    #expect(audio.start == 0)
+    #expect(audio.end == 9)
+    audio.append([run(seconds: 11, value: 1)])
+    #expect(audio.start == 6)
+    #expect(audio.end == 20)
+  }
+
+  @Test func positionSurvivesDropAndEmpty() {
+    var audio = SubtitleAudio()
+    audio.append([run(seconds: 5, value: 1)])
+    audio.drop(seconds: 2)
+    #expect(audio.start == 2)
+    audio.empty()
+    #expect(audio.start == 5)
+    audio.append([run(seconds: 1, value: 1)])
+    #expect(audio.start == 5)
+    #expect(audio.end == 6)
+    audio.drop(seconds: 100)
+    #expect(audio.start == 6)
+    #expect(audio.end == 6)
+  }
+
   @Test func noPassUnderOneSecond() {
     var audio = SubtitleAudio()
     audio.append([run(seconds: 0.99, value: 16384)])
