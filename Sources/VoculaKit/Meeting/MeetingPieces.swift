@@ -6,6 +6,9 @@ enum MeetingPieces {
   static let carryReach = 48_000
   static let edge = 8_000
   static let minPiece = 8_000
+  static let minStretch = 8_000
+  static let levelBlock = 1_600
+  static let loudPeak: Float = 0.05
 
   struct Plan: Equatable, Sendable {
     let pieces: [Range<Int>]
@@ -16,15 +19,31 @@ enum MeetingPieces {
     carry + PCMSamples.boostedIfQuiet(window.map(MeetingRun.value))
   }
 
-  public static func plan(segments: [SpeechSegment], count: Int, isLast: Bool) -> Plan {
-    let ranges = segments.map { segment -> Range<Int> in
+  private static func ranges(_ segments: [SpeechSegment], count: Int) -> [Range<Int>] {
+    segments.map { segment -> Range<Int> in
       let from = min(count, max(0, PCMSamples.sampleCount(inLeading: segment.start.milliseconds)))
       return
         from..<min(count, max(from, PCMSamples.sampleCount(inLeading: segment.end.milliseconds)))
     }
     .filter { !$0.isEmpty }
     .sorted { $0.lowerBound < $1.lowerBound }
-    .flatMap { range in
+  }
+
+  static func quietStretches(in buffer: [Float], besides segments: [SpeechSegment]) -> [Range<Int>]
+  {
+    var quiet = RangeSet(0..<buffer.count)
+    for marked in ranges(segments, count: buffer.count) { quiet.remove(contentsOf: marked) }
+    for gap in quiet.ranges {
+      for from in stride(from: gap.lowerBound, to: gap.upperBound, by: levelBlock) {
+        let block = from..<min(from + levelBlock, gap.upperBound)
+        if PCMSamples.peak(Array(buffer[block])) >= loudPeak { quiet.remove(contentsOf: block) }
+      }
+    }
+    return quiet.ranges.filter { $0.count >= minStretch }
+  }
+
+  public static func plan(segments: [SpeechSegment], count: Int, isLast: Bool) -> Plan {
+    let ranges = ranges(segments, count: count).flatMap { range in
       stride(from: range.lowerBound, to: range.upperBound, by: maxPiece).map {
         $0..<min($0 + maxPiece, range.upperBound)
       }

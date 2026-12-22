@@ -114,7 +114,9 @@ can be given, and a whole call that could not be split (a failure, a split that
 took too long, a meeting over two hours), is labelled *Others*. Two or more words of yours in a row that repeat what
 other apps played within a second and a half are left out, as the call heard
 back through your speakers — so a reply that repeats the other side's words
-loses them. What you dictate during the meeting is left out too.
+loses them. A very faint stretch of the call that mostly repeats what you said
+within the last second and a half is left out whole, as your own voice coming
+back from the other side. What you dictate during the meeting is left out too.
 It runs alongside your dictation and alongside a meeting you record meanwhile,
 which is transcribed after it. Quitting Vocula stops it, and a meeting that
 ended because you quit is not transcribed then: both wait, audio and all, until

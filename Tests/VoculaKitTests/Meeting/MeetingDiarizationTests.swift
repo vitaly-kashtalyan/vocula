@@ -35,6 +35,95 @@ import Testing
     #expect(split.filter { $0.speaker == .me } == unsplit.filter { $0.speaker == .me })
   }
 
+  @Test func whatIsNotSpeechOnceLiftedStaysAsItWas() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.detectors.hearsNothingOn = [2]
+    try rig.meeting(
+      lasting: 14,
+      system: [
+        rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 5, for: 1, value: 100),
+        rig.speech(at: 8, for: 1, value: 10_000), rig.speech(at: 11, for: 1, value: 100),
+      ])
+    await rig.run()
+    let track = try #require(rig.diarizer.samples.first)
+    #expect(track[88_000] == 100)
+    #expect(track[184_000] > 1_000)
+  }
+
+  @Test func aQuietVoiceInTheNextWindowKeepsItsPlace() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.diarizer.turns = [
+      SpeakerTurn(speaker: "a", start: 0, end: 62), SpeakerTurn(speaker: "b", start: 63, end: 66),
+      SpeakerTurn(speaker: "c", start: 67, end: 70),
+    ]
+    let header = try rig.meeting(
+      lasting: 70,
+      system: [
+        rig.speech(at: 50, for: 9.5, value: 10_000), rig.speech(at: 64, for: 1, value: 100),
+        rig.speech(at: 68, for: 1, value: 10_000),
+      ])
+    await rig.run()
+    let track = try #require(rig.diarizer.samples.first)
+    #expect(track.count == 69 * 16_000)
+    #expect(track[55 * 16_000] == 10_000)
+    #expect(track[63 * 16_000] == 0)
+    #expect(track[64 * 16_000 + 8_000] > 1_000)
+    #expect(await lines(rig, header).map(\.start) == [50, 64, 68])
+  }
+
+  @Test func aWordJustBeforeAQuietVoiceBelongsToThatVoice() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.diarizer.turns = [
+      SpeakerTurn(speaker: "a", start: 0, end: 5), SpeakerTurn(speaker: "b", start: 7, end: 10),
+      SpeakerTurn(speaker: "c", start: 13, end: 17),
+    ]
+    let header = try rig.meeting(
+      lasting: 20,
+      system: [
+        rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 8, for: 1, value: 100),
+        rig.speech(at: 14, for: 2, value: 10_000),
+      ])
+    await rig.run()
+    let said = await lines(rig, header)
+    #expect(said.map(\.speaker) == [.numbered(1), .numbered(2), .numbered(3)])
+    #expect(said.map(\.start) == [1, 8, 14])
+  }
+
+  @Test func myReturnedVoiceTakesNobodysNumber() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.recognizers.words = [
+      TimedText(start: 0.6, end: 0.8, text: "hello"),
+      TimedText(start: 0.9, end: 1.1, text: "there"),
+    ]
+    rig.diarizer.turns = [
+      SpeakerTurn(speaker: "a", start: 0, end: 12), SpeakerTurn(speaker: "b", start: 13, end: 18),
+    ]
+    let header = try rig.meeting(
+      lasting: 20, mic: [rig.speech(at: 8, for: 1)],
+      system: [
+        rig.speech(at: 1, for: 1, value: 10_000), rig.speech(at: 8.3, for: 1, value: 100),
+        rig.speech(at: 15, for: 1, value: 10_000),
+      ])
+    await rig.run()
+    #expect(await lines(rig, header).map(\.speaker) == [.numbered(1), .me, .numbered(2)])
+  }
+
+  @Test func theSplitHearsAQuietVoiceAsLoudAsTheRecogniserDoes() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    try rig.meeting(
+      lasting: 12,
+      system: [rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 8, for: 1, value: 100)])
+    await rig.run()
+    let track = try #require(rig.diarizer.samples.first)
+    #expect(track[32_000] == 10_000)
+    #expect(track[136_000] == 5_000)
+  }
+
   @Test func theDiarizerGetsTheRawTrack() async throws {
     let rig = TranscriberRig()
     try rig.meeting(

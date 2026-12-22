@@ -83,6 +83,35 @@ import Testing
     #expect(plan.carryFrom == nil)
   }
 
+  private func quiet(loudAt loud: Range<Int>...) -> [Float] {
+    var buffer = [Float](repeating: 0.01, count: window)
+    for range in loud {
+      buffer.replaceSubrange(range, with: repeatElement(0.5, count: range.count))
+    }
+    return buffer
+  }
+
+  @Test func whatTheDetectorLeftUnmarkedIsLookedAtAgain() {
+    let stretches = MeetingPieces.quietStretches(
+      in: quiet(),
+      besides: [segment(20_000, 30_000), segment(1_000, 2_000), segment(1_500, 2_500)])
+    #expect(stretches == [0..<16_000, 40_000..<320_000, 480_000..<960_000])
+    #expect(MeetingPieces.quietStretches(in: quiet(), besides: []) == [0..<window])
+    #expect(MeetingPieces.quietStretches(in: quiet(), besides: [segment(0, 60_000)]).isEmpty)
+  }
+
+  @Test func aStretchUnderHalfASecondIsLeftAlone() {
+    let stretches = MeetingPieces.quietStretches(
+      in: quiet(), besides: [segment(499, 10_000), segment(10_500, 60_000)])
+    #expect(stretches == [160_000..<168_000])
+  }
+
+  @Test func theTailOfALoudPhraseDoesNotHideTheQuietAfterIt() {
+    let stretches = MeetingPieces.quietStretches(
+      in: quiet(loudAt: 160_000..<161_700, 320_000..<320_100), besides: [segment(0, 10_000)])
+    #expect(stretches == [163_200..<320_000, 321_600..<960_000])
+  }
+
   @Test func shortPiecesArePadded() {
     let short = [Float](repeating: 0.5, count: 3_200)
     let padded = MeetingPieces.padded(short)

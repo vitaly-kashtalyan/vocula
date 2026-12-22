@@ -247,10 +247,17 @@ struct MeetingDiarizationSlowTests {
     return spans.map { ($0.lowerBound + callStart)...($0.upperBound + callStart) }
   }
 
-  @Test func twoVoicesBecomeTwoSpeakers() async throws {
-    let audio = try fixture("two-voices")
+  @Test("the second voice as loud as the first, and 45 dB quieter", arguments: [Float(1), 0.0056])
+  func twoVoicesBecomeTwoSpeakers(secondVoice: Float) async throws {
+    var audio = try fixture("two-voices")
     let spans = turns(of: audio)
     try #require(spans.count == 6)
+    for span in [spans[1], spans[3], spans[5]] {
+      for index in Int(
+        (span.lowerBound - callStart) * 16_000)..<Int(
+          (span.upperBound - callStart) * 16_000)
+      { audio[index] *= secondVoice }
+    }
 
     let lines = try await transcribed(
       mic: nil,
@@ -262,6 +269,8 @@ struct MeetingDiarizationSlowTests {
       diarizer: { try await ParakeetMeetingDiarizer.load(modelDirectory: diarizerModel) }
     ).transcript.utterances
 
+    let said = lines.map(\.text).joined(separator: " ").lowercased()
+    for word in ["laptops", "translations", "everyone"] { #expect(said.contains(word)) }
     #expect(Set(lines.map(\.speaker)) == [.numbered(1), .numbered(2)])
     for line in lines {
       let turn = spans.firstIndex {
@@ -335,5 +344,30 @@ struct MeetingEchoSlowTests {
     #expect(theirLines.contains(where: hasLatin))
     #expect(tally.contains(" echoDropped=0 "))
     #expect(!tally.contains(" echoSeconds=0 "))
+  }
+
+  @Test func myVoiceComingBackFaintlyOnTheCallStaysMine() async throws {
+    let theirs = try fixture("two-voices")
+    let mine = try fixture("ru-phrase")
+    let before = [Float](repeating: 0, count: theirs.count + 16_000)
+    let after = [Float](repeating: 0, count: 16_000)
+    let delay = [Float](repeating: 0, count: 4_800)
+    let mic = before + mine + after
+    let call = theirs + Array(before.dropFirst(theirs.count)) + delay + mine.map { $0 * 0.01 }
+    let heard = { (mic: [Float]?) in
+      try await transcribed(
+        mic: mic.map { MeetingRun(start: s, samples: $0.map(MeetingRun.sample)) },
+        system: MeetingRun(start: s, samples: call.map(MeetingRun.sample)),
+        until: s + HostTime.nanos(Double(call.count) / 16_000),
+        model: MeetingModel(
+          model: .parakeetUltra,
+          languages: LanguageSelection(codes: ["en", "ru"], autoDetect: true)),
+        recognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: parakeetModel) }
+      ).transcript.utterances
+    }
+    #expect(try await heard(nil).map(\.text).contains(where: hasCyrillic))
+    let lines = try await heard(mic)
+    #expect(lines.filter { $0.speaker == .me }.map(\.text).contains(where: hasCyrillic))
+    #expect(!lines.filter { $0.speaker != .me }.map(\.text).contains(where: hasCyrillic))
   }
 }

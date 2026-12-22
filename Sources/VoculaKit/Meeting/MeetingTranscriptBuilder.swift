@@ -3,6 +3,7 @@ import Foundation
 enum MeetingTranscriptBuilder {
   static let echoReach = 1.5
   static let echoRun = 2
+  static let echoLead = 0.2
 
   private static let trimmed = CharacterSet.punctuationCharacters.union(.symbols)
 
@@ -16,19 +17,40 @@ enum MeetingTranscriptBuilder {
 
   static func build(
     me: [TimedText], others: [(word: TimedText, speaker: MeetingSpeaker)],
-    dictations: [ClosedRange<Double>]
+    lifted: [ClosedRange<Double>], dictations: [ClosedRange<Double>]
   ) -> (utterances: [MeetingUtterance], echoDropped: Int) {
     let spoken = me.sorted { $0.start < $1.start }.filter { word in
       let middle = (word.start + word.end) / 2
       return !dictations.contains { $0.contains(middle) }
     }
     let theirs = others.sorted { $0.word.start < $1.word.start }
-    let (kept, dropped) = withoutEcho(spoken, of: theirs.map(\.word))
+    let heardAtOnce = theirs.map(\.word).filter { word in
+      !lifted.contains { $0.contains(word.start) }
+    }
+    let (kept, dropped) = withoutEcho(spoken, of: heardAtOnce)
     let words = (kept.map { (word: $0, speaker: MeetingSpeaker.me) } + theirs).enumerated().sorted {
       ($0.element.word.start, $0.element.speaker == .me ? 0 : 1, $0.offset)
         < ($1.element.word.start, $1.element.speaker == .me ? 0 : 1, $1.offset)
     }
     return (lines(words.map(\.element)), dropped)
+  }
+
+  static func withoutMyVoice(
+    _ theirs: [TimedText], lifted: [ClosedRange<Double>], mine: [TimedText]
+  ) -> [TimedText] {
+    let returned = lifted.filter { stretch in
+      let said = theirs.filter { stretch.contains($0.start) }
+      let repeated = Set(
+        said.compactMap { word in
+          let text = normalized(word.text)
+          return mine.indices.first {
+            (-echoLead...echoReach).contains(word.start - mine[$0].start)
+              && normalized(mine[$0].text) == text
+          }
+        })
+      return repeated.count >= echoRun && 2 * repeated.count >= said.count
+    }
+    return theirs.filter { word in !returned.contains { $0.contains(word.start) } }
   }
 
   static func normalized(_ word: String) -> String {

@@ -8,6 +8,7 @@ final class RecognizerLog: @unchecked Sendable {
   private var madeCount = 0
   private var releasedCount = 0
   private var sizes: [Int] = []
+  private var levels: [Float] = []
   var failures: [Int: any Error] = [:]
   var stall: TestClock?
   var words: [TimedText]?
@@ -16,13 +17,15 @@ final class RecognizerLog: @unchecked Sendable {
   var made: Int { lock.withLock { madeCount } }
   var released: Int { lock.withLock { releasedCount } }
   var calls: [Int] { lock.withLock { sizes } }
+  var peaks: [Float] { lock.withLock { levels } }
 
   func didMake() { lock.withLock { madeCount += 1 } }
   func didRelease() { lock.withLock { releasedCount += 1 } }
 
-  func called(_ size: Int) throws -> Int {
+  func called(_ samples: [Float]) throws -> Int {
     try lock.withLock {
-      sizes.append(size)
+      sizes.append(samples.count)
+      levels.append(PCMSamples.peak(samples))
       if let failure = failures[sizes.count] { throw failure }
       return sizes.count
     }
@@ -40,7 +43,7 @@ final class PassRecognizer: MeetingRecognizing, @unchecked Sendable {
   deinit { log.didRelease() }
 
   func recognize(_ samples: [Float], languages: LanguageSelection) async throws -> [TimedText] {
-    let call = try log.called(samples.count)
+    let call = try log.called(samples)
     await log.onCall?(call)
     if let clock = log.stall { try await clock.sleep(for: .seconds(3_600)) }
     return log.words ?? [TimedText(start: 0.1, end: 0.3, text: "w\(call)")]
@@ -54,6 +57,8 @@ final class DetectorLog: @unchecked Sendable {
   private var callCount = 0
   var failures: [Int: any Error] = [:]
   var always: (any Error)?
+  var deafBelowPeak: Float = 0
+  var hearsNothingOn: Set<Int> = []
 
   var made: Int { lock.withLock { madeCount } }
   var released: Int { lock.withLock { releasedCount } }
@@ -61,11 +66,12 @@ final class DetectorLog: @unchecked Sendable {
   func didMake() { lock.withLock { madeCount += 1 } }
   func didRelease() { lock.withLock { releasedCount += 1 } }
 
-  func called() throws {
+  func called() throws -> Bool {
     try lock.withLock {
       callCount += 1
       if let always { throw always }
       if let failure = failures[callCount] { throw failure }
+      return !hearsNothingOn.contains(callCount)
     }
   }
 }
@@ -81,12 +87,16 @@ final class PassDetector: SpeechDetecting, @unchecked Sendable {
   deinit { log.didRelease() }
 
   func markup(_ samples: [Float]) async throws -> SpeechMarkup {
-    try log.called()
+    guard try log.called() else {
+      return SpeechMarkup(segments: [], totalDuration: .milliseconds(samples.count / 16))
+    }
+    let floor = PCMSamples.peak(samples) * log.deafBelowPeak
     var segments: [SpeechSegment] = []
     var start: Int?
     for (index, sample) in samples.enumerated() {
-      if sample != 0, start == nil { start = index }
-      if sample == 0, let from = start {
+      let heard = abs(sample) > floor
+      if heard, start == nil { start = index }
+      if !heard, let from = start {
         segments.append(segment(from, index))
         start = nil
       }
@@ -318,6 +328,60 @@ final class TranscriberRig: @unchecked Sendable {
     #expect(rig.recognizers.released == 1)
     #expect(rig.detectors.made == 1)
     #expect(rig.detectors.released == 1)
+  }
+
+  @Test func aQuietVoiceAfterALoudOneOnTheCallIsRecognised() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.recognizers.words = [TimedText(start: 0.6, end: 0.8, text: "w")]
+    let header = try rig.meeting(
+      lasting: 20,
+      system: [
+        rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 8, for: 1, value: 100),
+        rig.speech(at: 14, for: 2, value: 10_000),
+      ])
+    await rig.run()
+    #expect(await rig.transcript(of: header)?.utterances.map(\.text) == ["w w w"])
+    #expect(rig.recognizers.calls == [48_000, 32_000, 40_000])
+    #expect(rig.recognizers.peaks[1] > 0.1)
+  }
+
+  @Test func myVoiceReturnedFaintlyByTheCallStaysMine() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.recognizers.words = [
+      TimedText(start: 0.6, end: 0.8, text: "hello"),
+      TimedText(start: 0.9, end: 1.1, text: "there"),
+    ]
+    let header = try rig.meeting(
+      lasting: 12, mic: [rig.speech(at: 8, for: 1)],
+      system: [rig.speech(at: 1, for: 1, value: 10_000), rig.speech(at: 8.3, for: 1, value: 100)])
+    await rig.run()
+    let lines = try #require(await rig.transcript(of: header)).utterances
+    #expect(lines.map(\.speaker) == [.others, .me])
+    #expect(lines.map(\.text) == ["hello there", "hello there"])
+  }
+
+  @Test func aQuietPlaceOnMyMicrophoneIsNotLiftedBesideMyVoice() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    try rig.meeting(
+      lasting: 12,
+      mic: [rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 8, for: 1, value: 100)])
+    await rig.run()
+    #expect(rig.recognizers.calls == [48_000])
+  }
+
+  @Test func aDetectorThatFailsOnTheQuietPartFailsTheMeeting() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.detectors.failures = [2: SpeechDetectorError.failed("x")]
+    let header = try rig.meeting(
+      lasting: 12,
+      system: [rig.speech(at: 1, for: 2, value: 10_000), rig.speech(at: 8, for: 1, value: 100)])
+    await rig.run()
+    #expect(await rig.transcript(of: header) == nil)
+    #expect(rig.lines("meeting.transcribeFailed") == ["step=vad code=0"])
   }
 
   @Test func wordsLandAtTheirTimeAndDictationIsLeftOut() async throws {

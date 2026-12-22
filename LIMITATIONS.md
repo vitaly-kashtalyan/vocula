@@ -82,7 +82,7 @@ Stated here rather than discovered later.
   comparing the two; a word you say over the other side can go with it unless
   you are clearly louder at your microphone than the speakers. Speech the model misses is
   missing from the transcript, and so is a reply of yours that repeats, two words
-  or more in a row, what the other side just said, which is dropped as echo; what you dictate during it is left out. A meeting ended by quitting Vocula, or one whose transcription a quit
+  or more in a row, what the other side just said, which is dropped as echo; a very faint reply of theirs that mostly repeats what you just said is dropped too, as your own voice coming back; what you dictate during it is left out. A meeting ended by quitting Vocula, or one whose transcription a quit
   interrupted, is transcribed after the next meeting you record ends. A meeting
   that ends before the speaker separation model has arrived shows as not
   transcribed, under a line saying how much of the model has arrived, and is
