@@ -145,9 +145,9 @@ at login, until you turn the switch off or close the panel, which turns it off.
 It captures only while another app holds the Mac's sound output open or a
 meeting records: it checks twice a second, and stops about ten seconds after the
 last of them ends. When subtitles start it captures for about ten seconds either
-way. While you dictate, and for about three seconds after, it neither starts nor
-stops capturing. The Mac does not go to sleep by itself while it captures. The
-capture goes through the same System Audio Recording permission a meeting uses,
+way. While you dictate, and for up to about three seconds after, it neither
+starts nor stops capturing by itself. The Mac does not go to sleep by itself
+while it captures. The capture goes through the same System Audio Recording permission a meeting uses,
 which macOS asks for the first time subtitles or a meeting start.
 
 **Subtitles never open the microphone.** Only while a meeting records, and only
@@ -161,8 +161,9 @@ three seconds after it ends.
 What is heard is recognised on this Mac by a Parakeet model that subtitles load
 for themselves while they are on, and translated on this Mac by Apple's
 Translation framework into a language macOS has installed, or not at all. The
-sound stays in memory, less than two minutes of it, and the text too — the last
-500 lines, until subtitles start again or Vocula quits. Neither is ever written
+sound stays in memory, a few minutes of it at most, until newer sound replaces it
+or subtitles are turned off, and the text too — the last 500 lines, until
+subtitles start again or Vocula quits. Neither is ever written
 to disk, to the meeting or to the diagnostic log, and the recording and its
 transcript are the same with subtitles or without. So that *Show My Speech* can
 be ticked in the middle of a call, every recording, subtitles on or off, keeps

@@ -85,6 +85,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private var showing: Task<Void, Never>?
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
+  @ObservationIgnored private var capturing: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
   @ObservationIgnored private var lifecycle = SubtitleLifecycle(switchOn: false)
   @ObservationIgnored private var drainMine: (@Sendable () -> [MeetingRun]) = { [] }
@@ -304,21 +305,29 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     let previous = run
     let generation = generation
     run = Task {
-      await ended(previous, generation)
+      await captureEnded(generation)
+      await previous?.value
       guard !Task.isCancelled else { return }
       let capture = SubtitleCapture(captureDependencies(generation))
-      async let _: Void = capture.run()
-      await subtitle(from: capture, generation)
+      let capturing = Task { await capture.run() }
+      self.capturing = capturing
+      await withTaskCancellationHandler {
+        await subtitle(from: capture, generation)
+      } onCancel: {
+        capturing.cancel()
+      }
+      capturing.cancel()
+      await capturing.value
     }
   }
 
-  private func ended(_ previous: Task<Void, Never>?, _ generation: Int) async {
-    guard let previous,
+  private func captureEnded(_ generation: Int) async {
+    guard let capturing,
       !(await MeetingBound.wait(
-        for: previous, atMost: Self.promptLimit, sleep: environment.sleep))
+        for: capturing, atMost: Self.promptLimit, sleep: environment.sleep))
     else { return }
     troubled(.waitingForPermission, generation)
-    await previous.value
+    await capturing.value
     troubled(nil, generation)
   }
 
@@ -475,8 +484,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 extension LiveSubtitles.Environment {
   static func live(
     services: SubtitleServices, store: ModelStore,
-    dictationMayFetch: @escaping @MainActor () -> Bool = { false },
-    dictationWarmUp: @escaping @MainActor () async -> Void = {},
+    dictationMayFetch: @escaping @MainActor () -> Bool,
+    dictationWarmUp: @escaping @MainActor () async -> Void,
     panel: @escaping @MainActor () -> SubtitlesPanel?,
     log: @escaping @MainActor () -> DiagnosticLog?
   ) -> Self {

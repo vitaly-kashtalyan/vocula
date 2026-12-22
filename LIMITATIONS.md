@@ -112,14 +112,16 @@ Stated here rather than discovered later.
   sound other apps play, at once and each time Vocula starts, until you untick it
   or close the panel. It hears every app at once and cannot be told to follow
   one; only Vocula's own sounds are left out, so VoiceOver's speech is probably
-  subtitled too (not measured). It listens only while something plays, so up to
+  subtitled too (not measured). Unless a meeting records, it listens only while
+  something plays, so up to
   about half a second at the start of a sound after a silence is not heard, and a
   sound that starts after a silence while you dictate is not heard until about
   three seconds after you finish. A program that keeps the sound output open in
-  silence keeps it listening, and the Mac awake. When it cannot listen, the panel
-  says why: after 15 seconds of an unanswered permission dialog, after a minute
-  in which only silence arrived, or when nothing arrives at all; it then tries
-  again at most once a minute. A model that failed to download or load is not
+  silence keeps it listening, and the Mac awake. Once its model has arrived, the
+  panel says when it cannot listen: after 15 seconds of an unanswered permission
+  dialog, after a minute if it has heard nothing but silence since it started, or
+  when listening fails or delivers nothing; only then does it try again by
+  itself, at most once a minute. A model that failed to download or load is not
   tried again until you turn subtitles off and on, or restart Vocula. While a
   meeting records, *Show My Speech* appears in the panel's footer (it is not
   ticked at first) and adds what you say into the meeting's microphone, each such
@@ -142,7 +144,8 @@ Stated here rather than discovered later.
   you cancel it. The panel floats over every Space and full-screen app; whether
   a screen share shows it is not measured. It cannot be reached from the
   keyboard — the mouse and VoiceOver only — and VoiceOver hears each of its
-  status lines once a run, never the subtitles. The text stays in memory, the
+  status lines once each time subtitles start, except, while a meeting records,
+  those about hearing other apps, and never the subtitles. The text stays in memory, the
   last 500 lines, and is never saved. The switch, the languages, the
   text size, *Show My Speech* and where the panel sits are remembered. A
   Parakeet that will not load says so in the panel and is not deleted. Once

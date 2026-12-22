@@ -762,6 +762,18 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.stop(run)
   }
 
+  @Test func mySilentTickRepeatsNoPass() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with {
+      $0.queuedMine.append([sound(1.5)])
+      $0.passes = Array(repeating: .success([said("And then we", ending: 1.4)]), count: 20)
+    }
+    for _ in 0..<5 { await rig.tick() }
+    #expect(rig.with { $0.heard } == [24_000])
+    await rig.stop(run)
+  }
+
   @Test func theOtherSideIsHeardFirstAndIdsAreShared() async {
     let rig = SubtitleRig()
     let run = await rig.start(rig.subtitler(showsMine: true))

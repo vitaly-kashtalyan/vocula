@@ -859,6 +859,25 @@ struct LiveSubtitlesTests {
     await rig.stop(subtitles)
   }
 
+  @Test func tickingAgainDuringALongLoadBlamesNoPrompt() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.probe.with { $0.holdsLoads = true }
+    let subtitles = rig.subtitles()
+    subtitles.launched()
+    await until { rig.probe.with { $0.heldLoads.count } == 1 }
+    subtitles.setSwitch(false)
+    subtitles.setSwitch(true)
+    await until { rig.probe.with { $0.closed } == 1 }
+    await rig.settle()
+    #expect(!rig.sleeper.sleeping(for: .seconds(15)))
+    #expect(subtitles.trouble == nil)
+    rig.probe.releaseLoads()
+    await rig.untilSleeping()
+    await rig.stop(subtitles)
+  }
+
   @Test func quittingDoesNotWaitForAnUnansweredPrompt() async {
     let rig = Rig()
     defer { rig.cleanUp() }
@@ -1341,7 +1360,8 @@ struct LiveSubtitlesWiringTests {
       store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true },
       isSecondCopy: true, claims: ModelClaims())
     let environment = LiveSubtitles.Environment.live(
-      services: SubtitleServices { downloader }, store: store, panel: { nil }, log: { nil })
+      services: SubtitleServices { downloader }, store: store, dictationMayFetch: { false },
+      dictationWarmUp: {}, panel: { nil }, log: { nil })
     var seen: [String] = []
     let progress = environment.followFetch { seen.append("\($0 ?? -1) \($1)") }
     let task = downloader.automaticSession.downloadTask(
