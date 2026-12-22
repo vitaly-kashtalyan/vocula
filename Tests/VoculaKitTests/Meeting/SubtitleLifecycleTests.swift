@@ -68,10 +68,60 @@ import Testing
 
   private func line(
     trouble: SubtitleTrouble? = nil, status: SubtitleStatus? = nil,
-    fetch: SubtitleModelFetch.State = .idle, hasLines: Bool = false, listening: Bool = true
+    fetch: SubtitleModelFetch.State = .idle, names: SubtitleNamesLine? = nil,
+    hasLines: Bool = false, listening: Bool = true
   ) -> SubtitlePanelLine {
     SubtitlePanelLine.decide(
-      trouble: trouble, status: status, fetch: fetch, hasLines: hasLines, listening: listening)
+      trouble: trouble, status: status, fetch: fetch, names: names, hasLines: hasLines,
+      listening: listening)
+  }
+
+  private func names(
+    _ on: Bool, explains: Bool = false, fetch: SubtitleModelFetch.State = .idle,
+    failed: Bool = false
+  ) -> SubtitleNamesLine? {
+    SubtitleNamesLine.decide(on: on, explains: explains, fetch: fetch, failed: failed)
+  }
+
+  @Test func theNamesLineTellsWhatHoldsThemUp() {
+    #expect(names(true) == nil)
+    #expect(names(true, explains: true) == .delay)
+    #expect(names(true, explains: true, fetch: .downloading(0.3)) == .downloading(0.3))
+    #expect(names(true, explains: true, fetch: .waitingForNetwork) == .waitingForNetwork)
+    #expect(names(true, explains: true, fetch: .failed) == .downloadFailed)
+    #expect(names(true, explains: true, failed: true) == .notWorking)
+    #expect(names(false, explains: true, fetch: .failed, failed: true) == nil)
+  }
+
+  @Test func theNamesLineGivesWayToEverythingButTheEmptyLine() {
+    let named = SubtitleNamesLine.delay
+    #expect(line(names: named) == .names(named))
+    #expect(line(names: named, hasLines: true) == .names(named))
+    #expect(line(status: .cannotRecognise, names: named) == .status(.cannotRecognise))
+    #expect(line(status: .modelFailed, names: named) == .status(.modelFailed))
+    #expect(line(trouble: .nothingDelivered, names: named) == .trouble(.nothingDelivered))
+    #expect(line(fetch: .downloading(0.2), names: named) == .downloading(0.2))
+  }
+
+  @Test func eachNamesLineIsSpokenOncePerRun() {
+    var spoken = SubtitleAnnouncements()
+    let first = SubtitlePanelLine.names(.downloading(0.1))
+    #expect(spoken.speak(first, footer: false) == [.line(first)])
+    #expect(spoken.speak(.names(.downloading(0.5)), footer: false) == [])
+    for line in [SubtitleNamesLine.delay, .waitingForNetwork, .downloadFailed, .notWorking] {
+      #expect(spoken.speak(.names(line), footer: false) == [.line(.names(line))])
+      #expect(spoken.speak(.names(line), footer: false) == [])
+    }
+  }
+
+  @Test func aRetrySpeaksTheNamesLinesAgainAndNothingElse() {
+    var spoken = SubtitleAnnouncements()
+    let failed = SubtitlePanelLine.names(.notWorking)
+    #expect(spoken.speak(failed, footer: false) == [.line(failed)])
+    #expect(spoken.speak(.downloadFailed, footer: true) == [.line(.downloadFailed), .footer])
+    spoken.namesRetried()
+    #expect(spoken.speak(.downloadFailed, footer: true) == [])
+    #expect(spoken.speak(failed, footer: false) == [.line(failed)])
   }
 
   @Test func panelLineOrder() {

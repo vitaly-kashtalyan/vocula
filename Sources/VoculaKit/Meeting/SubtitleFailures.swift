@@ -3,6 +3,7 @@ import Foundation
 public struct SubtitleFailures: Sendable {
   public enum Kind: String, Sendable {
     case capture, fetch, load, recognize, translate, prepare
+    case speakersFetch, speakersLoad, speakersFail
   }
 
   private static let troubleAfter = 3

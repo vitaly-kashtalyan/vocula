@@ -85,6 +85,7 @@ private final class TickFeed: @unchecked Sendable {
           if self.finished { throw CancellationError() }
           await Task.yield()
         },
+        clock: { .now },
         publish: { self.publish($0) },
         log: { nil }),
       choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),

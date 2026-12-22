@@ -14,6 +14,15 @@ private var modelIsAbsent: Bool {
   !FileManager.default.fileExists(atPath: modelDirectory.path)
 }
 
+let liveDiarizerModel =
+  ProcessInfo.processInfo.environment["VOCULA_LIVE_DIARIZER_MODEL"].map(URL.init(fileURLWithPath:))
+  ?? modelDirectory.deletingLastPathComponent().appendingPathComponent(
+    ModelManifest.descriptor(for: .liveDiarizer).unpacked ?? "")
+
+var liveDiarizerIsAbsent: Bool {
+  !FileManager.default.fileExists(atPath: liveDiarizerModel.path)
+}
+
 private func fixture(_ name: String) throws -> [Float] {
   let url = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()
@@ -200,6 +209,105 @@ struct ParakeetUnloadableModelTests {
     }
     #expect(snapshot(of: model) == before)
     #expect(snapshot(of: empty).isEmpty)
+  }
+
+  @Test("A live speaker model that will not load is refused the same way")
+  func anUnloadableLiveDiarizerIsLeftAlone() async throws {
+    let root = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let model = root.appendingPathComponent("live-diarizer", isDirectory: true)
+    let bundle = model.appendingPathComponent("Nemotron3Diarizer_fast32.mlmodelc")
+    try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+    try Data("junk".utf8).write(to: bundle.appendingPathComponent("model.mil"))
+    try Data("junk".utf8).write(to: bundle.appendingPathComponent("coremldata.bin"))
+    try Data(count: 2_048).write(to: model.appendingPathComponent("learnable_sil_emb.bin"))
+    let empty = root.appendingPathComponent("empty", isDirectory: true)
+    try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+    let before = snapshot(of: model)
+    let host = ModelRegistry.baseURL
+    ModelRegistry.baseURL = "http://127.0.0.1:9"
+    defer { ModelRegistry.baseURL = host }
+
+    for directory in [model, empty] {
+      await #expect {
+        _ = try await NemotronLiveDiarizer.load(modelDirectory: directory)
+      } throws: { error in
+        guard case .failed("speakers", _)? = error as? MeetingFailure else { return false }
+        return true
+      }
+    }
+    #expect(snapshot(of: model) == before)
+    #expect(snapshot(of: empty).isEmpty)
+  }
+
+  @Test("The live speaker adapter's codes are the underlying code or a fixed number")
+  func theLiveDiarizerCodesAreNeverABridgedCaseIndex() {
+    let errors: [(any Error, Int)] = [
+      (Nemotron3Error.inferenceFailed(""), 9041), (NSError(domain: MLModelErrorDomain, code: 3), 3),
+      (CocoaError(.fileReadNoSuchFile), 260), (NSError(domain: "elsewhere", code: 7), 0),
+    ]
+    for (error, code) in errors {
+      #expect(NemotronLiveDiarizer.code(of: error) == code, "\(error)")
+    }
+  }
+
+  @Test("The live speaker model keeps off the Neural Engine, where dictation runs")
+  func theLiveDiarizerKeepsOffTheNeuralEngine() {
+    #expect(NemotronLiveDiarizer.computeUnits == .cpuAndGPU)
+  }
+
+  @Test("The manifest downloads the files the live speaker adapter loads")
+  func theLiveDiarizerContentsAreWhatFluidAudioLoads() {
+    #expect(
+      ModelManifest.descriptor(for: .liveDiarizer).contents == [
+        Nemotron3Config.fast32.modelFileName, ModelNames.Nemotron3.silenceEmbeddingFile,
+      ])
+  }
+}
+
+@Suite(
+  "The live speaker adapter on the two-voice fixture",
+  .disabled(if: liveDiarizerIsAbsent, "live speaker model not downloaded"))
+struct NemotronLiveDiarizerTests {
+  private func turns(
+    _ samples: [Float], inPiecesOf piece: Int, from diarizer: NemotronLiveDiarizer
+  ) async throws -> LiveTurns {
+    var turns: [SpeakerTurn] = []
+    var heard = 0.0
+    for start in stride(from: 0, to: samples.count, by: piece) {
+      let more = try await diarizer.hear(Array(samples[start..<min(start + piece, samples.count)]))
+      turns += more.turns
+      heard = more.heard
+    }
+    return LiveTurns(turns: turns, heard: heard)
+  }
+
+  @Test("Two voices come out as two, up to three seconds behind the sound")
+  func theLiveDiarizerHearsTwoVoices() async throws {
+    let samples = try fixture("two-voices")
+    let diarizer = try await NemotronLiveDiarizer.load(modelDirectory: liveDiarizerModel)
+    let all = try await turns(samples, inPiecesOf: 4_800, from: diarizer)
+    var talk: [String: Double] = [:]
+    for turn in all.turns { talk[turn.speaker, default: 0] += turn.end - turn.start }
+    #expect(talk.values.filter { $0 > 1 }.count == 2, "\(talk)")
+    let length = Double(samples.count) / 16_000
+    #expect(all.heard <= length)
+    #expect(all.heard > length - 3)
+    #expect(all.turns.allSatisfy { $0.start >= 0 && $0.end <= all.heard })
+    #expect(all.turns.contains { $0.start > all.heard / 2 })
+    #expect(all.turns.contains { $0.end < all.heard / 2 })
+  }
+
+  @Test("The size of the pieces changes nothing, and starting over forgets everything")
+  func thePiecesDoNotMatterAndStartingOverForgets() async throws {
+    let samples = try fixture("two-voices")
+    let diarizer = try await NemotronLiveDiarizer.load(modelDirectory: liveDiarizerModel)
+    let small = try await turns(samples, inPiecesOf: 4_800, from: diarizer)
+    await diarizer.startOver()
+    let whole = try await turns(samples, inPiecesOf: samples.count, from: diarizer)
+    #expect(!whole.turns.isEmpty)
+    #expect(small == whole)
   }
 }
 

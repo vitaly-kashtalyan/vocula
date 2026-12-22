@@ -91,7 +91,7 @@ extension MenuCopy {
     LocalizedStringResource(
       "meeting.speaker.numbered", defaultValue: "Speaker \(number)",
       comment:
-        "Label of one person on the call in a meeting transcript, numbered in the order they first spoke; the argument is that number, an identifier, not a count. Shown in the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat; one short word and the number."
+        "Label of one person on the call in a meeting transcript, numbered in the order they first spoke; the argument is that number, an identifier, not a count. Shown in the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat; one short word and the number. Also drawn at the start of another person's line in the Subtitles panel, inside the subtitle text and followed by a colon the app adds; there the numbers follow the order in which the voices are first named."
     )
   }
 
@@ -614,7 +614,7 @@ extension MenuCopy {
   static let subtitlesDetect = LocalizedStringResource(
     "subtitles.source.detect", defaultValue: "Automatic",
     comment:
-      "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
+      "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
   )
 
   static let subtitlesTargetLabel = LocalizedStringResource(
@@ -626,13 +626,19 @@ extension MenuCopy {
   static let subtitlesDontTranslate = LocalizedStringResource(
     "subtitles.target.none", defaultValue: "Don't Translate",
     comment:
-      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow."
+      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow."
   )
 
   static let subtitlesMine = LocalizedStringResource(
     "subtitles.mine", defaultValue: "Show My Speech",
     comment:
-      "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
+      "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line under two pickers, after the checkbox Show Speakers, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
+  )
+
+  static let subtitlesSpeakers = LocalizedStringResource(
+    "subtitles.speakers", defaultValue: "Show Speakers (+3 s)",
+    comment:
+      "Checkbox in the footer of the Subtitles panel. When ticked, each line of what the other people on a call say starts with Speaker 1, Speaker 2 and so on. The brackets warn of the cost: a name can appear about 3 seconds after its line; keep them, with this language's abbreviation for seconds. Drawn on one line under two pickers, beside the checkbox Show My Speech while a meeting records, where a long translation is cut off with an ellipsis when the panel is narrow."
   )
 
   static let subtitlesTextSmaller = LocalizedStringResource(
@@ -675,10 +681,62 @@ extension MenuCopy {
     case .downloading(let fraction): downloading(fraction)
     case .waitingForNetwork: subtitlesWaitingForNetwork
     case .downloadFailed: subtitlesDownloadFailed
+    case .names(let names): subtitlesNames(names)
     case .empty: subtitlesEmpty
     case .none: nil
     }
   }
+
+  private static func subtitlesNames(_ line: SubtitleNamesLine) -> LocalizedStringResource {
+    switch line {
+    case .delay: subtitlesNamesDelay
+    case .downloading(let fraction): downloadingNames(fraction)
+    case .waitingForNetwork: subtitlesNamesWaitForNetwork
+    case .downloadFailed: subtitlesNamesDownloadFailed
+    case .notWorking: subtitlesNamesNotWorking
+    }
+  }
+
+  static let subtitlesNamesDelay = LocalizedStringResource(
+    "subtitles.names.delay",
+    defaultValue: "A speaker's name can appear about 3 seconds after their line.",
+    comment:
+      "Said in the Subtitles panel once the user ticks Show Speakers, until the first name appears, and the tooltip and VoiceOver hint of that checkbox. Each line of what the other people on a call say then starts with Speaker 1, Speaker 2 and so on; the line itself is shown at once and its name follows. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
+
+  private static func downloadingNames(_ fraction: Double) -> LocalizedStringResource {
+    let done = percent(Int(fraction * 100))
+    return LocalizedStringResource(
+      "subtitles.names.downloading",
+      defaultValue: "Downloading the model that names speakers: \(done)",
+      comment:
+        "Line in the Subtitles panel after the user ticks Show Speakers, while the model that tells voices apart downloads; subtitles go on without names meanwhile. The argument is how much of the model has arrived, already formatted as a percent. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+    )
+  }
+
+  private static let subtitlesNamesWaitForNetwork = LocalizedStringResource(
+    "subtitles.names.waitingForNetwork",
+    defaultValue:
+      "The model that names speakers will download on Wi-Fi or another unmetered network.",
+    comment:
+      "Line in the Subtitles panel after the user ticks Show Speakers while the Mac is on a network that counts its data, such as a phone's hotspot or Low Data Mode: the download waits for Wi-Fi or another network without a data limit. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
+
+  private static let subtitlesNamesDownloadFailed = LocalizedStringResource(
+    "subtitles.names.downloadFailed",
+    defaultValue:
+      "The model that names speakers couldn't be downloaded. Turn Show Speakers off and on to try again.",
+    comment:
+      "Line in the Subtitles panel when the model that tells voices apart could not be downloaded; subtitles go on without names. \"Show Speakers\" is the checkbox in the panel's footer: use the same words as its translation, without the part in brackets. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
+
+  private static let subtitlesNamesNotWorking = LocalizedStringResource(
+    "subtitles.names.notWorking",
+    defaultValue:
+      "Speaker names aren't working right now. Turn Show Speakers off and on to try again.",
+    comment:
+      "Line in the Subtitles panel when the model that tells voices apart could not be opened or stopped working; subtitles go on without names. \"Show Speakers\" is the checkbox in the panel's footer: use the same words as its translation, without the part in brackets. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
 
   static func downloading(_ fraction: Double) -> LocalizedStringResource {
     let done = percent(Int(fraction * 100))

@@ -96,8 +96,8 @@ struct SubtitlesView: View {
 
   static func attributedLine(_ line: SubtitleLine) -> AttributedString {
     let text = AttributedString(line.text)
-    guard line.mine else { return text }
-    var label = AttributedString(MenuCopy.meetingSpeakerLabel(.me) + ":")
+    guard let speaker = line.speaker else { return text }
+    var label = AttributedString(MenuCopy.meetingSpeakerLabel(speaker) + ":")
     label.foregroundColor = Theme.textSecondary
     return label + AttributedString(" ") + text
   }
@@ -116,11 +116,28 @@ struct SubtitlesView: View {
   }
 }
 
-private struct SubtitlesFooter: View {
+struct SubtitlesFooter: View {
   let subtitles: LiveSubtitles
   @State private var prompt: TranslationSession.Configuration?
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      languages
+      boxes
+    }
+    .buttonStyle(.borderless)
+    .controlSize(.small)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 8)
+    .translationTask(prompt) { session in
+      do { try await session.prepareTranslation() } catch { subtitles.preparationFailed(error) }
+    }
+    .task {
+      if let pair = await subtitles.downloadOffer() { offer(pair) }
+    }
+  }
+
+  private var languages: some View {
     HStack(spacing: 6) {
       Picker(MenuCopy.subtitlesSourceLabel, selection: source) {
         Text(MenuCopy.subtitlesDetect).tag(SubtitleSourceChoice.detect)
@@ -147,14 +164,6 @@ private struct SubtitlesFooter: View {
       .help(Text(MenuCopy.subtitlesTargetLabel))
       .accessibilityIdentifier("subtitles.target")
       .accessibilityLabel(Text(MenuCopy.subtitlesTargetLabel))
-      if subtitles.recording {
-        Toggle(isOn: mine) {
-          Text(MenuCopy.subtitlesMine).lineLimit(1)
-        }
-        .toggleStyle(.checkbox)
-        .help(Text(MenuCopy.subtitlesMine))
-        .accessibilityIdentifier("subtitles.mine")
-      }
       Spacer(minLength: 8)
       Button {
         subtitles.resize(larger: false)
@@ -175,22 +184,36 @@ private struct SubtitlesFooter: View {
       .accessibilityLabel(Text(MenuCopy.subtitlesTextLarger))
       .accessibilityIdentifier("subtitles.larger")
     }
-    .buttonStyle(.borderless)
-    .controlSize(.small)
-    .padding(.horizontal, 14)
-    .padding(.vertical, 8)
-    .translationTask(prompt) { session in
-      do { try await session.prepareTranslation() } catch { subtitles.preparationFailed(error) }
+  }
+
+  private var boxes: some View {
+    HStack(spacing: 14) {
+      Toggle(isOn: speakers) {
+        Text(MenuCopy.subtitlesSpeakers).lineLimit(1)
+      }
+      .help(Text(MenuCopy.subtitlesNamesDelay))
+      .accessibilityIdentifier("subtitles.speakers")
+      if subtitles.recording {
+        Toggle(isOn: mine) {
+          Text(MenuCopy.subtitlesMine).lineLimit(1)
+        }
+        .help(Text(MenuCopy.subtitlesMine))
+        .accessibilityIdentifier("subtitles.mine")
+      }
     }
-    .task {
-      if let pair = await subtitles.downloadOffer() { offer(pair) }
-    }
+    .toggleStyle(.checkbox)
   }
 
   private var source: Binding<SubtitleSourceChoice> {
     Binding(
       get: { subtitles.choice.source },
       set: { pick(SubtitleChoice(source: $0, target: subtitles.choice.target)) })
+  }
+
+  private var speakers: Binding<Bool> {
+    Binding(
+      get: { subtitles.showsSpeakers },
+      set: { subtitles.showSpeakers($0) })
   }
 
   private var mine: Binding<Bool> {

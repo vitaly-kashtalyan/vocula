@@ -6,6 +6,7 @@ public enum ModelID: String, Codable, Sendable, Equatable, CaseIterable {
   case speechDetector
   case qwenRefine2B
   case speakerDiarizer
+  case liveDiarizer
 
   public init?(rawValue: String) {
     if rawValue == "parakeetV3" {
@@ -61,7 +62,7 @@ public enum ModelFamily: String, Codable, Sendable, Equatable, CaseIterable {
       return "whisper.cpp v1.9.5 — MIT, The ggml authors"
     case .parakeet:
       return
-        "FluidAudio — Apache-2.0, which also separates speakers; Parakeet Ultra weights by moondream, from NVIDIA Parakeet TDT v3, under CC-BY-4.0; speaker separation weights by pyannote, WeSpeaker and BUT Speech@FIT, converted by Fluid Inference, under CC-BY-4.0"
+        "FluidAudio — Apache-2.0, which also separates speakers; Parakeet Ultra weights by moondream, from NVIDIA Parakeet TDT v3, under CC-BY-4.0; speaker separation weights by pyannote, WeSpeaker and BUT Speech@FIT, converted by Fluid Inference, under CC-BY-4.0; Nemotron 3 Diarization by NVIDIA, which names speakers in live subtitles, converted by Fluid Inference, under OpenMDW-1.1"
     case .refiner:
       return
         "MLX — MIT, Apple; swift-transformers — Apache-2.0, Hugging Face; Qwen3.5 weights by Alibaba under Apache-2.0, fine-tuned by Vocula"
@@ -179,6 +180,23 @@ public enum ModelManifest {
         "plda-parameters.json",
       ],
       expandedBytes: 21_626_800),
+    ModelDescriptor(
+      id: .liveDiarizer,
+      family: .parakeet,
+      fileName: "live-diarizer-25a90f9.zip",
+      remoteURL: URL(
+        string:
+          "https://github.com/vitaly-kashtalyan/vocula/releases/download/models-v1/live-diarizer-25a90f9.zip"
+      )!,
+      sha256: "bb0e8b8b75499cbc76ec99e780b8185ca865cc838620801556d7ba94b2d8562e",
+      byteSize: 153_155_885,
+      version: "nemotron-3-diarization-coreml @ 25a90f97 (fast32)",
+      licence:
+        "OpenMDW-1.1 (NVIDIA Nemotron 3 Diarization; Core ML conversion by Fluid Inference)",
+      displayName: "Nemotron 3 Diarization",
+      unpacked: "live-diarizer-25a90f9",
+      contents: ["Nemotron3Diarizer_fast32.mlmodelc", "learnable_sil_emb.bin"],
+      expandedBytes: 199_083_257),
   ]
 
   public static let transcriptionModels: [ModelID] = [.largeV3Turbo, .parakeetUltra]

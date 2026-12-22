@@ -84,6 +84,7 @@ translation must pick one word per row and use it in prose too.
 | `Meetings (Beta)` | `settings.section.meetings` |
 | `Live Subtitles (Beta)` | `menu.item.liveSubtitles`; `models.status.busyElsewhere` quotes it without its (Beta) |
 | `Subtitles` | `subtitles.panel.title`, the panel the menu item opens |
+| `Show Speakers` | `subtitles.speakers`; `subtitles.names.downloadFailed` and `subtitles.names.notWorking` quote it without its (+3 s) |
 | `History` | `settings.section.history` |
 | `Diagnostics` | `settings.section.diagnostics` |
 | `Appearance` | `settings.section.appearance` |

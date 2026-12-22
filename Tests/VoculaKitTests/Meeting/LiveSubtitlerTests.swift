@@ -48,6 +48,7 @@ final class SubtitleRig: @unchecked Sendable {
     var detections: [String?] = []
     var cancelled: [String] = []
     var logging = true
+    var instant = ContinuousClock.now
   }
 
   static let languages = SubtitleLanguages.collapse(["de", "en", "pl", "ru"])
@@ -83,6 +84,18 @@ final class SubtitleRig: @unchecked Sendable {
     updates.compactMap { if case .status(let status) = $0 { .some(status) } else { nil } }
   }
 
+  var names: [SubtitleName] {
+    updates.flatMap { update -> [SubtitleName] in
+      if case .named(let names) = update { names } else { [] }
+    }
+  }
+
+  var namesFailures: [Int] {
+    updates.compactMap { if case .namesFailed(let code) = $0 { code } else { nil } }
+  }
+
+  func pass(_ seconds: Double) { with { $0.instant += .seconds(seconds) } }
+
   var footers: [Bool] {
     updates.compactMap { if case .needsTranslationLanguage(let shown) = $0 { shown } else { nil } }
   }
@@ -93,9 +106,9 @@ final class SubtitleRig: @unchecked Sendable {
 
   func hear(_ runs: MeetingRun...) { with { $0.queued.append(runs) } }
 
-  func say(_ text: String) {
+  func say(_ text: String, level: Int16 = 3_000) {
     with {
-      $0.queued.append([sound(1), sound(0.5, level: 0)])
+      $0.queued.append([sound(1, level: level), sound(0.5, level: 0)])
       $0.passes.append(.success([said(text, ending: 0.9)]))
     }
   }
@@ -132,6 +145,7 @@ final class SubtitleRig: @unchecked Sendable {
         dictationStarts: { self.with { $0.starts } },
         languages: Self.languages,
         sleep: { try await ($0 == .milliseconds(300) ? ticks : timers).sleep(for: $0) },
+        clock: { self.with { $0.instant } },
         publish: { update in self.with { $0.updates.append(update) } },
         log: { [log] in self.with { $0.logging } ? log : nil }),
       choice: choice, showsMine: showsMine)
@@ -758,7 +772,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(rig.with { $0.heard }.isEmpty)
     rig.sayMine("Now.")
     await rig.tick()
-    #expect(rig.lines == [SubtitleLine(id: 0, text: "Now.", marker: nil, mine: true)])
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "Now.", marker: nil, speaker: .me)])
     await rig.stop(run)
   }
 
@@ -783,7 +797,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(
       rig.lines == [
         SubtitleLine(id: 0, text: "Theirs.", marker: nil),
-        SubtitleLine(id: 1, text: "Mine.", marker: nil, mine: true),
+        SubtitleLine(id: 1, text: "Mine.", marker: nil, speaker: .me),
       ])
     await rig.stop(run)
   }
@@ -795,7 +809,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.sayMine(long)
     await rig.tick()
     #expect(rig.with { $0.translated } == ["ru>de \(long)"])
-    #expect(rig.lines == [SubtitleLine(id: 0, text: "de:\(long)", marker: nil, mine: true)])
+    #expect(rig.lines == [SubtitleLine(id: 0, text: "de:\(long)", marker: nil, speaker: .me)])
     await rig.stop(run)
   }
 

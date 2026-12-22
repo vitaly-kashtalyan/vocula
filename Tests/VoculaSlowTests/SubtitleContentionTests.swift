@@ -8,7 +8,7 @@ private let modelDirectory = FileManager.default.homeDirectoryForCurrentUser
     "Library/Application Support/app.vocula.mac/Models/parakeet-ultra-95eaa59")
 
 private var measuring: Bool {
-  FileManager.default.fileExists(atPath: modelDirectory.path)
+  FileManager.default.fileExists(atPath: modelDirectory.path) && !liveDiarizerIsAbsent
     && ProcessInfo.processInfo.environment["VOCULA_CONTENTION"] == "1"
 }
 
@@ -42,6 +42,7 @@ private final class ContentionRig: @unchecked Sendable {
   private var yielding = true
   private var passes = 0
   private var minePasses = 0
+  private var predictions = 0
   private var mineDrainedLast = false
 
   init(voices: [Int16]) { self.voices = voices }
@@ -49,6 +50,10 @@ private final class ContentionRig: @unchecked Sendable {
   var completedPasses: Int { lock.withLock { passes } }
 
   var completedMinePasses: Int { lock.withLock { minePasses } }
+
+  var completedPredictions: Int { lock.withLock { predictions } }
+
+  func predicted() { lock.withLock { predictions += 1 } }
 
   var dictationStarts: Int { lock.withLock { yielding ? yield.starts : 0 } }
 
@@ -110,9 +115,23 @@ struct CountedRecognizer: MeetingRecognizing {
   }
 }
 
+private struct CountedDiarizer: LiveDiarizing {
+  let diarizer: NemotronLiveDiarizer
+  let predicted: @Sendable () -> Void
+
+  func hear(_ samples: [Float]) async throws -> LiveTurns {
+    let turns = try await diarizer.hear(samples)
+    predicted()
+    return turns
+  }
+
+  func startOver() async { await diarizer.startOver() }
+}
+
 @Suite(
-  "Dictation beside live subtitles",
-  .enabled(if: measuring, "needs the Parakeet model and VOCULA_CONTENTION=1"))
+  "Dictation beside live subtitles", .serialized,
+  .enabled(
+    if: measuring, "needs the Parakeet and live speaker models and VOCULA_CONTENTION=1"))
 struct SubtitleContentionTests {
   private enum Subtitles { case stopped, yielding, unyielding }
 
@@ -141,6 +160,7 @@ struct SubtitleContentionTests {
         dictationStarts: { rig.dictationStarts },
         languages: [SubtitleLanguages.english],
         sleep: { try await Task.sleep(for: $0) },
+        clock: { .now },
         publish: { _ in },
         log: { nil }),
       choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),
@@ -159,6 +179,10 @@ struct SubtitleContentionTests {
       recognizer: try await ParakeetMeetingRecognizer.load(modelDirectory: modelDirectory),
       passed: { rig.passed() })
     let subtitler = Self.subtitler(rig, recognizer, showsMine: true)
+    await subtitler.nameSpeakers(
+      with: CountedDiarizer(
+        diarizer: try await NemotronLiveDiarizer.load(modelDirectory: liveDiarizerModel),
+        predicted: { rig.predicted() }))
     var session = 0
 
     func dictate(_ subtitles: Subtitles) async throws -> Duration {
@@ -189,11 +213,15 @@ struct SubtitleContentionTests {
     }
     var measured: [Subtitles: [Duration]] = [:]
     var passes = 0
+    var predictions: [Int] = []
     for round in 0..<Self.rounds {
       for subtitles in Self.orders[round % Self.orders.count] {
-        let before = rig.completedPasses
+        let (before, predicted) = (rig.completedPasses, rig.completedPredictions)
         measured[subtitles, default: []].append(try await dictate(subtitles))
-        if subtitles == .yielding { passes += rig.completedPasses - before }
+        if subtitles == .yielding {
+          passes += rig.completedPasses - before
+          predictions.append(rig.completedPredictions - predicted)
+        }
       }
     }
     let a = median(measured[.stopped] ?? [])
@@ -201,9 +229,39 @@ struct SubtitleContentionTests {
     let c = median(measured[.unyielding] ?? [])
     print(
       "dictation median over \(Self.rounds) rounds: alone \(a) ms,"
-        + " beside subtitles \(b) ms (\(passes) passes of the call, \(rig.completedMinePasses) of mine),"
+        + " beside subtitles \(b) ms (\(passes) passes of the call, \(rig.completedMinePasses) of mine,"
+        + " \(predictions) pieces heard for speakers),"
         + " beside subtitles without the yield \(c) ms")
     #expect(passes >= 20)
+    #expect(predictions.allSatisfy { $0 > 0 })
     #expect(b <= a * 1.05)
+  }
+
+  @Test("Dictation's transcription takes no longer while the live speaker model loads")
+  func dictationIsNotSlowedByALoad() async throws {
+    let phrase = try fixture("en-phrase")
+    let engine = ParakeetEngine(modelDirectory: modelDirectory)
+    func dictate(loading: Bool) async throws -> Duration {
+      try await Task.sleep(for: .seconds(1))
+      let load =
+        loading
+        ? Task { try await NemotronLiveDiarizer.load(modelDirectory: liveDiarizerModel) } : nil
+      let elapsed = try await ContinuousClock().measure {
+        _ = try await engine.transcribe(phrase, languages: .pinned("en"), deadline: .seconds(60))
+      }
+      _ = try await load?.value
+      return elapsed
+    }
+    for loading in [false, true] { _ = try await dictate(loading: loading) }
+    var measured: [Bool: [Duration]] = [:]
+    for round in 0..<Self.rounds {
+      for loading in [round % 2 == 0, round % 2 != 0] {
+        measured[loading, default: []].append(try await dictate(loading: loading))
+      }
+    }
+    let (alone, beside) = (median(measured[false] ?? []), median(measured[true] ?? []))
+    print(
+      "dictation median over \(Self.rounds) rounds: alone \(alone) ms, beside a load \(beside) ms")
+    #expect(beside <= alone * 1.05)
   }
 }
