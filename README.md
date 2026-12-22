@@ -111,7 +111,7 @@ Whisper was not run on that test.
 | **An encrypted history** | 1 sealed file per day, kept a year | the key is in your login keychain |
 | **Calls written down** (beta) | speakers told apart in calls up to 2 hours | the recording is transcribed on your Mac when the call ends |
 | **Live subtitles** (beta) | 25 languages heard | a second Parakeet listens to any call or video, Apple's Translation translates on your Mac, and a third model names the speakers if you ask |
-| **Code you can check** | 2105 tests | every decision lives in a kit that needs no hardware to test |
+| **Code you can check** | 2170 tests | every decision lives in a kit that needs no hardware to test |
 
 ## Install
 
@@ -210,14 +210,14 @@ xcodebuild test -project App/Vocula.xcodeproj -scheme Vocula \
   -skipPackagePluginValidation -only-testing:VoculaAppTests
 ```
 
-2105 tests: 1536 from `swift test` (the sum of the totals it prints, one per
-test target), 536 in the hosted app bundle, 33 driving the real interface.
+2170 tests: 1580 from `swift test` (the sum of the totals it prints, one per
+test target), 556 in the hosted app bundle, 34 driving the real interface.
 `swift test` never compiles `App/`, so a green run says nothing about whether
 the app builds.
 
 The UI tests take over the screen, so they run only with
 `TEST_RUNNER_VOCULA_UI_TESTS=1`. `TEST_RUNNER_VOCULA_UI_LANG=de` runs them
-against a translated interface; three of the 33 check English copy and skip then.
+against a translated interface; three of the 34 check English copy and skip then.
 
 </details>
 
