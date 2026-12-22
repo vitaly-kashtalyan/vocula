@@ -90,6 +90,23 @@ import Testing
     #expect(result.echoDropped == 0)
   }
 
+  @Test func aLiftedWordStretchedToTheNextLoudOneIsStillLifted() {
+    let theirs = [
+      TimedText(start: 8, end: 8.4, text: "hello"), TimedText(start: 8.4, end: 10, text: "there"),
+      TimedText(start: 10, end: 10.3, text: "now"),
+    ]
+    let lifted = [8.0...9.0]
+    let result = build(
+      me: [
+        TimedText(start: 8.2, end: 8.5, text: "there"),
+        TimedText(start: 8.6, end: 8.9, text: "now"),
+      ], others: theirs, lifted: lifted)
+    #expect(result.utterances.first { $0.speaker == .me }?.text == "there now")
+    let kept = MeetingTranscriptBuilder.withoutMyVoice(
+      theirs, lifted: lifted, mine: words("hello there", from: 7.8))
+    #expect(kept.map(\.text) == ["now"])
+  }
+
   @Test func aQuietYesAfterMyYesIsTheirs() {
     let theirs = words("yes", from: 10.6)
     #expect(
