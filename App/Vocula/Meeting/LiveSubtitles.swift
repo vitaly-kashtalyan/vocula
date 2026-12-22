@@ -110,7 +110,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private let sharedYield = SharedYield()
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var subtitler: LiveSubtitler?
-  @ObservationIgnored private var naming: Task<Void, Never>?
+  @ObservationIgnored private(set) var naming: Task<Void, Never>?
   @ObservationIgnored private var named: LiveSubtitler?
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
   @ObservationIgnored private var picking: Task<SubtitlePair?, Never>?
@@ -212,6 +212,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func showSpeakers(_ on: Bool) {
     showsSpeakers = on
     explainsDelay = on
+    announcements.namesRetried()
     store([Keys.speakers: on])
     if !on { history.forgetNames() }
     nameSpeakers()
@@ -556,22 +557,15 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     case .pending(let pending): self.pending = pending
     case .status(let status): self.status = status
     case .needsTranslationLanguage(let shown): footer = shown
-    case .named, .namesForgotten, .namesFailed: renamed(update)
-    }
-  }
-
-  private func renamed(_ update: SubtitleUpdate) {
-    guard named != nil else { return }
-    switch update {
-    case .named(let names):
+    case .named(let names) where named != nil:
       explainsDelay = false
       history.name(names)
-    case .namesForgotten:
+    case .namesForgotten where named != nil:
       history.forgetNames()
-    case .namesFailed(let code):
+    case .namesFailed(let code) where named != nil:
       namesFailed = true
       logFailure(.speakersFail, code: code)
-    default: break
+    case .named, .namesForgotten, .namesFailed: break
     }
   }
 }

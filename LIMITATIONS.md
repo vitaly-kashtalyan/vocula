@@ -53,8 +53,8 @@ Stated here rather than discovered later.
   separation model has a downloader of its own, which starts when a meeting
   starts and can run beside these; Parakeet for *Live Subtitles (Beta)* has one
   too, which starts when subtitles start, and so does the model that names
-  speakers in them, which starts once Parakeet has loaded if *Show Speakers* is
-  ticked. No model is fetched by two downloaders at once: while subtitles fetch
+  speakers in them: its download starts once Parakeet has loaded, if *Show
+  Speakers* is ticked. No model is fetched by two downloaders at once: while subtitles fetch
   Parakeet, dictation's request for it is refused — Settings → Models says it is
   being downloaded for Live Subtitles, and dictation's own automatic download of
   it is not tried again until the next launch — and while dictation fetches it,
@@ -146,7 +146,8 @@ Stated here rather than discovered later.
   you cancel it. The panel floats over every Space and full-screen app; whether
   a screen share shows it is not measured. It cannot be reached from the
   keyboard — the mouse and VoiceOver only — and VoiceOver hears each of its
-  status lines once each time subtitles start, except, while a meeting records,
+  status lines once each time subtitles start, and those about speaker names again
+  each time you tick *Show Speakers*, except, while a meeting records,
   those about hearing other apps, and never the subtitles. The text stays in memory, the
   last 500 lines, and is never saved. The switch, the languages, the
   text size, *Show My Speech*, *Show Speakers* and where the panel sits are
@@ -162,22 +163,27 @@ Stated here rather than discovered later.
   My Speech* is ticked, the other side's lines can come a little later — about a
   tenth of a second, measured — as one model recognises both in turn.
 - **Speaker names in Live Subtitles are a guess, and they come late.** Tick *Show
-  Speakers (+3 s)* in the panel's footer and each line of the other side starts
-  with *Speaker 1*, *Speaker 2*… in the order they are first named. The line
-  itself appears when it always did; its name follows, up to about 3 seconds
-  later. A line in which no voice holds at least 70% of the talk, as when two
+  Speakers (+3 s)* in the panel's footer and, once the model has loaded, each new
+  line of the other side starts with *Speaker 1*, *Speaker 2*… in the order they
+  are first named. The line itself appears when it always did; its name follows,
+  up to about 3 seconds later, or after your dictation if you start one in
+  between. A line in which no voice holds at least 70% of the talk, as when two
   people speak at once, stays without a name. Measured on lines that one person
   speaks: in three English meetings of four people 98.5% got a name and 98.2% of
-  those names were right; in 13 Russian phone calls, 95.0% and 94.1%. Counting
-  every line, 8% carried a wrong name, and 32% in the worst call, where one
-  person was given two numbers. Similar voices can share a number. At most eight
+  those names were right; in 13 Russian phone calls 95.0% got a name and 94.1% of
+  those were right. Over all lines of those calls, the ones two people share
+  included, 8% carried a wrong name, and 32% in the worst call, where one person
+  was given two numbers. Similar voices can share a number. At most eight
   voices are told apart: a ninth takes somebody's number until you untick the box
   and tick it again. After five minutes without sound from other apps the numbers
   start from 1 again, and the older names go when the next line appears. The
   numbers need not match those in the meeting's transcript, which a different
   model writes from the whole recording. If the model cannot be downloaded, will
   not load or stops working, the panel says so, subtitles go on without names,
-  and unticking and ticking the box tries again.
+  and unticking and ticking the box tries again. A copy that will not load is not
+  deleted: if the message keeps coming back, untick the box, delete
+  `~/Library/Application Support/app.vocula.mac/Models/live-diarizer-25a90f9`
+  and tick it again. Unticking alone leaves the model on disk.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.
@@ -224,7 +230,9 @@ Stated here rather than discovered later.
   arrives, about
   11.5 MB at 48 kHz and up to about 92 MB at 384 kHz — computed, not measured.
   For as long as they are on, subtitles hold a Parakeet of their own in memory,
-  which has not been measured. Playing a recording holds it decrypted in memory, about
+  which has not been measured. While *Show Speakers* is ticked they also hold the
+  model that names speakers, about 140 MB, measured on the model alone, and up to
+  two minutes of sound it has not reached yet, about 8 MB, computed. Playing a recording holds it decrypted in memory, about
   230 MB per hour of meeting while it is put together and about 115 MB while it
   plays; saving one holds about 230 MB per hour while it is written — computed
   from the format, not measured.

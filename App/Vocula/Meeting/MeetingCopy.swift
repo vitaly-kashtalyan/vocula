@@ -91,7 +91,7 @@ extension MenuCopy {
     LocalizedStringResource(
       "meeting.speaker.numbered", defaultValue: "Speaker \(number)",
       comment:
-        "Label of one person on the call in a meeting transcript, numbered in the order they first spoke; the argument is that number, an identifier, not a count. Shown in the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat; one short word and the number."
+        "Label of one person on the call in a meeting transcript, numbered in the order they first spoke; the argument is that number, an identifier, not a count. Shown in the Meetings section's transcript sheet, and pasted or exported as text wherever the user puts it, often into an AI chat; one short word and the number. Also drawn at the start of another person's line in the Subtitles panel, inside the subtitle text and followed by a colon the app adds; there the numbers follow the order in which the voices are first named."
     )
   }
 
@@ -638,7 +638,7 @@ extension MenuCopy {
   static let subtitlesSpeakers = LocalizedStringResource(
     "subtitles.speakers", defaultValue: "Show Speakers (+3 s)",
     comment:
-      "Checkbox in the footer of the Subtitles panel. When ticked, each line of what the other people on a call say starts with Speaker 1, Speaker 2 and so on. The brackets warn of the cost: a name can appear about 3 seconds after its line; keep them, with this language's abbreviation for seconds. Drawn on one line under two pickers, beside the checkbox Show My Speech, where a long translation is cut off with an ellipsis when the panel is narrow."
+      "Checkbox in the footer of the Subtitles panel. When ticked, each line of what the other people on a call say starts with Speaker 1, Speaker 2 and so on. The brackets warn of the cost: a name can appear about 3 seconds after its line; keep them, with this language's abbreviation for seconds. Drawn on one line under two pickers, beside the checkbox Show My Speech while a meeting records, where a long translation is cut off with an ellipsis when the panel is narrow."
   )
 
   static let subtitlesTextSmaller = LocalizedStringResource(

@@ -14,11 +14,12 @@ private var modelIsAbsent: Bool {
   !FileManager.default.fileExists(atPath: modelDirectory.path)
 }
 
-private let liveDiarizerModel =
+let liveDiarizerModel =
   ProcessInfo.processInfo.environment["VOCULA_LIVE_DIARIZER_MODEL"].map(URL.init(fileURLWithPath:))
-  ?? modelDirectory.deletingLastPathComponent().appendingPathComponent("live-diarizer-25a90f9")
+  ?? modelDirectory.deletingLastPathComponent().appendingPathComponent(
+    ModelManifest.descriptor(for: .liveDiarizer).unpacked ?? "")
 
-private var liveDiarizerIsAbsent: Bool {
+var liveDiarizerIsAbsent: Bool {
   !FileManager.default.fileExists(atPath: liveDiarizerModel.path)
 }
 
@@ -243,8 +244,7 @@ struct ParakeetUnloadableModelTests {
   @Test("The live speaker adapter's codes are the underlying code or a fixed number")
   func theLiveDiarizerCodesAreNeverABridgedCaseIndex() {
     let errors: [(any Error, Int)] = [
-      (Nemotron3Error.modelLoadFailed(""), 9040), (Nemotron3Error.inferenceFailed(""), 9041),
-      (Nemotron3Error.invalidState(""), 9042), (NSError(domain: MLModelErrorDomain, code: 3), 3),
+      (Nemotron3Error.inferenceFailed(""), 9041), (NSError(domain: MLModelErrorDomain, code: 3), 3),
       (CocoaError(.fileReadNoSuchFile), 260), (NSError(domain: "elsewhere", code: 7), 0),
     ]
     for (error, code) in errors {
@@ -295,6 +295,8 @@ struct NemotronLiveDiarizerTests {
     #expect(all.heard <= length)
     #expect(all.heard > length - 3)
     #expect(all.turns.allSatisfy { $0.start >= 0 && $0.end <= all.heard })
+    #expect(all.turns.contains { $0.start > all.heard / 2 })
+    #expect(all.turns.contains { $0.end < all.heard / 2 })
   }
 
   @Test("The size of the pieces changes nothing, and starting over forgets everything")

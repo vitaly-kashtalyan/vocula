@@ -21,7 +21,7 @@ private func sound(_ seconds: Double, level: Int16 = 3_000) -> MeetingRun {
 
 @MainActor
 private func until(_ condition: () -> Bool) async {
-  while !condition() { await Task.yield() }
+  while !condition(), !Task.isCancelled { await Task.yield() }
 }
 
 private final class Probe: @unchecked Sendable {
@@ -1133,7 +1133,7 @@ struct LiveSubtitlesSpeakersTests {
 
   private func sayNamed(_ text: String, _ rig: Rig, _ subtitles: LiveSubtitles) async {
     await say(text, rig)
-    while subtitles.lines.last?.speaker == nil { await rig.listen() }
+    while subtitles.lines.last?.speaker == nil, !Task.isCancelled { await rig.listen() }
   }
 
   @Test func theBoxIsOffAtFirstAndRemembered() {
@@ -1202,8 +1202,7 @@ struct LiveSubtitlesSpeakersTests {
     #expect(subtitles.lines.map(\.text) == ["Before."])
     rig.speakerModel.ready = true
     rig.speakerModel.finish()
-    await until { rig.voices.with { $0.loads } == 1 }
-    await rig.settle()
+    await subtitles.naming?.value
     #expect(subtitles.panelLine == .names(.delay))
     await sayNamed("After.", rig, subtitles)
     #expect(subtitles.lines.map(\.speaker) == [nil, .numbered(1)])
@@ -1248,10 +1247,25 @@ struct LiveSubtitlesSpeakersTests {
     rig.voices.with { $0.failsToLoad = false }
     subtitles.showSpeakers(false)
     subtitles.showSpeakers(true)
-    await until { rig.voices.with { $0.loads } == 1 }
-    await rig.settle()
+    await subtitles.naming?.value
     await sayNamed("Hello.", rig, subtitles)
     #expect(subtitles.panelLine == .none)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aRetryThatFailsIsSpokenAgain() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.voices.with { $0.failsToLoad = true }
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.announced.count == 1 }
+    let failure = rig.announced
+    subtitles.showSpeakers(false)
+    await subtitles.naming?.value
+    subtitles.showSpeakers(true)
+    await subtitles.naming?.value
+    await until { rig.announced.count > 1 && rig.announced.last == failure.last }
+    #expect(rig.announced.count(where: { $0 == failure.last }) == 2)
     await rig.stop(subtitles)
   }
 
@@ -1259,11 +1273,11 @@ struct LiveSubtitlesSpeakersTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     let subtitles = await listening(rig, ticked: true)
-    await until { rig.voices.with { $0.loads } == 1 }
+    await subtitles.naming?.value
     await sayNamed("One.", rig, subtitles)
     rig.voices.with { $0.failsToHear = true }
     await say("Two.", rig)
-    while subtitles.panelLine != .names(.notWorking) { await rig.listen() }
+    while subtitles.panelLine != .names(.notWorking), !Task.isCancelled { await rig.listen() }
     #expect(rig.failures == ["step=speakersFail code=9041"])
     await say("Three.", rig)
     #expect(subtitles.lines.map(\.text) == ["One.", "Two.", "Three."])
@@ -1314,8 +1328,7 @@ struct LiveSubtitlesSpeakersTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     let subtitles = await listening(rig, ticked: true)
-    await until { rig.voices.with { $0.loads } == 1 }
-    await rig.settle()
+    await subtitles.naming?.value
     rig.voices.with { $0.holdsPredictions = true }
     await say("One.", rig)
     await until { rig.voices.with { $0.held.count } == 1 }
@@ -1354,20 +1367,18 @@ struct LiveSubtitlesSpeakersTests {
     rig.defaults.set(true, forKey: mineKey)
     let subtitles = await listening(rig, ticked: true)
     subtitles.recordingChanged(true)
-    await until { rig.voices.with { $0.loads } == 1 }
-    await rig.settle()
+    await subtitles.naming?.value
     await rig.listen()
     await sayNamed("One.", rig, subtitles)
     rig.voices.with { $0.voice = "second" }
     await sayNamed("Two.", rig, subtitles)
     rig.probe.sayMine("Mine.")
-    while subtitles.lines.count < 3 { await rig.listen() }
+    while subtitles.lines.count < 3, !Task.isCancelled { await rig.listen() }
     #expect(subtitles.lines.map(\.speaker) == [.numbered(1), .numbered(2), .me])
     subtitles.showSpeakers(false)
     #expect(subtitles.lines.map(\.speaker) == [nil, nil, .me])
     subtitles.showSpeakers(true)
-    await until { rig.voices.with { $0.loads } == 2 }
-    await rig.settle()
+    await subtitles.naming?.value
     await sayNamed("Three.", rig, subtitles)
     #expect(subtitles.lines.map(\.speaker) == [nil, nil, .me, .numbered(1)])
     await rig.stop(subtitles)
@@ -1377,8 +1388,7 @@ struct LiveSubtitlesSpeakersTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     let subtitles = await listening(rig, ticked: true)
-    await until { rig.voices.with { $0.loads } == 1 }
-    await rig.settle()
+    await subtitles.naming?.value
     rig.voices.with { $0.holdsPredictions = true }
     await say("One.", rig)
     await until { rig.voices.with { $0.held.count } == 1 }
@@ -1875,11 +1885,10 @@ struct SubtitlesFollowTests {
     let (subtitles, panel) = await shown(rig)
     defer { panel.hide() }
     subtitles.showSpeakers(true)
-    await until { rig.voices.with { $0.loads } == 1 }
-    await rig.settle()
+    await subtitles.naming?.value
     for number in 1...25 {
       await say(number, rig, subtitles)
-      while subtitles.lines.last?.speaker == nil { await rig.listen() }
+      while subtitles.lines.last?.speaker == nil, !Task.isCancelled { await rig.listen() }
       #expect(await gap(panel) <= 1, "line \(number)")
     }
     subtitles.showSpeakers(false)

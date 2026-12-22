@@ -20,6 +20,7 @@ private final class FakeLiveDiarizer: LiveDiarizing, @unchecked Sendable {
     var mostActive = 0
     var gate: Gate?
     var error: (any Error)?
+    var failsOnce = false
   }
 
   let asked = Latch()
@@ -46,13 +47,18 @@ private final class FakeLiveDiarizer: LiveDiarizing, @unchecked Sendable {
     await gate?.wait()
     return try with {
       $0.active -= 1
-      if let error = $0.error { throw error }
+      if let error = $0.error {
+        if $0.failsOnce { $0.error = nil }
+        throw error
+      }
       let before = $0.heard
       $0.heard += samples.count
       return LiveTurns(
         turns: Self.turns(samples, after: before), heard: Double($0.heard) / 16_000)
     }
   }
+
+  func failsOnce() { with { $0.failsOnce = true } }
 
   func startOver() async {
     with {
@@ -351,6 +357,27 @@ private final class FakeLiveDiarizer: LiveDiarizing, @unchecked Sendable {
     await settle(rig, subtitler)
     #expect(rig.names == [name(1, 1)])
     #expect(diarizer.with { $0.startOvers } == [1])
+    await rig.stop(run)
+  }
+
+  @Test func aFailureFromBeforeTheQuietStopsNothing() async {
+    let rig = SubtitleRig()
+    let gate = Gate()
+    let diarizer = FakeLiveDiarizer(gate: gate, error: CocoaError(.fileReadUnknown))
+    let subtitler = rig.subtitler()
+    await subtitler.nameSpeakers(with: diarizer)
+    let run = await rig.start(subtitler)
+    rig.say("One.")
+    await rig.tick()
+    await diarizer.asked.wait()
+    rig.pass(300)
+    rig.say("Two.", level: 5_000)
+    await rig.tick()
+    diarizer.failsOnce()
+    gate.open()
+    await settle(rig, subtitler)
+    #expect(rig.namesFailures.isEmpty)
+    #expect(rig.names == [name(1, 1)])
     await rig.stop(run)
   }
 

@@ -56,11 +56,10 @@ public actor NemotronLiveDiarizer: LiveDiarizing {
         contentsOf: directory.appendingPathComponent(ModelNames.Nemotron3.silenceEmbeddingFile))
       return try Nemotron3Models(
         config: Self.config, model: model,
-        silenceEmbedding: silence.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) },
-        compilationDuration: 0)
+        silenceEmbedding: silence.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) })
     }
     guard models.silenceEmbedding.count == Self.config.preEncoderDims else {
-      throw Self.failure(0)
+      throw Self.failure(9040)
     }
     diarizer = Nemotron3Diarizer(config: Self.config, models: models)
   }
@@ -73,9 +72,7 @@ public actor NemotronLiveDiarizer: LiveDiarizing {
 
   static func code(of error: any Error) -> Int {
     switch error {
-    case Nemotron3Error.modelLoadFailed: 9040
     case Nemotron3Error.inferenceFailed: 9041
-    case Nemotron3Error.invalidState: 9042
     case let error as NSError where error.domain == MLModelErrorDomain: error.code
     default: SubtitleFailures.code(of: error)
     }

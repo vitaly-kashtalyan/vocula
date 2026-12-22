@@ -152,9 +152,9 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 FluidAudio — the Parakeet recognition engine, and the speaker separation that
-tells the people on a recorded call apart. It loads the Core ML bundles, runs
-the encoder on the Neural Engine and decodes their output. It is pinned to a tag
-in Package.swift, not to a moving branch.
+tells the people on a recorded call, and in live subtitles, apart. It loads the
+Core ML bundles, runs Parakeet's encoder on the Neural Engine and decodes their
+output. It is pinned to a tag in Package.swift, not to a moving branch.
 -------------------------------------------------------------------------------
 
                                  Apache License

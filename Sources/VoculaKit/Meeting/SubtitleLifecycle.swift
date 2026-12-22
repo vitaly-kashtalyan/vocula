@@ -132,6 +132,10 @@ public struct SubtitleAnnouncements: Equatable, Sendable {
 
   public init() {}
 
+  public mutating func namesRetried() {
+    spokenKinds.removeAll { if case .names = $0 { true } else { false } }
+  }
+
   public mutating func speak(
     _ line: SubtitlePanelLine, footer: Bool, recording: Bool = false
   ) -> [Speech] {

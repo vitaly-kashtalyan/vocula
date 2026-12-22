@@ -114,6 +114,16 @@ import Testing
     }
   }
 
+  @Test func aRetrySpeaksTheNamesLinesAgainAndNothingElse() {
+    var spoken = SubtitleAnnouncements()
+    let failed = SubtitlePanelLine.names(.notWorking)
+    #expect(spoken.speak(failed, footer: false) == [.line(failed)])
+    #expect(spoken.speak(.downloadFailed, footer: true) == [.line(.downloadFailed), .footer])
+    spoken.namesRetried()
+    #expect(spoken.speak(.downloadFailed, footer: true) == [])
+    #expect(spoken.speak(failed, footer: false) == [.line(failed)])
+  }
+
   @Test func panelLineOrder() {
     let sound = SubtitleTrouble.nothingHeardYet
     #expect(

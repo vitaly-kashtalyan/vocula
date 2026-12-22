@@ -159,14 +159,14 @@ you say is shown from the sentence under way when a dictation starts until about
 three seconds after it ends.
 
 **Voices are told apart only while *Show Speakers* is ticked** in the panel's
-footer; it is not ticked at first. A second model on this Mac then listens to
+footer; it is not ticked at first. Another model on this Mac then listens to
 the same sound of other apps, never to your microphone, and a line starts with
 *Speaker 1*, *Speaker 2*… in the order they are first named. It learns a number,
 not who anyone is, and recognises nobody from one time to the next. Nothing about
 a voice is written to disk, to the meeting or to the diagnostic log. What the
-model keeps to tell the voices apart stays in memory until you untick the box or
-turn subtitles off, or until the first sound that follows five minutes without
-any.
+model keeps to tell the voices apart stays in memory only. It is dropped when you
+untick the box or turn subtitles off and, after five minutes without sound, as
+soon as sound returns.
 
 What is heard is recognised on this Mac by a Parakeet model that subtitles load
 for themselves while they are on, and translated on this Mac by Apple's

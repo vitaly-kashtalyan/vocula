@@ -7,12 +7,8 @@ private let modelDirectory = FileManager.default.homeDirectoryForCurrentUser
   .appendingPathComponent(
     "Library/Application Support/app.vocula.mac/Models/parakeet-ultra-95eaa59")
 
-private let liveDiarizerModel =
-  ProcessInfo.processInfo.environment["VOCULA_LIVE_DIARIZER_MODEL"].map(URL.init(fileURLWithPath:))
-  ?? modelDirectory.deletingLastPathComponent().appendingPathComponent("live-diarizer-25a90f9")
-
 private var measuring: Bool {
-  FileManager.default.fileExists(atPath: modelDirectory.path)
+  FileManager.default.fileExists(atPath: modelDirectory.path) && !liveDiarizerIsAbsent
     && ProcessInfo.processInfo.environment["VOCULA_CONTENTION"] == "1"
 }
 

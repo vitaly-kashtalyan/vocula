@@ -60,7 +60,7 @@ struct SubtitlesPanelTests {
     let locale = Locale(identifier: language)
     var environment = LiveSubtitles.Environment.fixture { nil }
     environment.interfaceLocale = { locale }
-    environment.identifiers = { await SubtitleTranslator.identifiers() }
+    environment.identifiers = { ["da", "fi", "nl", "pt", "zh-Hans", "zh-Hant"] }
     let subtitles = LiveSubtitles()
     subtitles.install(environment)
     while subtitles.targets.isEmpty { await Task.yield() }

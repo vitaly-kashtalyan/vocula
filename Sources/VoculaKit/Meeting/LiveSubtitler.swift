@@ -219,7 +219,7 @@ public actor LiveSubtitler {
 
   private func hearVoices() async {
     defer { feeding = nil }
-    while voices?.isWaiting == true, !(await deps.dictationActive()),
+    while !(await deps.dictationActive()),
       let diarizer = voices?.diarizer, let piece = voices?.next()
     {
       do {
