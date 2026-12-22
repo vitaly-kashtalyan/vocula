@@ -83,8 +83,8 @@ import Testing
     #expect(!MeetingFixture.subtitleLines.isEmpty)
     #expect(environment.defaults == nil)
     #expect(environment.isSecondCopy)
-    #expect(!environment.modelReady())
-    #expect(await environment.fetch() == false)
+    #expect(!environment.model.ready())
+    #expect(await environment.model.fetch() == false)
     await #expect(throws: (any Error).self) { _ = try await environment.loadRecognizer() }
     let german = SubtitleLanguage(identifier: "de")!
     _ = await subtitles.choose(SubtitleChoice(source: .detect, target: german))

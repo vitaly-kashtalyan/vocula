@@ -12,6 +12,7 @@ import Testing
     var failures = SubtitleFailures()
     let kinds: [SubtitleFailures.Kind] = [
       .fetch, .fetch, .load, .recognize, .translate, .translate, .prepare, .prepare,
+      .speakersFetch, .speakersLoad, .speakersFail, .speakersFail,
     ]
     for (code, kind) in kinds.enumerated() { failures.record(kind, code: code, in: log) }
     failures.record(.load, code: 9, in: nil)
@@ -21,7 +22,8 @@ import Testing
     #expect(
       log.recent(100).reversed().map(\.detail) == [
         "step=fetch code=0", "step=load code=2", "step=recognize code=3",
-        "step=translate code=4", "step=prepare code=6", "step=fetch code=-5",
+        "step=translate code=4", "step=prepare code=6", "step=speakersFetch code=8",
+        "step=speakersLoad code=9", "step=speakersFail code=10", "step=fetch code=-5",
       ])
   }
 

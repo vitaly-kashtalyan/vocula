@@ -57,15 +57,36 @@ public enum SubtitleStatus: Equatable, Sendable {
   case modelFailed, cannotRecognise
 }
 
+public enum SubtitleNamesLine: Equatable, Sendable {
+  case delay
+  case downloading(Double)
+  case waitingForNetwork, downloadFailed, notWorking
+
+  public static func decide(
+    on: Bool, explains: Bool, fetch: SubtitleModelFetch.State, failed: Bool
+  ) -> SubtitleNamesLine? {
+    guard on else { return nil }
+    switch fetch {
+    case .downloading(let fraction): return .downloading(fraction)
+    case .waitingForNetwork: return .waitingForNetwork
+    case .failed: return .downloadFailed
+    case .idle: break
+    }
+    if failed { return .notWorking }
+    return explains ? .delay : nil
+  }
+}
+
 public enum SubtitlePanelLine: Equatable, Sendable {
   case trouble(SubtitleTrouble)
   case status(SubtitleStatus)
   case downloading(Double)
   case waitingForNetwork, downloadFailed, empty, none
+  case names(SubtitleNamesLine)
 
   public static func decide(
     trouble: SubtitleTrouble?, status: SubtitleStatus?, fetch: SubtitleModelFetch.State,
-    hasLines: Bool, listening: Bool
+    names: SubtitleNamesLine?, hasLines: Bool, listening: Bool
   ) -> SubtitlePanelLine {
     switch fetch {
     case .downloading(let fraction): return .downloading(fraction)
@@ -76,12 +97,13 @@ public enum SubtitlePanelLine: Equatable, Sendable {
     if status == .modelFailed { return .status(.modelFailed) }
     if let trouble { return .trouble(trouble) }
     if status == .cannotRecognise { return .status(.cannotRecognise) }
+    if let names { return .names(names) }
     return listening && !hasLines ? .empty : .none
   }
 
   var announces: Bool {
     switch self {
-    case .trouble, .status, .downloading, .waitingForNetwork, .downloadFailed: true
+    case .trouble, .status, .downloading, .waitingForNetwork, .downloadFailed, .names: true
     case .empty, .none: false
     }
   }
@@ -91,8 +113,11 @@ public enum SubtitlePanelLine: Equatable, Sendable {
   }
 
   fileprivate var kind: SubtitlePanelLine {
-    if case .downloading = self { return .downloading(0) }
-    return self
+    switch self {
+    case .downloading: .downloading(0)
+    case .names(.downloading): .names(.downloading(0))
+    default: self
+    }
   }
 }
 

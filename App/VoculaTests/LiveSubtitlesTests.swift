@@ -192,6 +192,52 @@ private final class FakeRecognizer: MeetingRecognizing, @unchecked Sendable {
 }
 
 @MainActor
+private final class FakeModelSource {
+  var ready = true
+  var claimed = false
+  var holds = false
+  private(set) var fetches = 0
+  private(set) var watching = 0
+  private(set) var cancels = 0
+  private var held: CheckedContinuation<Void, Never>?
+  private var reporter: (@MainActor (Double?, Bool) -> Void)?
+
+  var source: SubtitleModelSource {
+    SubtitleModelSource(
+      ready: { self.ready }, claimedElsewhere: { self.claimed }, fetch: { await self.fetch() },
+      follow: { report in
+        self.reporter = report
+        self.watching += 1
+        return AnyCancellable {
+          self.reporter = nil
+          self.watching -= 1
+        }
+      },
+      cancel: {
+        self.cancels += 1
+        self.finish()
+      })
+  }
+
+  func report(_ fraction: Double?, waiting: Bool = false) {
+    reporter?(fraction, waiting)
+  }
+
+  func finish() {
+    held?.resume()
+    held = nil
+  }
+
+  private func fetch() async -> Bool {
+    fetches += 1
+    if holds {
+      await withCheckedContinuation { held = $0 }
+    }
+    return ready
+  }
+}
+
+@MainActor
 private final class Rig {
   let suite = UUID().uuidString
   let defaults: UserDefaults
@@ -200,21 +246,14 @@ private final class Rig {
   let capturing = ManualSleeper()
   let fanout = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
   let log: DiagnosticLog
-  var ready = true
-  var claimed = false
-  var holdsFetch = false
+  let model = FakeModelSource()
   var logs = true
   var playing = false
   var preferred: [String] = []
-  private(set) var fetches = 0
-  private(set) var watching = 0
   private(set) var shown = 0
   private(set) var hidden = 0
-  private(set) var cancels = 0
   private(set) var discards = 0
   private(set) var announced: [String] = []
-  private var heldFetch: CheckedContinuation<Void, Never>?
-  private var reporter: (@MainActor (Double?, Bool) -> Void)?
   private let temporary: URL
 
   init() {
@@ -239,8 +278,7 @@ private final class Rig {
     var environment = LiveSubtitles.Environment(
       defaults: defaults, isSecondCopy: isSecondCopy,
       loadRecognizer: { await probe.load() },
-      modelReady: { self.ready }, claimedElsewhere: { self.claimed },
-      fetch: { await self.fetch() },
+      model: model.source,
       translate: { text, _, target in "\(target.code):\(text)" }, discard: { _, _ in },
       status: { probe.status($0, $1) }, identifiers: { probe.identifiers() },
       detect: { _ in nil }, preferredLanguages: { self.preferred },
@@ -252,18 +290,6 @@ private final class Rig {
       showPanel: { _ in self.shown += 1 }, hidePanel: { self.hidden += 1 },
       log: { self.logs ? self.log : nil })
     environment.interfaceLocale = { Locale(identifier: "en") }
-    environment.followFetch = { report in
-      self.reporter = report
-      self.watching += 1
-      return AnyCancellable {
-        self.reporter = nil
-        self.watching -= 1
-      }
-    }
-    environment.cancelFetch = {
-      self.cancels += 1
-      self.finishFetch()
-    }
     environment.discardAll = { await self.discarded() }
     environment.announce = { self.announced.append($0) }
     return environment
@@ -303,26 +329,9 @@ private final class Rig {
     await until { sleeper.sleeping(for: .milliseconds(300)) }
   }
 
-  func finishFetch() {
-    heldFetch?.resume()
-    heldFetch = nil
-  }
-
-  func report(_ fraction: Double?, waiting: Bool = false) {
-    reporter?(fraction, waiting)
-  }
-
   func stop(_ subtitles: LiveSubtitles) async {
     subtitles.setSwitch(false)
     await subtitles.run?.value
-  }
-
-  private func fetch() async -> Bool {
-    fetches += 1
-    if holdsFetch {
-      await withCheckedContinuation { heldFetch = $0 }
-    }
-    return ready
   }
 }
 
@@ -638,12 +647,12 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.holdsFetch = true
+    rig.model.ready = false
+    rig.model.holds = true
     let subtitles = rig.subtitles()
     subtitles.launched()
-    await until { rig.watching == 1 }
-    rig.report(0.5)
+    await until { rig.model.watching == 1 }
+    rig.model.report(0.5)
     #expect(subtitles.panelLine == .downloading(0.5))
     let redraws = Mutex(0)
     withObservationTracking {
@@ -651,10 +660,10 @@ struct LiveSubtitlesTests {
     } onChange: {
       redraws.withLock { $0 += 1 }
     }
-    rig.report(0.5)
-    rig.report(0.5, waiting: false)
+    rig.model.report(0.5)
+    rig.model.report(0.5, waiting: false)
     #expect(redraws.withLock { $0 } == 0)
-    rig.report(0.6)
+    rig.model.report(0.6)
     #expect(redraws.withLock { $0 } == 1)
     #expect(subtitles.panelLine == .downloading(0.6))
     await rig.stop(subtitles)
@@ -664,18 +673,18 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.claimed = true
+    rig.model.ready = false
+    rig.model.claimed = true
     let subtitles = rig.subtitles()
     subtitles.launched()
     await rig.untilSleeping()
     await rig.tick()
-    #expect(rig.fetches == 0)
+    #expect(rig.model.fetches == 0)
     #expect(rig.probe.with { $0.loads } == 0)
-    rig.claimed = false
-    rig.ready = true
+    rig.model.claimed = false
+    rig.model.ready = true
     await rig.tick()
-    #expect(rig.fetches == 0)
+    #expect(rig.model.fetches == 0)
     #expect(rig.probe.with { $0.loads } == 1)
     await rig.stop(subtitles)
   }
@@ -684,21 +693,21 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
+    rig.model.ready = false
     let subtitles = rig.subtitles()
     subtitles.launched()
     await rig.untilSleeping()
-    #expect(rig.fetches == 1)
+    #expect(rig.model.fetches == 1)
     #expect(subtitles.fetch.state == .failed)
     await rig.tick()
     await rig.tick()
-    #expect(rig.fetches == 1)
+    #expect(rig.model.fetches == 1)
     #expect(rig.failures == ["step=fetch code=0"])
     await rig.stop(subtitles)
     subtitles.setSwitch(true)
     #expect(subtitles.fetch.state == .idle)
     await rig.untilSleeping()
-    #expect(rig.fetches == 2)
+    #expect(rig.model.fetches == 2)
     #expect(subtitles.fetch.state == .failed)
     #expect(rig.failures == ["step=fetch code=0", "step=fetch code=0"])
     await rig.stop(subtitles)
@@ -708,26 +717,26 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.holdsFetch = true
+    rig.model.ready = false
+    rig.model.holds = true
     let subtitles = rig.subtitles()
     subtitles.launched()
-    await until { rig.fetches == 1 }
+    await until { rig.model.fetches == 1 }
     #expect(subtitles.fetch.state == .downloading(0))
-    #expect(rig.watching == 1)
-    rig.report(nil, waiting: true)
+    #expect(rig.model.watching == 1)
+    rig.model.report(nil, waiting: true)
     #expect(subtitles.panelLine == .waitingForNetwork)
-    rig.report(0.4)
+    rig.model.report(0.4)
     #expect(subtitles.panelLine == .downloading(0.4))
-    rig.report(0.8)
+    rig.model.report(0.8)
     #expect(subtitles.panelLine == .downloading(0.8))
-    rig.ready = true
-    rig.finishFetch()
+    rig.model.ready = true
+    rig.model.finish()
     await until { rig.probe.with { $0.loads } == 1 }
     await rig.untilSleeping()
     #expect(subtitles.fetch.state == .idle)
-    #expect(rig.watching == 0)
-    #expect(rig.fetches == 1)
+    #expect(rig.model.watching == 0)
+    #expect(rig.model.fetches == 1)
     await rig.stop(subtitles)
   }
 
@@ -954,21 +963,21 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.holdsFetch = true
+    rig.model.ready = false
+    rig.model.holds = true
     let subtitles = rig.subtitles()
     subtitles.launched()
-    await until { rig.fetches == 1 }
-    rig.report(0.3)
+    await until { rig.model.fetches == 1 }
+    rig.model.report(0.3)
     #expect(subtitles.fetch.state == .downloading(0.3))
     subtitles.setSwitch(false)
-    #expect(rig.cancels == 1)
+    #expect(rig.model.cancels == 1)
     #expect(subtitles.fetch.state == .idle)
-    rig.report(0.5)
+    rig.model.report(0.5)
     #expect(subtitles.fetch.state == .idle)
     subtitles.setSwitch(true)
-    await until { rig.fetches == 2 }
-    rig.report(0.3)
+    await until { rig.model.fetches == 2 }
+    rig.model.report(0.3)
     #expect(subtitles.fetch.state == .downloading(0.3))
     await rig.stop(subtitles)
   }
@@ -989,19 +998,19 @@ struct LiveSubtitlesTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.holdsFetch = true
+    rig.model.ready = false
+    rig.model.holds = true
     rig.probe.with { $0.failsToOpen = true }
     let subtitles = rig.subtitles()
     subtitles.launched()
-    await until { rig.fetches == 1 }
+    await until { rig.model.fetches == 1 }
     await until { rig.announced.count == 1 }
     #expect(rig.announced == [String(localized: MenuCopy.downloading(0))])
-    rig.report(nil, waiting: true)
+    rig.model.report(nil, waiting: true)
     await until { rig.announced.count == 2 }
     #expect(rig.announced.last == String(localized: MenuCopy.subtitlesWaitingForNetwork))
-    rig.ready = true
-    rig.finishFetch()
+    rig.model.ready = true
+    rig.model.finish()
     await until { rig.probe.with { $0.loads } == 1 }
     await rig.untilSleeping()
     await rig.capture()
@@ -1021,22 +1030,22 @@ struct LiveSubtitlesAnnouncementTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.holdsFetch = true
+    rig.model.ready = false
+    rig.model.holds = true
     let subtitles = rig.subtitles()
     subtitles.launched()
-    await until { rig.fetches == 1 }
+    await until { rig.model.fetches == 1 }
     await until { rig.announced.count == 1 }
-    rig.report(nil, waiting: true)
+    rig.model.report(nil, waiting: true)
     await until { rig.announced.count == 2 }
-    rig.report(0.4)
+    rig.model.report(0.4)
     for _ in 0..<100 { await Task.yield() }
     let downloading = String(localized: MenuCopy.downloading(0))
     let waiting = String(localized: MenuCopy.subtitlesWaitingForNetwork)
     #expect(rig.announced == [downloading, waiting])
     await rig.stop(subtitles)
     subtitles.setSwitch(true)
-    await until { rig.fetches == 2 }
+    await until { rig.model.fetches == 2 }
     await until { rig.announced.count >= 3 }
     #expect(rig.announced == [downloading, waiting, downloading])
     await rig.stop(subtitles)
@@ -1216,8 +1225,8 @@ struct LiveSubtitlesChoiceTests {
   @Test func anEmptyLanguageListIsReadAgain() async {
     let rig = Rig()
     defer { rig.cleanUp() }
-    rig.ready = false
-    rig.claimed = true
+    rig.model.ready = false
+    rig.model.claimed = true
     rig.probe.with { $0.emptyIdentifierReads = 1 }
     let subtitles = rig.subtitles()
     subtitles.setSwitch(true)
@@ -1234,8 +1243,8 @@ struct LiveSubtitlesChoiceTests {
   @Test func theLanguagesAreNamedWhenRead() async {
     let rig = Rig()
     defer { rig.cleanUp() }
-    rig.ready = false
-    rig.claimed = true
+    rig.model.ready = false
+    rig.model.claimed = true
     let subtitles = rig.subtitles()
     subtitles.setSwitch(true)
     await until { !subtitles.targets.isEmpty }
@@ -1274,8 +1283,8 @@ struct LiveSubtitlesChoiceTests {
     let rig = Rig()
     defer { rig.cleanUp() }
     rig.defaults.set(true, forKey: enabledKey)
-    rig.ready = false
-    rig.claimed = true
+    rig.model.ready = false
+    rig.model.claimed = true
     let subtitles = LiveSubtitles()
     subtitles.install(rig.environment())
     subtitles.pipelineStarted(rig.fanout)
@@ -1284,8 +1293,8 @@ struct LiveSubtitlesChoiceTests {
     await until { !subtitles.targets.isEmpty }
     #expect(Set(subtitles.targets.map(\.language.code)) == ["de", "en", "ru"])
     #expect(rig.probe.with { $0.loads } == 0)
-    rig.claimed = false
-    rig.ready = true
+    rig.model.claimed = false
+    rig.model.ready = true
     await rig.listen()
     #expect(rig.probe.with { $0.loads } == 1)
     #expect(rig.probe.with { $0.identifierReads } == 1)
@@ -1328,8 +1337,8 @@ struct LiveSubtitlesWiringTests {
   @Test func theSubtitlesFetchIsWantedOnlyWhileTheyRun() async throws {
     let rig = Rig()
     defer { rig.cleanUp() }
-    rig.ready = false
-    rig.claimed = true
+    rig.model.ready = false
+    rig.model.claimed = true
     let subtitles = LiveSubtitles()
     subtitles.install(rig.environment())
     let delegate = VoculaAppDelegate()
@@ -1367,9 +1376,9 @@ struct LiveSubtitlesWiringTests {
     let environment = LiveSubtitles.Environment.live(
       services: services, store: store, dictationMayFetch: { fetching },
       dictationWarmUp: { warmedUp += 1 }, panel: { nil }, log: { nil })
-    #expect(environment.claimedElsewhere())
+    #expect(environment.model.claimedElsewhere())
     fetching = false
-    #expect(!environment.claimedElsewhere())
+    #expect(!environment.model.claimedElsewhere())
     _ = try? await environment.loadRecognizer()
     #expect(warmedUp == 1)
   }
@@ -1385,7 +1394,7 @@ struct LiveSubtitlesWiringTests {
       services: SubtitleServices { downloader }, store: store, dictationMayFetch: { false },
       dictationWarmUp: {}, panel: { nil }, log: { nil })
     var seen: [String] = []
-    let progress = environment.followFetch { seen.append("\($0 ?? -1) \($1)") }
+    let progress = environment.model.follow { seen.append("\($0 ?? -1) \($1)") }
     let task = downloader.automaticSession.downloadTask(
       with: URL(string: "https://test.invalid/parakeet.zip")!)
     downloader.urlSession(downloader.automaticSession, taskIsWaitingForConnectivity: task)

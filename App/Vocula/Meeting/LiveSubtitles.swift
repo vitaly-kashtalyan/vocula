@@ -10,15 +10,29 @@ struct NamedSubtitleLanguage: Hashable {
   let name: String
 }
 
+struct SubtitleModelSource {
+  var ready: @MainActor () -> Bool
+  var claimedElsewhere: @MainActor () -> Bool
+  var fetch: @MainActor () async -> Bool
+  var follow:
+    @MainActor (@escaping @MainActor (_ fraction: Double?, _ waitingForNetwork: Bool) -> Void)
+      -> AnyCancellable
+  var cancel: @MainActor () -> Void
+
+  static var inert: Self {
+    Self(
+      ready: { false }, claimedElsewhere: { true }, fetch: { false },
+      follow: { _ in AnyCancellable {} }, cancel: {})
+  }
+}
+
 @MainActor @Observable
 final class LiveSubtitles: SubtitleMeetingHooks {
   struct Environment {
     var defaults: UserDefaults?
     var isSecondCopy: Bool
     var loadRecognizer: @Sendable () async throws -> any MeetingRecognizing
-    var modelReady: @MainActor () -> Bool
-    var claimedElsewhere: @MainActor () -> Bool
-    var fetch: @MainActor () async -> Bool
+    var model: SubtitleModelSource
     var translate: @Sendable (String, SubtitleLanguage, SubtitleLanguage) async throws -> String
     var discard: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> Void
     var status: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?
@@ -33,10 +47,6 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var showPanel: @MainActor (LiveSubtitles) -> Void
     var hidePanel: @MainActor () -> Void
     var log: @MainActor () -> DiagnosticLog?
-    var followFetch:
-      @MainActor (@escaping @MainActor (_ fraction: Double?, _ waitingForNetwork: Bool) -> Void)
-        -> AnyCancellable = { _ in AnyCancellable {} }
-    var cancelFetch: @MainActor () -> Void = {}
     var discardAll: @Sendable () async -> Void = {}
     var announce: @MainActor (String) -> Void = { _ in }
     var fixtureLines: [SubtitleLine] = []
@@ -44,8 +54,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     static var inert: Environment {
       Environment(
         defaults: nil, isSecondCopy: false, loadRecognizer: { throw CancellationError() },
-        modelReady: { false }, claimedElsewhere: { true }, fetch: { false },
-        translate: { text, _, _ in text },
+        model: .inert, translate: { text, _, _ in text },
         discard: { _, _ in }, status: { _, _ in .unsupported }, identifiers: { [] },
         detect: { _ in nil }, preferredLanguages: { [] },
         sleep: { _ in throw CancellationError() }, now: { 0 },
@@ -122,7 +131,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   var panelLine: SubtitlePanelLine {
     SubtitlePanelLine.decide(
-      trouble: trouble, status: status, fetch: fetch.state, hasLines: !lines.isEmpty,
+      trouble: trouble, status: status, fetch: fetch.state, names: nil, hasLines: !lines.isEmpty,
       listening: listening)
   }
 
@@ -332,7 +341,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private func subtitle(from capture: SubtitleCapture, _ generation: Int) async {
-    guard await modelArrived() else { return }
+    guard await arrived(environment.model, \.fetch, failure: .fetch) else { return }
     let languages = await readLanguages().value
     guard !Task.isCancelled else { return }
     let subtitler = LiveSubtitler(
@@ -349,7 +358,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     pending = false
     fetch.stop()
     run?.cancel()
-    environment.cancelFetch()
+    environment.model.cancel()
   }
 
   private func follow() {
@@ -364,23 +373,27 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     }
   }
 
-  private func modelArrived() async -> Bool {
+  private func arrived(
+    _ source: SubtitleModelSource,
+    _ fetch: ReferenceWritableKeyPath<LiveSubtitles, SubtitleModelFetch>,
+    failure: SubtitleFailures.Kind
+  ) async -> Bool {
     while !Task.isCancelled {
-      var action = fetch.next(
-        modelReady: environment.modelReady(), downloaderBusy: environment.claimedElsewhere())
+      var action = self[keyPath: fetch].next(
+        modelReady: source.ready(), downloaderBusy: source.claimedElsewhere())
       if action == .fetch {
-        let progress = environment.followFetch { [weak self] in self?.progressed($0, $1) }
-        _ = await environment.fetch()
+        let progress = source.follow { [weak self] in self?.progressed(fetch, $0, $1) }
+        _ = await source.fetch()
         progress.cancel()
         guard !Task.isCancelled else { return false }
-        action = fetch.fetchReturned(
-          modelReady: environment.modelReady(), downloaderBusy: environment.claimedElsewhere())
+        action = self[keyPath: fetch].fetchReturned(
+          modelReady: source.ready(), downloaderBusy: source.claimedElsewhere())
       }
       switch action {
       case .start:
         return true
       case .showFailed:
-        logFailure(.fetch, code: 0)
+        logFailure(failure, code: 0)
       case .wait, .fetch:
         break
       }
@@ -389,10 +402,13 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     return false
   }
 
-  private func progressed(_ fraction: Double?, _ waitingForNetwork: Bool) {
-    var next = fetch
+  private func progressed(
+    _ fetch: ReferenceWritableKeyPath<LiveSubtitles, SubtitleModelFetch>, _ fraction: Double?,
+    _ waitingForNetwork: Bool
+  ) {
+    var next = self[keyPath: fetch]
     next.progress(fraction, waitingForNetwork: waitingForNetwork)
-    if next != fetch { fetch = next }
+    if next != self[keyPath: fetch] { self[keyPath: fetch] = next }
   }
 
   private func captureDependencies(_ generation: Int) -> SubtitleCapture.Dependencies {
@@ -491,15 +507,13 @@ extension LiveSubtitles.Environment {
     log: @escaping @MainActor () -> DiagnosticLog?
   ) -> Self {
     let model = store.url(for: .parakeetUltra)
-    var environment = Self(
+    return Self(
       defaults: .standard, isSecondCopy: VoculaAppDelegate.isSecondCopy,
       loadRecognizer: {
         await dictationWarmUp()
         return try await ParakeetMeetingRecognizer.load(modelDirectory: model)
       },
-      modelReady: { !dictationMayFetch() && store.isReady([.parakeetUltra]) },
-      claimedElsewhere: { dictationMayFetch() || ModelClaims.shared.isClaimed(.parakeetUltra) },
-      fetch: { await services.fetcher().downloadAutomatically() },
+      model: .live(.parakeetUltra, services: services, store: store, elsewhere: dictationMayFetch),
       translate: { try await services.translating().translate($0, from: $1, to: $2) },
       discard: { await services.translator?.discard(from: $0, to: $1) },
       status: { await services.translating().status(from: $0, to: $1) },
@@ -510,16 +524,27 @@ extension LiveSubtitles.Environment {
       makeSource: { SystemAudioTap(queue: SystemAudioTap.subtitlesQueue) },
       othersPlay: { await CallWatch.othersPlay() },
       showPanel: { panel()?.show($0) }, hidePanel: { panel()?.hide() }, log: log,
-      cancelFetch: { services.downloader?.cancel() },
       discardAll: { await services.translator?.discardAll() },
       announce: { Announce.say($0, priority: .medium) })
-    environment.followFetch = { report in
-      let downloader = services.fetcher()
-      return downloader.$fraction
-        .combineLatest(downloader.$isDownloading, downloader.$waitingForConnectivity)
-        .sink { report($1 ? $0[.parakeetUltra] : nil, $2) }
-    }
-    return environment
+  }
+}
+
+extension SubtitleModelSource {
+  static func live(
+    _ model: ModelID, services: SubtitleServices, store: ModelStore,
+    elsewhere: @escaping @MainActor () -> Bool
+  ) -> Self {
+    Self(
+      ready: { !elsewhere() && store.isReady([model]) },
+      claimedElsewhere: { elsewhere() || ModelClaims.shared.isClaimed(model) },
+      fetch: { await services.fetcher().downloadAutomatically() },
+      follow: { report in
+        let downloader = services.fetcher()
+        return downloader.$fraction
+          .combineLatest(downloader.$isDownloading, downloader.$waitingForConnectivity)
+          .sink { report($1 ? $0[model] : nil, $2) }
+      },
+      cancel: { services.downloader?.cancel() })
   }
 }
 
