@@ -13,6 +13,7 @@ private let enabledKey = "meeting.subtitles.enabled"
 private let sourceKey = "meeting.subtitles.source"
 private let targetKey = "meeting.subtitles.target"
 private let mineKey = "meeting.subtitles.mine"
+private let speakersKey = "meeting.subtitles.speakers"
 
 private func sound(_ seconds: Double, level: Int16 = 3_000) -> MeetingRun {
   MeetingRun(start: 0, samples: Array(repeating: level, count: Int((seconds * 16_000).rounded())))
@@ -191,6 +192,83 @@ private final class FakeRecognizer: MeetingRecognizing, @unchecked Sendable {
   }
 }
 
+private final class FakeVoices: @unchecked Sendable {
+  struct State {
+    var voice = "first"
+    var loads = 0
+    var alive = 0
+    var mostAlive = 0
+    var holdsLoads = false
+    var holdsPredictions = false
+    var failsToLoad = false
+    var failsToHear = false
+    var held: [CheckedContinuation<Void, Never>] = []
+  }
+
+  private let lock = NSLock()
+  private var state = State()
+
+  func with<T>(_ body: (inout State) throws -> T) rethrows -> T {
+    try lock.withLock { try body(&state) }
+  }
+
+  func pass(_ holds: @Sendable (State) -> Bool) async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let held = with {
+        guard holds($0) else { return false }
+        $0.held.append(continuation)
+        return true
+      }
+      if !held { continuation.resume() }
+    }
+  }
+
+  func release() {
+    let held = with {
+      $0.holdsLoads = false
+      $0.holdsPredictions = false
+      defer { $0.held = [] }
+      return $0.held
+    }
+    held.forEach { $0.resume() }
+  }
+
+  func load() async throws -> any LiveDiarizing {
+    await pass { $0.holdsLoads }
+    if with({ $0.failsToLoad }) { throw MeetingFailure.failed(step: "speakers", code: 9040) }
+    return FakeDiarizer(self)
+  }
+}
+
+private actor FakeDiarizer: LiveDiarizing {
+  private let voices: FakeVoices
+  private var heard = 0.0
+
+  init(_ voices: FakeVoices) {
+    self.voices = voices
+    voices.with {
+      $0.loads += 1
+      $0.alive += 1
+      $0.mostAlive = max($0.mostAlive, $0.alive)
+    }
+  }
+
+  deinit { voices.with { $0.alive -= 1 } }
+
+  func hear(_ samples: [Float]) async throws -> LiveTurns {
+    await voices.pass { $0.holdsPredictions }
+    if voices.with({ $0.failsToHear }) {
+      throw MeetingFailure.failed(step: "speakers", code: 9041)
+    }
+    let start = heard
+    heard += Double(samples.count) / 16_000
+    let voice = voices.with { $0.voice }
+    return LiveTurns(turns: [SpeakerTurn(speaker: voice, start: start, end: heard)], heard: heard)
+  }
+
+  func startOver() { heard = 0 }
+}
+
 @MainActor
 private final class FakeModelSource {
   var ready = true
@@ -247,6 +325,8 @@ private final class Rig {
   let fanout = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
   let log: DiagnosticLog
   let model = FakeModelSource()
+  let speakerModel = FakeModelSource()
+  let voices = FakeVoices()
   var logs = true
   var playing = false
   var preferred: [String] = []
@@ -274,11 +354,12 @@ private final class Rig {
   }
 
   func environment(isSecondCopy: Bool = false) -> LiveSubtitles.Environment {
-    let (probe, sleeper, capturing) = (probe, sleeper, capturing)
+    let (probe, sleeper, capturing, voices) = (probe, sleeper, capturing, voices)
     var environment = LiveSubtitles.Environment(
       defaults: defaults, isSecondCopy: isSecondCopy,
       loadRecognizer: { await probe.load() },
-      model: model.source,
+      loadDiarizer: { try await voices.load() },
+      model: model.source, speakerModel: speakerModel.source,
       translate: { text, _, target in "\(target.code):\(text)" }, discard: { _, _ in },
       status: { probe.status($0, $1) }, identifiers: { probe.identifiers() },
       detect: { _ in nil }, preferredLanguages: { self.preferred },
@@ -1024,6 +1105,285 @@ struct LiveSubtitlesTests {
 }
 
 @MainActor
+@Suite("Live subtitles name the speakers while the box is ticked", .timeLimit(.minutes(1)))
+struct LiveSubtitlesSpeakersTests {
+  private func listening(_ rig: Rig, ticked: Bool = false) async -> LiveSubtitles {
+    rig.defaults.set(true, forKey: enabledKey)
+    if ticked { rig.defaults.set(true, forKey: speakersKey) }
+    let subtitles = rig.subtitles()
+    subtitles.pipelineStarted(rig.fanout)
+    subtitles.launched()
+    await rig.listen()
+    return subtitles
+  }
+
+  private func say(_ text: String, _ rig: Rig) async {
+    rig.probe.say(text)
+    await rig.listen()
+  }
+
+  private func sayNamed(_ text: String, _ rig: Rig, _ subtitles: LiveSubtitles) async {
+    await say(text, rig)
+    while subtitles.lines.last?.speaker == nil { await rig.listen() }
+  }
+
+  @Test func theBoxIsOffAtFirstAndRemembered() {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles()
+    #expect(!subtitles.showsSpeakers)
+    subtitles.showSpeakers(true)
+    #expect(subtitles.showsSpeakers)
+    #expect(rig.defaults.object(forKey: speakersKey) as? Bool == true)
+    #expect(rig.subtitles().showsSpeakers)
+  }
+
+  @Test func aSecondCopyKeepsTheBoxInMemoryOnly() {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = rig.subtitles(isSecondCopy: true)
+    subtitles.showSpeakers(true)
+    #expect(subtitles.showsSpeakers)
+    #expect(rig.defaults.object(forKey: speakersKey) == nil)
+  }
+
+  @Test func withoutTheBoxNoModelIsFetchedOrLoaded() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.speakerModel.ready = false
+    let subtitles = await listening(rig)
+    await say("Hello.", rig)
+    await rig.settle()
+    #expect(rig.speakerModel.fetches == 0)
+    #expect(rig.voices.with { $0.loads } == 0)
+    #expect(subtitles.lines.map(\.speaker) == [nil])
+    await rig.stop(subtitles)
+  }
+
+  @Test func theBoxWaitsForSubtitlesToListen() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.defaults.set(true, forKey: speakersKey)
+    rig.probe.with { $0.holdsLoads = true }
+    rig.speakerModel.ready = false
+    let subtitles = rig.subtitles()
+    subtitles.launched()
+    await until { rig.probe.with { $0.heldLoads.count } == 1 }
+    await rig.settle()
+    #expect(rig.speakerModel.fetches == 0)
+    rig.probe.releaseLoads()
+    await until { rig.speakerModel.fetches == 1 }
+    await rig.stop(subtitles)
+  }
+
+  @Test func aMissingModelIsFetchedThenLoadedAndNamesTheLines() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.speakerModel.ready = false
+    rig.speakerModel.holds = true
+    let subtitles = await listening(rig)
+    subtitles.showSpeakers(true)
+    await until { rig.speakerModel.watching == 1 }
+    rig.speakerModel.report(0.4)
+    #expect(subtitles.panelLine == .names(.downloading(0.4)))
+    rig.speakerModel.report(nil, waiting: true)
+    #expect(subtitles.panelLine == .names(.waitingForNetwork))
+    await say("Before.", rig)
+    #expect(subtitles.lines.map(\.text) == ["Before."])
+    rig.speakerModel.ready = true
+    rig.speakerModel.finish()
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.settle()
+    #expect(subtitles.panelLine == .names(.delay))
+    await sayNamed("After.", rig, subtitles)
+    #expect(subtitles.lines.map(\.speaker) == [nil, .numbered(1)])
+    #expect(subtitles.panelLine == .none)
+    #expect(rig.model.fetches == 0)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aRememberedTickExplainsNothing() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    #expect(subtitles.panelLine == .empty)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aFailedFetchIsLoggedAsItsOwnAndTickingAgainTriesAgain() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.speakerModel.ready = false
+    let subtitles = await listening(rig, ticked: true)
+    await until { subtitles.panelLine == .names(.downloadFailed) }
+    #expect(rig.failures == ["step=speakersFetch code=0"])
+    await say("Still here.", rig)
+    #expect(subtitles.lines.map(\.text) == ["Still here."])
+    #expect(subtitles.panelLine == .names(.downloadFailed))
+    subtitles.showSpeakers(false)
+    #expect(subtitles.panelLine == .none)
+    subtitles.showSpeakers(true)
+    await until { rig.speakerModel.fetches == 2 }
+    await rig.stop(subtitles)
+  }
+
+  @Test func aModelThatWillNotLoadSaysSoAndTickingAgainTriesAgain() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.voices.with { $0.failsToLoad = true }
+    let subtitles = await listening(rig, ticked: true)
+    await until { subtitles.panelLine == .names(.notWorking) }
+    #expect(rig.failures == ["step=speakersLoad code=9040"])
+    rig.voices.with { $0.failsToLoad = false }
+    subtitles.showSpeakers(false)
+    subtitles.showSpeakers(true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.settle()
+    await sayNamed("Hello.", rig, subtitles)
+    #expect(subtitles.panelLine == .none)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aFailedPredictionStopsTheNamesNotTheLines() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    await sayNamed("One.", rig, subtitles)
+    rig.voices.with { $0.failsToHear = true }
+    await say("Two.", rig)
+    while subtitles.panelLine != .names(.notWorking) { await rig.listen() }
+    #expect(rig.failures == ["step=speakersFail code=9041"])
+    await say("Three.", rig)
+    #expect(subtitles.lines.map(\.text) == ["One.", "Two.", "Three."])
+    #expect(subtitles.lines.map(\.speaker) == [.numbered(1), nil, nil])
+    await rig.settle()
+    #expect(rig.voices.with { $0.alive } == 0)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aDictationPutsTheLoadOff() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig)
+    rig.fanout.emit(.start(session: 1))
+    await until { subtitles.yieldsToDictation }
+    subtitles.showSpeakers(true)
+    await rig.settle()
+    await rig.listen()
+    await rig.settle()
+    #expect(rig.voices.with { $0.loads } == 0)
+    rig.fanout.emit(.cancel(session: 1, reason: .escape))
+    await until { !subtitles.yieldsToDictation }
+    await rig.listen()
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.stop(subtitles)
+  }
+
+  @Test func untickingDuringALoadThrowsItAwayAndNeverHoldsTwo() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.voices.with { $0.holdsLoads = true }
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.voices.with { $0.held.count } == 1 }
+    subtitles.showSpeakers(false)
+    subtitles.showSpeakers(true)
+    await rig.settle()
+    #expect(rig.voices.with { $0.held.count } == 1)
+    rig.voices.release()
+    await until { rig.voices.with { $0.loads } == 2 }
+    await rig.settle()
+    #expect(rig.voices.with { $0.mostAlive } == 1)
+    subtitles.showSpeakers(false)
+    await until { rig.voices.with { $0.alive } == 0 }
+    await rig.stop(subtitles)
+  }
+
+  @Test func aHungPredictionHoldsUpNeitherAStopNorARestart() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.settle()
+    rig.voices.with { $0.holdsPredictions = true }
+    await say("One.", rig)
+    await until { rig.voices.with { $0.held.count } == 1 }
+    await rig.stop(subtitles)
+    subtitles.setSwitch(true)
+    await rig.listen()
+    await say("Two.", rig)
+    #expect(subtitles.lines.map(\.text) == ["Two."])
+    #expect(rig.voices.with { $0.loads } == 1)
+    rig.voices.release()
+    await until { rig.voices.with { $0.loads } == 2 }
+    #expect(rig.voices.with { $0.mostAlive } == 1)
+    await rig.stop(subtitles)
+    await until { rig.voices.with { $0.alive } == 0 }
+  }
+
+  @Test func stoppingCancelsBothDownloads() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.speakerModel.ready = false
+    rig.speakerModel.holds = true
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.speakerModel.fetches == 1 }
+    let cancels = rig.speakerModel.cancels
+    await rig.stop(subtitles)
+    #expect(rig.speakerModel.cancels == cancels + 1)
+    #expect(rig.model.cancels == 1)
+    await until { rig.speakerModel.watching == 0 }
+    #expect(subtitles.panelLine == .none)
+    #expect(rig.failures == [])
+  }
+
+  @Test func untickingRemovesTheNamesKeepsMeAndStartsFromOneAgain() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: mineKey)
+    let subtitles = await listening(rig, ticked: true)
+    subtitles.recordingChanged(true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.settle()
+    await rig.listen()
+    await sayNamed("One.", rig, subtitles)
+    rig.voices.with { $0.voice = "second" }
+    await sayNamed("Two.", rig, subtitles)
+    rig.probe.sayMine("Mine.")
+    while subtitles.lines.count < 3 { await rig.listen() }
+    #expect(subtitles.lines.map(\.speaker) == [.numbered(1), .numbered(2), .me])
+    subtitles.showSpeakers(false)
+    #expect(subtitles.lines.map(\.speaker) == [nil, nil, .me])
+    subtitles.showSpeakers(true)
+    await until { rig.voices.with { $0.loads } == 2 }
+    await rig.settle()
+    await sayNamed("Three.", rig, subtitles)
+    #expect(subtitles.lines.map(\.speaker) == [nil, nil, .me, .numbered(1)])
+    await rig.stop(subtitles)
+  }
+
+  @Test func aNameThatIsLateForTheBoxIsDropped() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await listening(rig, ticked: true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.settle()
+    rig.voices.with { $0.holdsPredictions = true }
+    await say("One.", rig)
+    await until { rig.voices.with { $0.held.count } == 1 }
+    subtitles.showSpeakers(false)
+    rig.voices.release()
+    await until { rig.voices.with { $0.alive } == 0 }
+    await rig.listen()
+    await rig.listen()
+    #expect(subtitles.lines.map(\.speaker) == [nil])
+    await rig.stop(subtitles)
+  }
+}
+
+@MainActor
 @Suite("Live subtitles speak a status once per run", .timeLimit(.minutes(1)))
 struct LiveSubtitlesAnnouncementTests {
   @Test func aStatusKindThatComesBackIsNotSpokenTwice() async {
@@ -1309,7 +1669,7 @@ struct LiveSubtitlesWiringTests {
     let delegate = VoculaAppDelegate()
     delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
     let services = try #require(delegate.subtitleServices)
-    #expect(services.downloader == nil)
+    #expect(services.downloaders.isEmpty)
     #expect(services.translator == nil)
   }
 
@@ -1317,10 +1677,20 @@ struct LiveSubtitlesWiringTests {
     let delegate = VoculaAppDelegate()
     delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
     let services = try #require(delegate.subtitleServices)
-    let downloader = services.fetcher()
+    let downloader = services.fetcher(of: .parakeetUltra)
     #expect(downloader !== delegate.downloader)
-    #expect(services.fetcher() === downloader)
-    #expect(downloader.store.descriptors.map(\.id) == [.parakeetUltra])
+    #expect(services.fetcher(of: .parakeetUltra) === downloader)
+    #expect(downloader.store.descriptors.map(\.id) == [.parakeetUltra, .liveDiarizer])
+  }
+
+  @Test func theSpeakerModelHasItsOwnDownloader() throws {
+    let delegate = VoculaAppDelegate()
+    delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
+    let services = try #require(delegate.subtitleServices)
+    let downloader = services.fetcher(of: .liveDiarizer)
+    #expect(downloader !== delegate.downloader)
+    #expect(downloader !== services.fetcher(of: .parakeetUltra))
+    #expect(services.fetcher(of: .liveDiarizer) === downloader)
   }
 
   @Test func aFailedSubtitlesFetchIsLoggedWithoutDictationsDownloader() throws {
@@ -1328,7 +1698,7 @@ struct LiveSubtitlesWiringTests {
     var lines: [(String, String)] = []
     delegate.downloader.diagnose = { lines.append(($0, $1)) }
     delegate.installSubtitles(into: LiveSubtitles(), isSecondCopy: false)
-    let downloader = try #require(delegate.subtitleServices).fetcher()
+    let downloader = try #require(delegate.subtitleServices).fetcher(of: .parakeetUltra)
     let diagnose = try #require(downloader.diagnose)
     diagnose("model.download", "outcome=failed model=parakeetUltra")
     #expect(lines.isEmpty)
@@ -1343,9 +1713,16 @@ struct LiveSubtitlesWiringTests {
     subtitles.install(rig.environment())
     let delegate = VoculaAppDelegate()
     delegate.installSubtitles(into: subtitles, isSecondCopy: false)
-    let downloader = try #require(delegate.subtitleServices).fetcher()
+    let downloader = try #require(delegate.subtitleServices).fetcher(of: .parakeetUltra)
+    let speakers = try #require(delegate.subtitleServices).fetcher(of: .liveDiarizer)
     #expect(!downloader.isWanted(.parakeetUltra))
+    subtitles.showSpeakers(true)
+    #expect(!speakers.isWanted(.liveDiarizer))
     subtitles.setSwitch(true)
+    #expect(downloader.isWanted(.parakeetUltra))
+    #expect(speakers.isWanted(.liveDiarizer))
+    subtitles.showSpeakers(false)
+    #expect(!speakers.isWanted(.liveDiarizer))
     #expect(downloader.isWanted(.parakeetUltra))
     await rig.stop(subtitles)
     #expect(!downloader.isWanted(.parakeetUltra))
@@ -1370,8 +1747,8 @@ struct LiveSubtitlesWiringTests {
       directory: FileManager.default.temporaryDirectory
         .appendingPathComponent("vocula-none-\(UUID().uuidString)"),
       fileSystem: SystemModelFileSystem(),
-      manifest: [ModelManifest.descriptor(for: .parakeetUltra)])
-    let services = SubtitleServices { fatalError("nothing is fetched here") }
+      manifest: [.parakeetUltra, .liveDiarizer].map(ModelManifest.descriptor(for:)))
+    let services = SubtitleServices { _ in fatalError("nothing is fetched here") }
     var (fetching, warmedUp) = (true, 0)
     let environment = LiveSubtitles.Environment.live(
       services: services, store: store, dictationMayFetch: { fetching },
@@ -1386,12 +1763,12 @@ struct LiveSubtitlesWiringTests {
   @Test func theSubtitlesFollowTheirDownloadersWait() async {
     let store = ModelStore(
       directory: FileManager.default.temporaryDirectory, fileSystem: SystemModelFileSystem(),
-      manifest: [ModelManifest.descriptor(for: .parakeetUltra)])
+      manifest: [.parakeetUltra, .liveDiarizer].map(ModelManifest.descriptor(for:)))
     let downloader = ModelDownloader(
       store: store, requiredModels: { [.parakeetUltra] }, isWanted: { _ in true },
       isSecondCopy: true, claims: ModelClaims())
     let environment = LiveSubtitles.Environment.live(
-      services: SubtitleServices { downloader }, store: store, dictationMayFetch: { false },
+      services: SubtitleServices { _ in downloader }, store: store, dictationMayFetch: { false },
       dictationWarmUp: {}, panel: { nil }, log: { nil })
     var seen: [String] = []
     let progress = environment.model.follow { seen.append("\($0 ?? -1) \($1)") }
@@ -1480,6 +1857,27 @@ struct SubtitlesFollowTests {
       if number > 500 { #expect(await gap(panel) <= 1, "line \(number)") }
     }
     #expect(subtitles.lines.count == 500)
+    await rig.stop(subtitles)
+  }
+
+  @Test func namesArrivingAndGoingKeepFollowing() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let (subtitles, panel) = await shown(rig)
+    defer { panel.hide() }
+    subtitles.showSpeakers(true)
+    await until { rig.voices.with { $0.loads } == 1 }
+    await rig.settle()
+    for number in 1...25 {
+      await say(number, rig, subtitles)
+      while subtitles.lines.last?.speaker == nil { await rig.listen() }
+      #expect(await gap(panel) <= 1, "line \(number)")
+    }
+    subtitles.showSpeakers(false)
+    #expect(subtitles.lines.allSatisfy { $0.speaker == nil })
+    #expect(await gap(panel) <= 1, "after the names went")
+    await say(26, rig, subtitles)
+    #expect(await gap(panel) <= 1, "the line after")
     await rig.stop(subtitles)
   }
 

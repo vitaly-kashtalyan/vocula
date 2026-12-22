@@ -32,7 +32,9 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var defaults: UserDefaults?
     var isSecondCopy: Bool
     var loadRecognizer: @Sendable () async throws -> any MeetingRecognizing
+    var loadDiarizer: @Sendable () async throws -> any LiveDiarizing
     var model: SubtitleModelSource
+    var speakerModel: SubtitleModelSource
     var translate: @Sendable (String, SubtitleLanguage, SubtitleLanguage) async throws -> String
     var discard: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> Void
     var status: @Sendable (SubtitleLanguage, SubtitleLanguage) async -> SubtitleAvailability?
@@ -54,7 +56,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     static var inert: Environment {
       Environment(
         defaults: nil, isSecondCopy: false, loadRecognizer: { throw CancellationError() },
-        model: .inert, translate: { text, _, _ in text },
+        loadDiarizer: { throw CancellationError() }, model: .inert, speakerModel: .inert,
+        translate: { text, _, _ in text },
         discard: { _, _ in }, status: { _, _ in .unsupported }, identifiers: { [] },
         detect: { _ in nil }, preferredLanguages: { [] },
         sleep: { _ in throw CancellationError() }, now: { 0 },
@@ -69,17 +72,17 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     static let target = "meeting.subtitles.target"
     static let textSize = "meeting.subtitles.textSize"
     static let mine = "meeting.subtitles.mine"
+    static let speakers = "meeting.subtitles.speakers"
   }
 
   private static let modelPoll: Duration = .seconds(1)
   private static let promptLimit: Duration = .seconds(15)
-  private static let historyLimit = 500
 
   private(set) var switchOn = false
   private(set) var running = false
   private(set) var recording = false
   private(set) var listening = false
-  private(set) var lines: [SubtitleLine] = []
+  private var history = SubtitleHistory()
   private(set) var pending = false
   private(set) var status: SubtitleStatus?
   private(set) var footer = false
@@ -91,6 +94,10 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private(set) var targets: [NamedSubtitleLanguage] = []
   private(set) var textSize = SubtitleTextSize.standard
   private(set) var showsMine = false
+  private(set) var showsSpeakers = false
+  private var speakerFetch = SubtitleModelFetch()
+  private var namesFailed = false
+  private var explainsDelay = false
   private var showing: Task<Void, Never>?
 
   @ObservationIgnored private(set) var run: Task<Void, Never>?
@@ -103,6 +110,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private let sharedYield = SharedYield()
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var subtitler: LiveSubtitler?
+  @ObservationIgnored private var naming: Task<Void, Never>?
+  @ObservationIgnored private var named: LiveSubtitler?
   @ObservationIgnored private var languageRead: Task<[SubtitleLanguage], Never>?
   @ObservationIgnored private var picking: Task<SubtitlePair?, Never>?
   @ObservationIgnored private var announcements = SubtitleAnnouncements()
@@ -121,18 +130,26 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     self.environment = environment
     restoreStored()
     guard !environment.fixtureLines.isEmpty else { return }
-    lines = environment.fixtureLines
+    history = SubtitleHistory(environment.fixtureLines)
     recording = true
     _ = readLanguages()
     environment.showPanel(self)
   }
 
+  func wants(_ model: ModelID) -> Bool {
+    running && (model != .liveDiarizer || showsSpeakers)
+  }
+
   var yieldsToDictation: Bool { sharedYield.isActive(at: environment.now()) }
+
+  var lines: [SubtitleLine] { history.lines }
 
   var panelLine: SubtitlePanelLine {
     SubtitlePanelLine.decide(
-      trouble: trouble, status: status, fetch: fetch.state, names: nil, hasLines: !lines.isEmpty,
-      listening: listening)
+      trouble: trouble, status: status, fetch: fetch.state,
+      names: SubtitleNamesLine.decide(
+        on: showsSpeakers, explains: explainsDelay, fetch: speakerFetch.state, failed: namesFailed),
+      hasLines: !lines.isEmpty, listening: listening)
   }
 
   func launched() { handle(.launched) }
@@ -192,6 +209,48 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     return passMine()
   }
 
+  func showSpeakers(_ on: Bool) {
+    showsSpeakers = on
+    explainsDelay = on
+    store([Keys.speakers: on])
+    if !on { history.forgetNames() }
+    nameSpeakers()
+  }
+
+  private func nameSpeakers() {
+    naming?.cancel()
+    environment.speakerModel.cancel()
+    speakerFetch = SubtitleModelFetch()
+    let (previous, named) = (naming, named)
+    self.named = nil
+    naming = Task {
+      await previous?.value
+      await named?.nameSpeakers(with: nil)
+      guard !Task.isCancelled else { return }
+      namesFailed = false
+      guard showsSpeakers, listening,
+        await arrived(environment.speakerModel, \.speakerFetch, failure: .speakersFetch)
+      else { return }
+      while yieldsToDictation {
+        do { try await environment.sleep(Self.modelPoll) } catch { return }
+      }
+      await loadDiarizer()
+    }
+  }
+
+  private func loadDiarizer() async {
+    do {
+      let diarizer = try await environment.loadDiarizer()
+      guard !Task.isCancelled, let subtitler else { return }
+      named = subtitler
+      await subtitler.nameSpeakers(with: diarizer)
+    } catch {
+      guard !Task.isCancelled else { return }
+      namesFailed = true
+      logFailure(.speakersLoad, code: SubtitleFailures.code(of: error))
+    }
+  }
+
   @discardableResult
   private func passMine() -> Task<Void, Never> {
     let (subtitler, previous, on) = (subtitler, showing, hearsMine)
@@ -239,6 +298,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     textSize = SubtitleTextSize.restored(
       environment.defaults?.object(forKey: Keys.textSize) as? Double)
     showsMine = environment.defaults?.bool(forKey: Keys.mine) ?? false
+    showsSpeakers = environment.defaults?.bool(forKey: Keys.speakers) ?? false
   }
 
   private func handle(_ event: SubtitleLifecycle.Event) {
@@ -250,7 +310,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func perform(_ effect: SubtitleLifecycle.Effect) {
     switch effect {
     case .start:
-      lines = []
+      history = SubtitleHistory()
       _ = readLanguages()
       watchLine()
       environment.showPanel(self)
@@ -308,6 +368,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     status = nil
     footer = false
     trouble = nil
+    explainsDelay = false
     fetch = SubtitleModelFetch()
     failures = SubtitleFailures()
     announcements = SubtitleAnnouncements()
@@ -359,6 +420,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     fetch.stop()
     run?.cancel()
     environment.model.cancel()
+    nameSpeakers()
   }
 
   private func follow() {
@@ -459,6 +521,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func loaded(_ generation: Int) {
     guard running, generation == self.generation else { return }
     listening = true
+    nameSpeakers()
   }
 
   private func watchLine() {
@@ -489,11 +552,26 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private func receive(_ update: SubtitleUpdate, from generation: Int) {
     guard running, generation == self.generation else { return }
     switch update {
-    case .line(let line): lines = Array((lines + [line]).suffix(Self.historyLimit))
+    case .line(let line): history.add(line)
     case .pending(let pending): self.pending = pending
     case .status(let status): self.status = status
     case .needsTranslationLanguage(let shown): footer = shown
-    case .named, .namesForgotten, .namesFailed: break
+    case .named, .namesForgotten, .namesFailed: renamed(update)
+    }
+  }
+
+  private func renamed(_ update: SubtitleUpdate) {
+    guard named != nil else { return }
+    switch update {
+    case .named(let names):
+      explainsDelay = false
+      history.name(names)
+    case .namesForgotten:
+      history.forgetNames()
+    case .namesFailed(let code):
+      namesFailed = true
+      logFailure(.speakersFail, code: code)
+    default: break
     }
   }
 }
@@ -507,13 +585,16 @@ extension LiveSubtitles.Environment {
     log: @escaping @MainActor () -> DiagnosticLog?
   ) -> Self {
     let model = store.url(for: .parakeetUltra)
+    let diarizer = store.url(for: .liveDiarizer)
     return Self(
       defaults: .standard, isSecondCopy: VoculaAppDelegate.isSecondCopy,
       loadRecognizer: {
         await dictationWarmUp()
         return try await ParakeetMeetingRecognizer.load(modelDirectory: model)
       },
+      loadDiarizer: { try await NemotronLiveDiarizer.load(modelDirectory: diarizer) },
       model: .live(.parakeetUltra, services: services, store: store, elsewhere: dictationMayFetch),
+      speakerModel: .live(.liveDiarizer, services: services, store: store),
       translate: { try await services.translating().translate($0, from: $1, to: $2) },
       discard: { await services.translator?.discard(from: $0, to: $1) },
       status: { await services.translating().status(from: $0, to: $1) },
@@ -532,36 +613,36 @@ extension LiveSubtitles.Environment {
 extension SubtitleModelSource {
   static func live(
     _ model: ModelID, services: SubtitleServices, store: ModelStore,
-    elsewhere: @escaping @MainActor () -> Bool
+    elsewhere: @escaping @MainActor () -> Bool = { false }
   ) -> Self {
     Self(
       ready: { !elsewhere() && store.isReady([model]) },
       claimedElsewhere: { elsewhere() || ModelClaims.shared.isClaimed(model) },
-      fetch: { await services.fetcher().downloadAutomatically() },
+      fetch: { await services.fetcher(of: model).downloadAutomatically() },
       follow: { report in
-        let downloader = services.fetcher()
+        let downloader = services.fetcher(of: model)
         return downloader.$fraction
           .combineLatest(downloader.$isDownloading, downloader.$waitingForConnectivity)
           .sink { report($1 ? $0[model] : nil, $2) }
       },
-      cancel: { services.downloader?.cancel() })
+      cancel: { services.downloaders[model]?.cancel() })
   }
 }
 
 @MainActor
 final class SubtitleServices {
-  private let makeDownloader: @MainActor () -> ModelDownloader
-  private(set) var downloader: ModelDownloader?
+  private let makeDownloader: @MainActor (ModelID) -> ModelDownloader
+  private(set) var downloaders: [ModelID: ModelDownloader] = [:]
   private(set) var translator: SubtitleTranslator?
 
-  init(downloader: @escaping @MainActor () -> ModelDownloader) {
+  init(downloader: @escaping @MainActor (ModelID) -> ModelDownloader) {
     makeDownloader = downloader
   }
 
-  func fetcher() -> ModelDownloader {
-    if let downloader { return downloader }
-    let made = makeDownloader()
-    downloader = made
+  func fetcher(of model: ModelID) -> ModelDownloader {
+    if let downloader = downloaders[model] { return downloader }
+    let made = makeDownloader(model)
+    downloaders[model] = made
     return made
   }
 
