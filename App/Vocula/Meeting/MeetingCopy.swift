@@ -614,7 +614,7 @@ extension MenuCopy {
   static let subtitlesDetect = LocalizedStringResource(
     "subtitles.source.detect", defaultValue: "Automatic",
     comment:
-      "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
+      "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
   )
 
   static let subtitlesTargetLabel = LocalizedStringResource(
@@ -626,13 +626,13 @@ extension MenuCopy {
   static let subtitlesDontTranslate = LocalizedStringResource(
     "subtitles.target.none", defaultValue: "Don't Translate",
     comment:
-      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow."
+      "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow."
   )
 
   static let subtitlesMine = LocalizedStringResource(
     "subtitles.mine", defaultValue: "Show My Speech",
     comment:
-      "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
+      "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line under two pickers, after the checkbox Show Speakers, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
   )
 
   static let subtitlesSpeakers = LocalizedStringResource(

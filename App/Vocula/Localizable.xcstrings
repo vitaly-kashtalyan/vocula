@@ -6025,66 +6025,6 @@
         }
       }
     },
-    "keyboard.state.notTested" : {
-      "comment" : "Row state before the live check has been run.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nicht geprüft"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Not tested"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sin probar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Non testée"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Non testato"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Niesprawdzony"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Não testada"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Не проверено"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Не перевірено"
-          }
-        }
-      }
-    },
     "keyboard.state.nothingArrived" : {
       "comment" : "Row state: nothing reached the tap at all.",
       "extractionState" : "extracted_with_value",
@@ -6141,6 +6081,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Не доходить"
+          }
+        }
+      }
+    },
+    "keyboard.state.notTested" : {
+      "comment" : "Row state before the live check has been run.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht geprüft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not tested"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sin probar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non testée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non testato"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Niesprawdzony"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não testada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не проверено"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не перевірено"
           }
         }
       }
@@ -8809,66 +8809,6 @@
         }
       }
     },
-    "meeting.status.autoStopSoon" : {
-      "comment" : "Menu line in the last minute before the silence stop; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Seit 14 Minuten ist nichts zu hören. Die Aufnahme endet in einer Minute, wenn kein Ton kommt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Nothing has been heard for 14 minutes. The recording stops in a minute unless there is sound."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "No se oye nada desde hace 14 minutos. La grabación se detendrá en un minuto si no hay sonido."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Rien n’a été entendu depuis 14 minutes. L’enregistrement s’arrêtera dans une minute s’il n’y a pas de son."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Non si sente nulla da 14 minuti. La registrazione si fermerà tra un minuto se non c’è audio."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Od 14 minut nic nie słychać. Nagrywanie zatrzyma się za minutę, jeśli nie pojawi się dźwięk."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nada foi ouvido nos últimos 14 minutos. A gravação para em um minuto se não houver som."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Уже 14 минут ничего не слышно. Если звука не будет, через минуту запись остановится."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Уже 14 хвилин нічого не чути. Якщо звуку не буде, за хвилину запис зупиниться."
-          }
-        }
-      }
-    },
     "meeting.status.autoStopped" : {
       "comment" : "Menu line after the meeting ended, shown until Dismiss or the next recording; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
       "extractionState" : "extracted_with_value",
@@ -8925,6 +8865,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Запис зустрічі зупинився сам після 15 хвилин без звуку. Записане збережено."
+          }
+        }
+      }
+    },
+    "meeting.status.autoStopSoon" : {
+      "comment" : "Menu line in the last minute before the silence stop; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seit 14 Minuten ist nichts zu hören. Die Aufnahme endet in einer Minute, wenn kein Ton kommt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nothing has been heard for 14 minutes. The recording stops in a minute unless there is sound."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No se oye nada desde hace 14 minutos. La grabación se detendrá en un minuto si no hay sonido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rien n’a été entendu depuis 14 minutes. L’enregistrement s’arrêtera dans une minute s’il n’y a pas de son."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non si sente nulla da 14 minuti. La registrazione si fermerà tra un minuto se non c’è audio."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Od 14 minut nic nie słychać. Nagrywanie zatrzyma się za minutę, jeśli nie pojawi się dźwięk."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nada foi ouvido nos últimos 14 minutos. A gravação para em um minuto se não houver som."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Уже 14 минут ничего не слышно. Если звука не будет, через минуту запись остановится."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Уже 14 хвилин нічого не чути. Якщо звуку не буде, за хвилину запис зупиниться."
           }
         }
       }
@@ -9709,6 +9709,66 @@
         }
       }
     },
+    "meeting.status.transcriptionFailed" : {
+      "comment" : "Menu line when some recorded meetings could not be turned into text; their recordings are kept and retried after the next meeting ends. Also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Einige Meetings konnten nicht transkribiert werden; Vocula versucht es nach dem nächsten Meeting erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Some meetings could not be transcribed; Vocula will try again after the next meeting."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Algunas reuniones no se pudieron transcribir; Vocula lo intentará de nuevo tras la próxima reunión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Certaines réunions n’ont pas pu être transcrites ; Vocula réessaiera après la prochaine réunion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alcune riunioni non sono state trascritte; Vocula riproverà dopo la prossima riunione."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nie udało się przetranskrybować niektórych spotkań; Vocula spróbuje ponownie po następnym spotkaniu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Algumas reuniões não puderam ser transcritas; o Vocula tentará de novo após a próxima reunião."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не удалось расшифровать некоторые встречи; Vocula попробует снова после следующей встречи."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не вдалося розшифрувати деякі зустрічі; Vocula спробує знову після наступної зустрічі."
+          }
+        }
+      }
+    },
     "meeting.status.transcriptReady" : {
       "comment" : "Line in the meeting's own menu bar menu after recorded meetings were turned into text, which Copy Transcript in Vocula's menu bar menu now lists; also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
       "extractionState" : "extracted_with_value",
@@ -9825,66 +9885,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Не вдалося прочитати цю розшифровку."
-          }
-        }
-      }
-    },
-    "meeting.status.transcriptionFailed" : {
-      "comment" : "Menu line when some recorded meetings could not be turned into text; their recordings are kept and retried after the next meeting ends. Also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Einige Meetings konnten nicht transkribiert werden; Vocula versucht es nach dem nächsten Meeting erneut."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Some meetings could not be transcribed; Vocula will try again after the next meeting."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Algunas reuniones no se pudieron transcribir; Vocula lo intentará de nuevo tras la próxima reunión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Certaines réunions n’ont pas pu être transcrites ; Vocula réessaiera après la prochaine réunion."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Alcune riunioni non sono state trascritte; Vocula riproverà dopo la prossima riunione."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nie udało się przetranskrybować niektórych spotkań; Vocula spróbuje ponownie po następnym spotkaniu."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Algumas reuniões não puderam ser transcritas; o Vocula tentará de novo após a próxima reunião."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Не удалось расшифровать некоторые встречи; Vocula попробует снова после следующей встречи."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Не вдалося розшифрувати деякі зустрічі; Vocula спробує знову після наступної зустрічі."
           }
         }
       }
@@ -14809,66 +14809,6 @@
         }
       }
     },
-    "microphone.inUse" : {
-      "comment" : "Badge on the device currently being recorded from. Shown upper-cased by the style;",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "AKTIV"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "IN USE"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EN USO"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EN COURS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "IN USO"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "W UŻYCIU"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EM USO"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "АКТИВЕН"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "АКТИВНИЙ"
-          }
-        }
-      }
-    },
     "microphone.inputVolume" : {
       "comment" : "Row label for the system input level slider.",
       "extractionState" : "extracted_with_value",
@@ -14925,6 +14865,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Гучність входу"
+          }
+        }
+      }
+    },
+    "microphone.inUse" : {
+      "comment" : "Badge on the device currently being recorded from. Shown upper-cased by the style;",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "AKTIV"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "IN USE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "EN USO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "EN COURS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "IN USO"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "W UŻYCIU"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "EM USO"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "АКТИВЕН"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "АКТИВНИЙ"
           }
         }
       }
@@ -15109,66 +15109,6 @@
         }
       }
     },
-    "microphone.noVolumeControl" : {
-      "comment" : "Shown where the slider would be for a device that offers none.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Dieses Gerät hat keine eigene Lautstärkeregelung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "This device has no volume control of its own."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Este dispositivo no tiene control de volumen propio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cet appareil n’a pas de réglage de volume propre."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Questo dispositivo non ha un controllo del volume proprio."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "To urządzenie nie ma własnej regulacji głośności."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Este dispositivo não tem controle de volume próprio."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "У этого устройства нет собственной регулировки громкости."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "У цього пристрою немає власного регулювання гучності."
-          }
-        }
-      }
-    },
     "microphone.notConnected" : {
       "comment" : "Marks a ranked device that is absent right now. Lower case: it follows the device's name on the same line.",
       "extractionState" : "extracted_with_value",
@@ -15285,6 +15225,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Не слухає. Відкриття цього пристрою вивело б гарнітуру зі стерео, тож натисніть «Перевірити», щоб побачити рівень."
+          }
+        }
+      }
+    },
+    "microphone.noVolumeControl" : {
+      "comment" : "Shown where the slider would be for a device that offers none.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses Gerät hat keine eigene Lautstärkeregelung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This device has no volume control of its own."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este dispositivo no tiene control de volumen propio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet appareil n’a pas de réglage de volume propre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Questo dispositivo non ha un controllo del volume proprio."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "To urządzenie nie ma własnej regulacji głośności."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este dispositivo não tem controle de volume próprio."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "У этого устройства нет собственной регулировки громкости."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "У цього пристрою немає власного регулювання гучності."
           }
         }
       }
@@ -16729,66 +16729,6 @@
         }
       }
     },
-    "onboarding.checkForUpdates" : {
-      "comment" : "Button that asks for an update check immediately.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Jetzt prüfen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Check Now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Comprobar ahora"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Vérifier maintenant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Verifica ora"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sprawdź teraz"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Verificar agora"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Проверить сейчас"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Перевірити зараз"
-          }
-        }
-      }
-    },
     "onboarding.checkedToday" : {
       "comment" : "Value beside 'Last checked' when the last successful check was today.",
       "extractionState" : "extracted_with_value",
@@ -16845,6 +16785,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Сьогодні"
+          }
+        }
+      }
+    },
+    "onboarding.checkForUpdates" : {
+      "comment" : "Button that asks for an update check immediately.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jetzt prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Check Now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Comprobar ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vérifier maintenant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verifica ora"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprawdź teraz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verificar agora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Проверить сейчас"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Перевірити зараз"
           }
         }
       }
@@ -21650,7 +21650,7 @@
       }
     },
     "subtitles.mine" : {
-      "comment" : "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips.",
+      "comment" : "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line under two pickers, after the checkbox Show Speakers, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -21705,6 +21705,306 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Показувати моє мовлення"
+          }
+        }
+      }
+    },
+    "subtitles.names.delay" : {
+      "comment" : "Said in the Subtitles panel once the user ticks Show Speakers, until the first name appears, and the tooltip and VoiceOver hint of that checkbox. Each line of what the other people on a call say then starts with Speaker 1, Speaker 2 and so on; the line itself is shown at once and its name follows. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Name eines Sprechers kann etwa 3 Sekunden nach seiner Zeile erscheinen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A speaker's name can appear about 3 seconds after their line."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El nombre de un hablante puede aparecer unos 3 segundos después de su línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le nom d’un intervenant peut apparaître environ 3 secondes après sa ligne."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Il nome di un interlocutore può apparire circa 3 secondi dopo la sua riga."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nazwa rozmówcy może pojawić się około 3 sekund po jego wierszu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O nome de um participante pode aparecer cerca de 3 segundos depois da linha dele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Имя собеседника может появиться примерно через 3 секунды после его строки."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ім’я співрозмовника може з’явитися приблизно через 3 секунди після його рядка."
+          }
+        }
+      }
+    },
+    "subtitles.names.downloadFailed" : {
+      "comment" : "Line in the Subtitles panel when the model that tells voices apart could not be downloaded; subtitles go on without names. \"Show Speakers\" is the checkbox in the panel's footer: use the same words as its translation, without the part in brackets. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Modell für die Sprechernamen konnte nicht heruntergeladen werden. Schalten Sie „Sprecher anzeigen“ aus und wieder ein, um es erneut zu versuchen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The model that names speakers couldn't be downloaded. Turn Show Speakers off and on to try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No se pudo descargar el modelo que distingue a los hablantes. Desactiva y vuelve a activar «Mostrar hablantes» para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le modèle qui distingue les intervenants n’a pas pu être téléchargé. Désactivez puis réactivez « Afficher les intervenants » pour réessayer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non è stato possibile scaricare il modello che distingue gli interlocutori. Disattiva e riattiva “Mostra gli interlocutori” per riprovare."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nie udało się pobrać modelu rozróżniającego rozmówców. Wyłącz i włącz „Pokazuj rozmówców”, aby spróbować ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não foi possível baixar o modelo que distingue os participantes. Desative e ative “Mostrar participantes” para tentar de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не удалось загрузить модель, которая различает собеседников. Снимите и снова поставьте галочку «Показывать собеседников»."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не вдалося завантажити модель, що розрізняє співрозмовників. Зніміть і знову поставте позначку «Показувати співрозмовників»."
+          }
+        }
+      }
+    },
+    "subtitles.names.downloading" : {
+      "comment" : "Line in the Subtitles panel after the user ticks Show Speakers, while the model that tells voices apart downloads; subtitles go on without names meanwhile. The argument is how much of the model has arrived, already formatted as a percent. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Modell für die Sprechernamen wird heruntergeladen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading the model that names speakers: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Descargando el modelo que distingue a los hablantes: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Téléchargement du modèle qui distingue les intervenants : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Download del modello che distingue gli interlocutori: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pobieranie modelu rozróżniającego rozmówców: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Baixando o modelo que distingue os participantes: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Загрузка модели, которая различает собеседников: %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Завантаження моделі, що розрізняє співрозмовників: %@"
+          }
+        }
+      }
+    },
+    "subtitles.names.notWorking" : {
+      "comment" : "Line in the Subtitles panel when the model that tells voices apart could not be opened or stopped working; subtitles go on without names. \"Show Speakers\" is the checkbox in the panel's footer: use the same words as its translation, without the part in brackets. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Sprechernamen funktionieren gerade nicht. Schalten Sie „Sprecher anzeigen“ aus und wieder ein, um es erneut zu versuchen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Speaker names aren't working right now. Turn Show Speakers off and on to try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Los nombres de los hablantes no funcionan en este momento. Desactiva y vuelve a activar «Mostrar hablantes» para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les noms des intervenants ne fonctionnent pas pour le moment. Désactivez puis réactivez « Afficher les intervenants » pour réessayer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Al momento i nomi degli interlocutori non funzionano. Disattiva e riattiva “Mostra gli interlocutori” per riprovare."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nazwy rozmówców teraz nie działają. Wyłącz i włącz „Pokazuj rozmówców”, aby spróbować ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Os nomes dos participantes não estão funcionando agora. Desative e ative “Mostrar participantes” para tentar de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Имена собеседников сейчас не показываются. Снимите и снова поставьте галочку «Показывать собеседников»."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Імена співрозмовників зараз не показуються. Зніміть і знову поставте позначку «Показувати співрозмовників»."
+          }
+        }
+      }
+    },
+    "subtitles.names.waitingForNetwork" : {
+      "comment" : "Line in the Subtitles panel after the user ticks Show Speakers while the Mac is on a network that counts its data, such as a phone's hotspot or Low Data Mode: the download waits for Wi-Fi or another network without a data limit. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Modell für die Sprechernamen wird über WLAN oder ein anderes Netz ohne Datenlimit heruntergeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The model that names speakers will download on Wi-Fi or another unmetered network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El modelo que distingue a los hablantes se descargará por Wi-Fi o por otra red sin límite de datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le modèle qui distingue les intervenants sera téléchargé en Wi-Fi ou sur un autre réseau sans limite de données."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Il modello che distingue gli interlocutori verrà scaricato tramite Wi-Fi o un’altra rete senza limiti di traffico."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Model rozróżniający rozmówców zostanie pobrany przez Wi-Fi lub inną sieć bez limitu danych."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O modelo que distingue os participantes será baixado pelo Wi-Fi ou por outra rede sem limite de dados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Модель, которая различает собеседников, загрузится по Wi-Fi или через другую безлимитную сеть."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Модель, що розрізняє співрозмовників, завантажиться через Wi-Fi або іншу безлімітну мережу."
           }
         }
       }
@@ -21890,7 +22190,7 @@
       }
     },
     "subtitles.source.detect" : {
-      "comment" : "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word.",
+      "comment" : "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -22005,6 +22305,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Мовлення"
+          }
+        }
+      }
+    },
+    "subtitles.speakers" : {
+      "comment" : "Checkbox in the footer of the Subtitles panel. When ticked, each line of what the other people on a call say starts with Speaker 1, Speaker 2 and so on. The brackets warn of the cost: a name can appear about 3 seconds after its line; keep them, with this language's abbreviation for seconds. Drawn on one line under two pickers, beside the checkbox Show My Speech, where a long translation is cut off with an ellipsis when the panel is narrow.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprecher anzeigen (+3 s)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Speakers (+3 s)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar hablantes (+3 s)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Afficher les intervenants (+3 s)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostra gli interlocutori (+3 s)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pokazuj rozmówców (+3 s)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar participantes (+3 s)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показывать собеседников (+3 с)"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показувати співрозмовників (+3 с)"
           }
         }
       }
@@ -22550,7 +22910,7 @@
       }
     },
     "subtitles.target.none" : {
-      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow.",
+      "comment" : "Choice in the translation picker of the Subtitles panel: subtitles show what was said in the language it was said in. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker and two buttons, where it is cut off with an ellipsis when the panel is narrow.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
