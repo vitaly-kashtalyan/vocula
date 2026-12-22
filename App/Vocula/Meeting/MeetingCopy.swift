@@ -638,7 +638,7 @@ extension MenuCopy {
   static let subtitlesSpeakers = LocalizedStringResource(
     "subtitles.speakers", defaultValue: "Show Speakers (+3 s)",
     comment:
-      "Checkbox in the footer of the Subtitles panel. When ticked, each line of what the other people on a call say starts with Speaker 1, Speaker 2 and so on. The brackets warn of the cost: a name appears up to 3 seconds after its line; keep them, with this language's abbreviation for seconds. Drawn on one line under two pickers, beside the checkbox Show My Speech, where a long translation is cut off with an ellipsis when the panel is narrow."
+      "Checkbox in the footer of the Subtitles panel. When ticked, each line of what the other people on a call say starts with Speaker 1, Speaker 2 and so on. The brackets warn of the cost: a name can appear about 3 seconds after its line; keep them, with this language's abbreviation for seconds. Drawn on one line under two pickers, beside the checkbox Show My Speech, where a long translation is cut off with an ellipsis when the panel is narrow."
   )
 
   static let subtitlesTextSmaller = LocalizedStringResource(
@@ -699,7 +699,7 @@ extension MenuCopy {
 
   static let subtitlesNamesDelay = LocalizedStringResource(
     "subtitles.names.delay",
-    defaultValue: "A speaker's name appears up to 3 seconds after their line.",
+    defaultValue: "A speaker's name can appear about 3 seconds after their line.",
     comment:
       "Said in the Subtitles panel once the user ticks Show Speakers, until the first name appears, and the tooltip and VoiceOver hint of that checkbox. Each line of what the other people on a call say then starts with Speaker 1, Speaker 2 and so on; the line itself is shown at once and its name follows. A long translation wraps to three lines at most, then is cut off with an ellipsis."
   )
