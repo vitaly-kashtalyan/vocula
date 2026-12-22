@@ -63,6 +63,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   private static let modelPoll: Duration = .seconds(1)
+  private static let promptLimit: Duration = .seconds(15)
   private static let historyLimit = 500
 
   private(set) var switchOn = false
@@ -207,7 +208,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   }
 
   func stopForTermination() async {
-    stop()
+    handle(.terminating)
     guard let run else { return }
     _ = await MeetingBound.wait(
       for: run, atMost: MeetingBound.termination, sleep: environment.sleep)
@@ -303,12 +304,22 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     let previous = run
     let generation = generation
     run = Task {
-      await previous?.value
+      await ended(previous, generation)
       guard !Task.isCancelled else { return }
       let capture = SubtitleCapture(captureDependencies(generation))
       async let _: Void = capture.run()
       await subtitle(from: capture, generation)
     }
+  }
+
+  private func ended(_ previous: Task<Void, Never>?, _ generation: Int) async {
+    guard let previous,
+      !(await MeetingBound.wait(
+        for: previous, atMost: Self.promptLimit, sleep: environment.sleep))
+    else { return }
+    troubled(.waitingForPermission, generation)
+    await previous.value
+    troubled(nil, generation)
   }
 
   private func subtitle(from capture: SubtitleCapture, _ generation: Int) async {
@@ -438,7 +449,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       Task { @MainActor in self?.announceLineChanges() }
     }
     guard lifecycle.running else { return }
-    for speech in announcements.speak(line, footer: footerShown) {
+    for speech in announcements.speak(line, footer: footerShown, recording: recording) {
       if let spoken = Self.spoken(speech) { environment.announce(String(localized: spoken)) }
     }
   }
@@ -476,7 +487,7 @@ extension LiveSubtitles.Environment {
         await dictationWarmUp()
         return try await ParakeetMeetingRecognizer.load(modelDirectory: model)
       },
-      modelReady: { store.isReady([.parakeetUltra]) },
+      modelReady: { !dictationMayFetch() && store.isReady([.parakeetUltra]) },
       claimedElsewhere: { dictationMayFetch() || ModelClaims.shared.isClaimed(.parakeetUltra) },
       fetch: { await services.fetcher().downloadAutomatically() },
       translate: { try await services.translating().translate($0, from: $1, to: $2) },
@@ -487,13 +498,11 @@ extension LiveSubtitles.Environment {
       preferredLanguages: { VoculaAppDelegate.systemLanguages },
       sleep: { try await Task.sleep(for: $0) }, now: { Meetings.hostNanos() },
       makeSource: { SystemAudioTap(queue: SystemAudioTap.subtitlesQueue) },
-      othersPlay: {
-        await Task.detached(priority: .utility) { CallWatch.othersPlay() }.value
-      },
+      othersPlay: { await CallWatch.othersPlay() },
       showPanel: { panel()?.show($0) }, hidePanel: { panel()?.hide() }, log: log,
       cancelFetch: { services.downloader?.cancel() },
       discardAll: { await services.translator?.discardAll() },
-      announce: { Announce.say($0) })
+      announce: { Announce.say($0, priority: .medium) })
     environment.followFetch = { report in
       let downloader = services.fetcher()
       return downloader.$fraction

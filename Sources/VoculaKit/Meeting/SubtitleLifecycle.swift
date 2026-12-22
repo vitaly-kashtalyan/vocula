@@ -5,6 +5,7 @@ public struct SubtitleLifecycle: Equatable, Sendable {
     case launched
     case switchSet(Bool)
     case panelClosed
+    case terminating
   }
 
   public enum Effect: Equatable, Sendable {
@@ -14,12 +15,14 @@ public struct SubtitleLifecycle: Equatable, Sendable {
 
   public private(set) var switchOn: Bool
   public private(set) var running = false
+  private var terminated = false
 
   public init(switchOn: Bool) {
     self.switchOn = switchOn
   }
 
   public mutating func handle(_ event: Event) -> [Effect] {
+    guard !terminated else { return [] }
     switch event {
     case .launched:
       return switchOn ? start() : []
@@ -31,6 +34,9 @@ public struct SubtitleLifecycle: Equatable, Sendable {
       guard running else { return [] }
       switchOn = false
       return [.storeSwitch(false)] + stop()
+    case .terminating:
+      terminated = true
+      return stop()
     }
   }
 
@@ -80,6 +86,10 @@ public enum SubtitlePanelLine: Equatable, Sendable {
     }
   }
 
+  fileprivate var isTrouble: Bool {
+    if case .trouble = self { true } else { false }
+  }
+
   fileprivate var kind: SubtitlePanelLine {
     if case .downloading = self { return .downloading(0) }
     return self
@@ -97,9 +107,11 @@ public struct SubtitleAnnouncements: Equatable, Sendable {
 
   public init() {}
 
-  public mutating func speak(_ line: SubtitlePanelLine, footer: Bool) -> [Speech] {
+  public mutating func speak(
+    _ line: SubtitlePanelLine, footer: Bool, recording: Bool = false
+  ) -> [Speech] {
     var speech: [Speech] = []
-    if line.announces, !spokenKinds.contains(line.kind) {
+    if line.announces, !(recording && line.isTrouble), !spokenKinds.contains(line.kind) {
       spokenKinds.append(line.kind)
       speech.append(.line(line))
     }

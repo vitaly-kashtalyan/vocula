@@ -92,7 +92,7 @@ final class CallWatch {
 
   nonisolated static func clients() -> [AudioClient] {
     let own = getpid()
-    return processObjects().compactMap { object in
+    return (processObjects() ?? []).compactMap { object in
       guard let pid = read(object, kAudioProcessPropertyPID).map({ Int32(bitPattern: $0) }),
         pid != own,
         let input = read(object, kAudioProcessPropertyIsRunningInput),
@@ -102,25 +102,33 @@ final class CallWatch {
     }
   }
 
-  nonisolated static func othersPlay() -> Bool {
-    let own = getpid()
-    return processObjects().contains { object in
-      read(object, kAudioProcessPropertyIsRunningOutput) == 1
-        && read(object, kAudioProcessPropertyPID).map({ Int32(bitPattern: $0) }) != own
+  nonisolated static func othersPlay() async -> Bool {
+    await withCheckedContinuation { answer in
+      scans.async { answer.resume(returning: anotherProcessPlays()) }
     }
   }
 
-  private nonisolated static func processObjects() -> [AudioObjectID] {
+  private nonisolated static let scans = DispatchQueue(label: "vocula.others-play", qos: .utility)
+
+  private nonisolated static func anotherProcessPlays() -> Bool {
+    AudioClient.othersPlay(
+      processObjects(), own: getpid(),
+      output: { read($0, kAudioProcessPropertyIsRunningOutput) == 1 },
+      pid: { read($0, kAudioProcessPropertyPID).map { Int32(bitPattern: $0) } })
+  }
+
+  private nonisolated static func processObjects() -> [AudioObjectID]? {
     let system = AudioObjectID(kAudioObjectSystemObject)
     var address = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal,
       mElement: kAudioObjectPropertyElementMain)
     var size: UInt32 = 0
-    guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr, size > 0
-    else { return [] }
+    guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr
+    else { return nil }
+    guard size > 0 else { return [] }
     var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
     guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &objects) == noErr
-    else { return [] }
+    else { return nil }
     return Array(objects.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
   }
 

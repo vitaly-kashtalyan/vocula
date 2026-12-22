@@ -56,7 +56,7 @@ Stated here rather than discovered later.
   Parakeet, dictation's request for it is refused — Settings → Models says it is
   being downloaded for Live Subtitles, and dictation's own automatic download of
   it is not tried again until the next launch — and while dictation fetches it,
-  subtitles wait.
+  subtitles wait and the panel says nothing.
 - **A language Parakeet cannot hear, missing from your Mac's language list,
   lands you on Parakeet.** The engine is chosen from the languages ticked in
   Vocula and the ones listed in System Settings → Language & Region. Someone on
@@ -111,13 +111,21 @@ Stated here rather than discovered later.
   (Beta)*, it opens a floating *Subtitles* panel showing what is said in the
   sound other apps play, at once and each time Vocula starts, until you untick it
   or close the panel. It hears every app at once and cannot be told to follow
-  one. It listens only while something plays, so up to about half a second at the
-  start of a sound after a silence is not heard; a program that keeps the sound
-  output open in silence keeps it listening, and the Mac awake. While a meeting records, *Show My Speech* appears in the
-  panel's footer (it is not ticked at first) and adds what you say into the
-  meeting's microphone, each such line
-  starting with *Me*; without a recording your own speech is never shown. Both are recognised by a Parakeet Ultra of its own (never Whisper,
-  whatever dictation uses, so only Parakeet's 25 languages) and translated by
+  one; only Vocula's own sounds are left out, so VoiceOver's speech is probably
+  subtitled too (not measured). It listens only while something plays, so up to
+  about half a second at the start of a sound after a silence is not heard, and a
+  sound that starts after a silence while you dictate is not heard until about
+  three seconds after you finish. A program that keeps the sound output open in
+  silence keeps it listening, and the Mac awake. When it cannot listen, the panel
+  says why: after 15 seconds of an unanswered permission dialog, after a minute
+  in which only silence arrived, or when nothing arrives at all; it then tries
+  again at most once a minute. A model that failed to download or load is not
+  tried again until you turn subtitles off and on, or restart Vocula. While a
+  meeting records, *Show My Speech* appears in the panel's footer (it is not
+  ticked at first) and adds what you say into the meeting's microphone, each such
+  line starting with *Me*; without a recording your own speech is never shown.
+  Both are recognised by a Parakeet Ultra of its own (never Whisper, whatever
+  dictation uses, so only Parakeet's 25 languages) and translated by
   Apple's Translation framework into a language macOS has installed; a line it
   cannot translate is shown as said, with a note saying why. *Speech* tells the
   translator what is spoken — English unless you pick another — and never steers
@@ -128,8 +136,8 @@ Stated here rather than discovered later.
   translated correctly. A new choice applies from the next line; earlier lines
   are never translated again. A line ends where a meeting's transcript would end
   a sentence, so an abbreviation such as "Dr." can split one. While you dictate,
-  subtitles pause, and only the last 14 seconds of the other side before they
-  resume are subtitled; of yours, nothing is shown from the sentence under way
+  subtitles pause, and only the last 14 seconds they heard of the other side
+  before they resume are subtitled; of yours, nothing is shown from the sentence under way
   when a dictation starts until about three seconds after it ends, or just after
   you cancel it. The panel floats over every Space and full-screen app; whether
   a screen share shows it is not measured. It cannot be reached from the
@@ -145,9 +153,9 @@ Stated here rather than discovered later.
   until it has heard enough of the call to tell whether your microphone hears
   it — usually the first four seconds — what you say while they talk is not
   shown. Speech of yours too quiet to reach 1% of the microphone's full scale
-  is not shown live either, though it is recorded and transcribed. While *Show My Speech* is ticked,
-  the other side's lines can come a little later — about a tenth of a second,
-  measured — as one model recognises both in turn.
+  is not shown live either, though it is recorded and transcribed. While *Show
+  My Speech* is ticked, the other side's lines can come a little later — about a
+  tenth of a second, measured — as one model recognises both in turn.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.

@@ -79,8 +79,8 @@ actor SystemAudioTap: PausableTrackSource {
     }
   }
 
-  func pause() {
-    if let ioProc { AudioDeviceStop(aggregate, ioProc) }
+  func pause() throws {
+    if let ioProc { try Self.check("stop", AudioDeviceStop(aggregate, ioProc)) }
   }
 
   func resume() throws {

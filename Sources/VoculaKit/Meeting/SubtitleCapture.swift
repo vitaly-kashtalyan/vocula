@@ -1,7 +1,7 @@
 import Foundation
 
 public protocol PausableTrackSource: MeetingTrackSource {
-  func pause() async
+  func pause() async throws
   func resume() async throws
 }
 
@@ -101,20 +101,17 @@ public actor SubtitleCapture {
     let now = deps.now()
     if needed { neededAt = now }
     switch phase {
-    case .closed:
-      if let openedAt {
-        if needed, HostTime.elapsed(from: openedAt, to: now) >= Self.reopenAfter { open(at: now) }
-      } else {
-        open(at: now)
-      }
-    case .opening:
-      break
-    case .paused:
-      if needed { await resume() }
-    case .running:
-      await watch(at: now)
+    case .running: await watch(at: now)
+    case .paused where needed: await resume()
+    case .closed, .opening, .paused: break
     }
+    if phase == .closed, mayOpen(at: now, needed: needed) { open(at: now) }
     await show(trouble(at: now))
+  }
+
+  private func mayOpen(at now: UInt64, needed: Bool) -> Bool {
+    guard let openedAt else { return true }
+    return needed && HostTime.elapsed(from: openedAt, to: now) >= Self.reopenAfter
   }
 
   private func open(at now: UInt64) {
@@ -154,11 +151,18 @@ public actor SubtitleCapture {
     let count = source.callbacks
     if count != delivered.count { delivered = (count, now) }
     if HostTime.elapsed(from: neededAt, to: now) >= Self.pauseAfter {
-      phase = .paused
-      await source.pause()
+      await pause()
     } else if HostTime.elapsed(from: delivered.at, to: now) >= Self.stalledAfter {
-      await close()
-      await deps.failed(0)
+      await lose(0)
+    }
+  }
+
+  private func pause() async {
+    do {
+      try await hearing.source?.pause()
+      phase = .paused
+    } catch {
+      await lose(SubtitleFailures.code(of: error))
     }
   }
 
@@ -169,9 +173,13 @@ public actor SubtitleCapture {
       phase = .running
       delivered = (source.callbacks, deps.now())
     } catch {
-      await close()
-      await deps.failed(SubtitleFailures.code(of: error))
+      await lose(SubtitleFailures.code(of: error))
     }
+  }
+
+  private func lose(_ code: Int) async {
+    await close()
+    await deps.failed(code)
   }
 
   private func close() async {

@@ -42,6 +42,8 @@ private final class Probe: @unchecked Sendable {
     var mostAlive = 0
     var holdsLoads = false
     var heldLoads: [CheckedContinuation<Void, Never>] = []
+    var holdsOpen = false
+    var heldOpens: [CheckedContinuation<Void, Never>] = []
     var identifierReads = 0
     var emptyIdentifierReads = 0
     var statuses: [String: SubtitleAvailability] = [:]
@@ -116,6 +118,26 @@ private final class Probe: @unchecked Sendable {
     with { $0.statuses["\(source.code)>\(target.code)"] ?? .installed }
   }
 
+  func open() async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let held = with {
+        $0.opened += 1
+        if $0.holdsOpen { $0.heldOpens.append(continuation) }
+        return $0.holdsOpen
+      }
+      if !held { continuation.resume() }
+    }
+  }
+
+  func answerThePrompt() {
+    let held = with {
+      $0.holdsOpen = false
+      defer { $0.heldOpens = [] }
+      return $0.heldOpens
+    }
+    held.forEach { $0.resume() }
+  }
+
   func releaseLoads() {
     let held = with {
       $0.holdsLoads = false
@@ -139,11 +161,8 @@ private final class ProbeTap: PausableTrackSource {
   }
 
   func start() async throws {
-    let fails = probe.with {
-      $0.opened += 1
-      return $0.failsToOpen
-    }
-    if fails { throw MeetingFailure.failed(step: "output", code: 7) }
+    await probe.open()
+    if probe.with({ $0.failsToOpen }) { throw MeetingFailure.failed(step: "output", code: 7) }
   }
 
   func pause() async { probe.with { $0.pauses += 1 } }
@@ -185,6 +204,7 @@ private final class Rig {
   var claimed = false
   var holdsFetch = false
   var logs = true
+  var playing = false
   var preferred: [String] = []
   private(set) var fetches = 0
   private(set) var watching = 0
@@ -227,7 +247,8 @@ private final class Rig {
       sleep: {
         try await ($0 == SubtitleCapture.cadence ? capturing : sleeper).sleep(for: $0)
       },
-      now: { probe.with { $0.now } }, makeSource: { ProbeTap(probe) }, othersPlay: { false },
+      now: { probe.with { $0.now } }, makeSource: { ProbeTap(probe) },
+      othersPlay: { await self.playing },
       showPanel: { _ in self.shown += 1 }, hidePanel: { self.hidden += 1 },
       log: { self.logs ? self.log : nil })
     environment.interfaceLocale = { Locale(identifier: "en") }
@@ -798,6 +819,62 @@ struct LiveSubtitlesTests {
     await rig.capture(after: 11)
     #expect(rig.probe.with { $0.pauses } == 2)
     await rig.stop(subtitles)
+  }
+
+  @Test func anotherAppPlayingResumesTheCaptureWithNothingRecording() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    let subtitles = rig.subtitles()
+    subtitles.launched()
+    await rig.untilSleeping()
+    await rig.settle()
+    await rig.capture(after: 11)
+    #expect(rig.probe.with { $0.pauses } == 1)
+    #expect(rig.probe.with { $0.resumes } == 0)
+    rig.playing = true
+    await rig.capture()
+    #expect(rig.probe.with { $0.resumes } == 1)
+    await rig.stop(subtitles)
+  }
+
+  @Test func tickingAgainUnderAnUnansweredPromptStillExplainsIt() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.probe.with { $0.holdsOpen = true }
+    let subtitles = rig.subtitles()
+    subtitles.launched()
+    await until { rig.probe.with { $0.heldOpens.count } == 1 }
+    subtitles.setSwitch(false)
+    subtitles.setSwitch(true)
+    await until { rig.sleeper.sleeping(for: .seconds(15)) }
+    #expect(subtitles.panelLine == .none)
+    rig.sleeper.fire()
+    await until { subtitles.panelLine == .trouble(.waitingForPermission) }
+    rig.probe.answerThePrompt()
+    await rig.untilSleeping()
+    #expect(subtitles.trouble == nil)
+    #expect(rig.probe.with { $0.opened } == 2)
+    await rig.stop(subtitles)
+  }
+
+  @Test func quittingDoesNotWaitForAnUnansweredPrompt() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.probe.with { $0.holdsOpen = true }
+    let subtitles = rig.subtitles()
+    subtitles.launched()
+    await until { rig.probe.with { $0.heldOpens.count } == 1 }
+    let quit = Task { await subtitles.stopForTermination() }
+    await until { rig.sleeper.sleeping(for: MeetingBound.termination) }
+    rig.sleeper.fire()
+    await quit.value
+    #expect(rig.probe.with { $0.closed } == 0)
+    rig.probe.answerThePrompt()
+    await subtitles.run?.value
+    #expect(rig.probe.with { $0.closed } == 1)
   }
 
   @Test func quittingClosesTheCaptureAndKeepsTheTick() async {

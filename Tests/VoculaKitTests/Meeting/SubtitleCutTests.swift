@@ -22,6 +22,12 @@ import Testing
     #expect(cut == SubtitleCut(committed: nil, dropSeconds: 0, pending: true))
   }
 
+  @Test func theEndOfTheSoundCommitsWhateverIsLeft() {
+    let cut = SubtitleCut(
+      words: [w("And", 0.6), w("then", 1.4)], duration: 2, quietTail: false, ended: true)
+    #expect(cut == SubtitleCut(committed: "And then", dropSeconds: 2, pending: false))
+  }
+
   @Test func ruleB_commitsThroughTheLastOldEnoughSentenceEnd() {
     let words = [w("One.", 2.0), w("Two?", 5.0), w("three", 6.2)]
     let cut = SubtitleCut(words: words, duration: 6.5, quietTail: true)

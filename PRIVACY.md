@@ -10,8 +10,9 @@ the bug.
 ## While you dictate
 
 The microphone is opened when you press the record key and closed when you
-release it. There is no wake word, no always-on capture, and no buffer running
-in the background.
+release it. The microphone has no wake word, no always-on capture and no buffer
+running in the background. What other apps play is a separate matter while *Live
+Subtitles (Beta)* are on: see *While Live Subtitles are on*, below.
 
 **Two other things open it: a meeting you record, described in the next section,
 and Settings → Microphone, only while you are looking at it.** Settings →
@@ -140,36 +141,38 @@ other apps play, a call or a video, while they play it, whether or not a meeting
 records. **The switch is remembered: while it is on, Vocula opens the panel and
 listens to other apps by itself every time it starts**, at login too if it opens
 at login, until you turn the switch off or close the panel, which turns it off.
+
 It captures only while another app holds the Mac's sound output open or a
-meeting records, checks for that twice a second, and stops ten seconds after
-the last of them ends; when subtitles start it captures for up to ten seconds
-either way. The Mac does not go to sleep by itself while it captures. The
+meeting records: it checks twice a second, and stops about ten seconds after the
+last of them ends. When subtitles start it captures for about ten seconds either
+way. While you dictate, and for about three seconds after, it neither starts nor
+stops capturing. The Mac does not go to sleep by itself while it captures. The
 capture goes through the same System Audio Recording permission a meeting uses,
-which macOS asks for the first time you turn subtitles on or record a meeting.
+which macOS asks for the first time subtitles or a meeting start.
 
 **Subtitles never open the microphone.** Only while a meeting records, and only
 while *Show My Speech* is ticked in the panel's footer — it is there only then,
 and not ticked at first — the panel also shows what you say into the microphone
-the meeting records, each such line starting with *Me*, whether or
-not you are muted in the call, since Vocula hears the microphone, not the call
-app; nothing you say is shown from the sentence under way when a dictation
-starts until about three seconds after it ends.
+the meeting records, each such line starting with *Me*, whether or not you are
+muted in the call, since Vocula hears the microphone, not the call app; nothing
+you say is shown from the sentence under way when a dictation starts until about
+three seconds after it ends.
 
-What is heard is recognised on this Mac
-by a Parakeet model that subtitles load for themselves while they run, and
-translated on this Mac by Apple's Translation framework into a language macOS
-has installed, or not at all. The sound stays in memory, half a minute of it at
-most, and the text too — the last 500
-lines, until subtitles start again or Vocula quits; neither is ever written to
-disk, to the meeting or to the diagnostic log, and the recording and its
+What is heard is recognised on this Mac by a Parakeet model that subtitles load
+for themselves while they are on, and translated on this Mac by Apple's
+Translation framework into a language macOS has installed, or not at all. The
+sound stays in memory, less than two minutes of it, and the text too — the last
+500 lines, until subtitles start again or Vocula quits. Neither is ever written
+to disk, to the meeting or to the diagnostic log, and the recording and its
 transcript are the same with subtitles or without. So that *Show My Speech* can
 be ticked in the middle of a call, every recording, subtitles on or off, keeps
 in memory a second buffer of the microphone's sound, which only subtitles read.
-The panel floats over every Space and over
-full-screen apps; it carries macOS's flag asking that other apps not be shown
-its contents, but whether a screen share honours that has not been measured
-(see the last section). The switch, the two languages, the text size, *Show My
-Speech* and where the panel sits are remembered in Vocula's settings.
+
+The panel floats over every Space and over full-screen apps; it carries macOS's
+flag asking that other apps not be shown its contents, but whether a screen
+share honours that has not been measured (see the last section). The switch, the
+two languages, the text size, *Show My Speech* and where the panel sits are
+remembered in Vocula's settings.
 
 ## Putting the text in place
 
@@ -361,7 +364,8 @@ them on, or when Vocula opens with them on — whatever engine dictation uses. S
 model's, never uses a connection macOS marks as expensive or Low Data and waits
 for another (the panel says so), retries a failed transfer, and stops when
 subtitles stop. The request tells GitHub, from your IP address, that this Mac
-fetched that model, which dictation uses too; it says nothing about a meeting.
+fetched that model, which dictation may use too; it says nothing about a
+meeting.
 Each file is verified against a checksum built
 into the app, and a file that does not match it is deleted rather than used.
 

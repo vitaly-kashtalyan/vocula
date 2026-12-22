@@ -20,11 +20,13 @@ private final class FakeTap: PausableTrackSource, @unchecked Sendable {
   let opened = Latch()
   private let lock = NSLock()
   private let start: Start
+  private let failsToPause: Bool
   private let failsToResume: Bool
   private var state = State()
 
-  init(_ start: Start = .succeeds, failsToResume: Bool = false) {
+  init(_ start: Start = .succeeds, failsToPause: Bool = false, failsToResume: Bool = false) {
     self.start = start
+    self.failsToPause = failsToPause
     self.failsToResume = failsToResume
   }
 
@@ -58,7 +60,10 @@ private final class FakeTap: PausableTrackSource, @unchecked Sendable {
     }
   }
 
-  func pause() async { lock.withLock { state.pauses += 1 } }
+  func pause() async throws {
+    lock.withLock { state.pauses += 1 }
+    if failsToPause { throw MeetingFailure.failed(step: "stop", code: 8) }
+  }
 
   func resume() async throws {
     lock.withLock { state.resumes += 1 }
@@ -266,6 +271,36 @@ struct SubtitleCaptureTests {
     await rig.end()
   }
 
+  @Test func aCaptureThatCannotPauseIsClosed() async {
+    let broken = FakeTap(failsToPause: true)
+    let rig = CaptureRig(broken, FakeTap())
+    await rig.begin()
+    await rig.pass(10)
+    #expect(rig.codes == [8])
+    #expect(broken.stops == 1)
+    #expect(broken.finishes == 1)
+    await rig.pass(60)
+    #expect(rig.made == 1)
+    rig.playing(true)
+    await rig.pass(0.5)
+    #expect(rig.made == 2)
+    await rig.end()
+  }
+
+  @Test func aStallLongAfterTheOpeningIsReopenedWithoutAWord() async {
+    let tap = FakeTap()
+    let rig = CaptureRig(tap, FakeTap())
+    rig.playing(true)
+    await rig.begin()
+    await rig.pass(60)
+    tap.stall()
+    await rig.pass(10.5)
+    #expect(rig.codes == [0])
+    #expect(rig.made == 2)
+    #expect(rig.troubles.isEmpty)
+    await rig.end()
+  }
+
   @Test func aFailedResumeClosesTheCapture() async {
     let broken = FakeTap(failsToResume: true)
     let rig = CaptureRig(broken, FakeTap())
@@ -276,8 +311,8 @@ struct SubtitleCaptureTests {
     await rig.pass(0.5)
     #expect(rig.codes == [9])
     #expect(broken.finishes == 1)
-    await rig.pass(0.5)
     #expect(rig.made == 2)
+    #expect(rig.troubles.isEmpty)
     await rig.end()
   }
 
@@ -336,6 +371,7 @@ struct SubtitleCaptureTests {
     await rig.begin()
     let ended = Task { await rig.end() }
     while tap.stops == 0 { await Task.yield() }
+    await rig.settle()
     #expect(tap.finishes == 0)
     tap.answered.open()
     await ended.value

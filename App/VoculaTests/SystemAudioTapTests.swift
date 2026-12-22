@@ -161,9 +161,9 @@ private func feedThePinnedPattern(_ block: AudioDeviceIOBlock) {
     #expect(tap.drain().runs.map(\.start) == [pinnedStarts[0]])
   }
 
-  @Test func aTapThatNeverStartedCannotResume() async {
+  @Test func aTapThatNeverStartedCannotResume() async throws {
     let tap = SystemAudioTap()
-    await tap.pause()
+    try await tap.pause()
     await #expect(throws: MeetingFailure.notOpened) { try await tap.resume() }
   }
 

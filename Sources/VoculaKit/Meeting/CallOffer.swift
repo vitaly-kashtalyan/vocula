@@ -12,6 +12,14 @@ public struct AudioClient: Equatable, Sendable {
   }
 }
 
+extension AudioClient {
+  public static func othersPlay(
+    _ processes: [UInt32]?, own: Int32, output: (UInt32) -> Bool, pid: (UInt32) -> Int32?
+  ) -> Bool {
+    processes?.contains { output($0) && pid($0) != own } ?? true
+  }
+}
+
 public struct CallOffer: Sendable {
   public static let after = 10.0
   public static let grace = 30.0

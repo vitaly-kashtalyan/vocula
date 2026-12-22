@@ -48,6 +48,18 @@ import Testing
     #expect(life.running)
   }
 
+  @Test func quittingKeepsTheTickAndStartsNothingAgain() {
+    var life = running()
+    #expect(life.handle(.terminating) == [.stop])
+    #expect(life.switchOn)
+    #expect(!life.running)
+    #expect(life.handle(.switchSet(false)) == [])
+    #expect(life.handle(.switchSet(true)) == [])
+    #expect(life.handle(.launched) == [])
+    #expect(life.handle(.panelClosed) == [])
+    #expect(life.switchOn)
+  }
+
   @Test func untickingBeforeTheLaunchEndsStartsNothing() {
     var life = SubtitleLifecycle(switchOn: true)
     #expect(life.handle(.switchSet(false)) == [.storeSwitch(false), .closePanel])
@@ -128,6 +140,15 @@ import Testing
     #expect(spoken.speak(.empty, footer: false) == [])
   }
 
+  @Test func aMeetingSpeaksForItselfWhileItRecords() {
+    var spoken = SubtitleAnnouncements()
+    let line = SubtitlePanelLine.trouble(.nothingDelivered)
+    #expect(spoken.speak(line, footer: false, recording: true) == [])
+    #expect(
+      spoken.speak(.downloadFailed, footer: false, recording: true) == [.line(.downloadFailed)])
+    #expect(spoken.speak(line, footer: false) == [.line(line)])
+  }
+
   @Test func theFooterIsSpokenOncePerRun() {
     var spoken = SubtitleAnnouncements()
     #expect(spoken.speak(.none, footer: false) == [])
@@ -142,7 +163,7 @@ import Testing
   @Test(arguments: [false, true])
   func everySequenceKeepsTheInvariants(switchOn: Bool) {
     let events: [SubtitleLifecycle.Event] = [
-      .launched, .switchSet(true), .switchSet(false), .panelClosed,
+      .launched, .switchSet(true), .switchSet(false), .panelClosed, .terminating,
     ]
     func walk(_ life: SubtitleLifecycle, running: Bool, path: [SubtitleLifecycle.Event]) {
       guard path.count < 5 else { return }
@@ -169,7 +190,11 @@ import Testing
         #expect(effects.contains(.storeSwitch(next.switchOn)) == switched, "\(path)")
         #expect(running == next.running, "\(path)")
         #expect(!running || next.switchOn, "\(path)")
-        #expect(running == next.switchOn || !path.contains(.launched), "\(path)")
+        if path.contains(.terminating) {
+          #expect(!running, "\(path)")
+        } else if path.contains(.launched) {
+          #expect(running == next.switchOn, "\(path)")
+        }
         walk(next, running: running, path: path)
       }
     }
