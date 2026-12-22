@@ -224,7 +224,7 @@ public actor MeetingTranscriber {
     let speakers = try await speakers(of: theirs, in: system.track ?? [], refused: refused)
     let built = MeetingTranscriptBuilder.build(
       me: mic.words,
-      others: zip(theirs, speakers).map { (word: $0, speaker: $1) },
+      others: zip(theirs, speakers).map { (word: $0, speaker: $1) }, lifted: system.lifted,
       dictations: MeetingTranscriptBuilder.dictationRanges(
         header.dictations, anchor: header.anchor))
     tally.echoDropped += built.echoDropped

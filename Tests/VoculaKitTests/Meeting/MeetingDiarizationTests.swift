@@ -92,6 +92,26 @@ import Testing
     #expect(said.map(\.start) == [1, 8, 14])
   }
 
+  @Test func myReturnedVoiceTakesNobodysNumber() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.recognizers.words = [
+      TimedText(start: 0.6, end: 0.8, text: "hello"),
+      TimedText(start: 0.9, end: 1.1, text: "there"),
+    ]
+    rig.diarizer.turns = [
+      SpeakerTurn(speaker: "a", start: 0, end: 12), SpeakerTurn(speaker: "b", start: 13, end: 18),
+    ]
+    let header = try rig.meeting(
+      lasting: 20, mic: [rig.speech(at: 8, for: 1)],
+      system: [
+        rig.speech(at: 1, for: 1, value: 10_000), rig.speech(at: 8.3, for: 1, value: 100),
+        rig.speech(at: 15, for: 1, value: 10_000),
+      ])
+    await rig.run()
+    #expect(await lines(rig, header).map(\.speaker) == [.numbered(1), .me, .numbered(2)])
+  }
+
   @Test func theSplitHearsAQuietVoiceAsLoudAsTheRecogniserDoes() async throws {
     let rig = TranscriberRig()
     rig.detectors.deafBelowPeak = 0.05

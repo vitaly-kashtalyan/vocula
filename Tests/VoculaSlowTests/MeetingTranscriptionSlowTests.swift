@@ -354,14 +354,19 @@ struct MeetingEchoSlowTests {
     let delay = [Float](repeating: 0, count: 4_800)
     let mic = before + mine + after
     let call = theirs + Array(before.dropFirst(theirs.count)) + delay + mine.map { $0 * 0.01 }
-    let (transcript, _) = try await transcribed(
-      mic: MeetingRun(start: s, samples: mic.map(MeetingRun.sample)),
-      system: MeetingRun(start: s, samples: call.map(MeetingRun.sample)),
-      until: s + HostTime.nanos(Double(mic.count) / 16_000),
-      model: MeetingModel(
-        model: .parakeetUltra, languages: LanguageSelection(codes: ["en", "ru"], autoDetect: true)),
-      recognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: parakeetModel) })
-    let lines = transcript.utterances
+    let heard = { (mic: [Float]?) in
+      try await transcribed(
+        mic: mic.map { MeetingRun(start: s, samples: $0.map(MeetingRun.sample)) },
+        system: MeetingRun(start: s, samples: call.map(MeetingRun.sample)),
+        until: s + HostTime.nanos(Double(call.count) / 16_000),
+        model: MeetingModel(
+          model: .parakeetUltra,
+          languages: LanguageSelection(codes: ["en", "ru"], autoDetect: true)),
+        recognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: parakeetModel) }
+      ).transcript.utterances
+    }
+    #expect(try await heard(nil).map(\.text).contains(where: hasCyrillic))
+    let lines = try await heard(mic)
     #expect(lines.filter { $0.speaker == .me }.map(\.text).contains(where: hasCyrillic))
     #expect(!lines.filter { $0.speaker != .me }.map(\.text).contains(where: hasCyrillic))
   }

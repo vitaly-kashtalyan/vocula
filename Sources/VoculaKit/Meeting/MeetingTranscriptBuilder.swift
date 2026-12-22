@@ -17,14 +17,17 @@ enum MeetingTranscriptBuilder {
 
   static func build(
     me: [TimedText], others: [(word: TimedText, speaker: MeetingSpeaker)],
-    dictations: [ClosedRange<Double>]
+    lifted: [ClosedRange<Double>], dictations: [ClosedRange<Double>]
   ) -> (utterances: [MeetingUtterance], echoDropped: Int) {
     let spoken = me.sorted { $0.start < $1.start }.filter { word in
       let middle = middle(of: word)
       return !dictations.contains { $0.contains(middle) }
     }
     let theirs = others.sorted { $0.word.start < $1.word.start }
-    let (kept, dropped) = withoutEcho(spoken, of: theirs.map(\.word))
+    let heardAtOnce = theirs.map(\.word).filter { word in
+      !lifted.contains { $0.contains(middle(of: word)) }
+    }
+    let (kept, dropped) = withoutEcho(spoken, of: heardAtOnce)
     let words = (kept.map { (word: $0, speaker: MeetingSpeaker.me) } + theirs).enumerated().sorted {
       ($0.element.word.start, $0.element.speaker == .me ? 0 : 1, $0.offset)
         < ($1.element.word.start, $1.element.speaker == .me ? 0 : 1, $1.offset)
@@ -37,12 +40,14 @@ enum MeetingTranscriptBuilder {
   ) -> [TimedText] {
     let returned = lifted.filter { stretch in
       let said = theirs.filter { stretch.contains(middle(of: $0)) }
-      let repeated = said.filter { word in
-        let text = normalized(word.text)
-        return mine.contains {
-          (-echoLead...echoReach).contains(word.start - $0.start) && normalized($0.text) == text
-        }
-      }
+      let repeated = Set(
+        said.compactMap { word in
+          let text = normalized(word.text)
+          return mine.indices.first {
+            (-echoLead...echoReach).contains(word.start - mine[$0].start)
+              && normalized(mine[$0].text) == text
+          }
+        })
       return repeated.count >= echoRun && 2 * repeated.count >= said.count
     }
     return theirs.filter { word in !returned.contains { $0.contains(middle(of: word)) } }

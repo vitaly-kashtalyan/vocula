@@ -13,10 +13,12 @@ import Testing
 
   private func build(
     me: [TimedText] = [], others: [TimedText] = [],
-    said: [(word: TimedText, speaker: MeetingSpeaker)] = [], dictations: [ClosedRange<Double>] = []
+    said: [(word: TimedText, speaker: MeetingSpeaker)] = [], lifted: [ClosedRange<Double>] = [],
+    dictations: [ClosedRange<Double>] = []
   ) -> (utterances: [MeetingUtterance], echoDropped: Int) {
     MeetingTranscriptBuilder.build(
-      me: me, others: others.map { (word: $0, speaker: .others) } + said, dictations: dictations)
+      me: me, others: others.map { (word: $0, speaker: .others) } + said, lifted: lifted,
+      dictations: dictations)
   }
 
   private func said(_ text: String, by number: Int, from start: Double)
@@ -78,6 +80,36 @@ import Testing
     let kept = MeetingTranscriptBuilder.withoutMyVoice(
       theirs, lifted: [10...11], mine: words("we ship on tuesday", from: 10.6))
     #expect(kept == theirs)
+  }
+
+  @Test func myVoiceMisheardOnItsReturnDeletesNoneOfMyWords() {
+    let mine = words("we ship on tuesday", from: 10)
+    let theirs = words("we ship and choose they", from: 10.4)
+    let result = build(me: mine, others: theirs, lifted: [10...12])
+    #expect(result.utterances.first { $0.speaker == .me }?.text == "we ship on tuesday")
+    #expect(result.echoDropped == 0)
+  }
+
+  @Test func aQuietYesAfterMyYesIsTheirs() {
+    let theirs = words("yes", from: 10.6)
+    #expect(
+      MeetingTranscriptBuilder.withoutMyVoice(
+        theirs, lifted: [10.5...11], mine: words("yes", from: 10)) == theirs)
+  }
+
+  @Test func oneWordOfMineAnswersForOneOfTheirs() {
+    let theirs = words("no no", from: 10.6)
+    #expect(
+      MeetingTranscriptBuilder.withoutMyVoice(
+        theirs, lifted: [10.5...11.5], mine: words("no", from: 10)) == theirs)
+  }
+
+  @Test(arguments: [(-0.1, 0), (0.4, 0), (1.4, 0), (3, 4)])
+  func myVoiceReturnsWithinItsReach(after delay: Double, left: Int) {
+    let kept = MeetingTranscriptBuilder.withoutMyVoice(
+      words("we ship on tuesday", from: 10 + delay), lifted: [9...15],
+      mine: words("we ship on tuesday", from: 10))
+    #expect(kept.count == left)
   }
 
   @Test func echoIsCutOutAndMyWordsStay() {
