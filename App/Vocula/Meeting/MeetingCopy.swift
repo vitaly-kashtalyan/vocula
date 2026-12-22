@@ -196,7 +196,7 @@ extension MenuCopy {
     defaultValue:
       "Waiting for permission to record other apps. Answer the macOS dialog; your microphone is recorded meanwhile.",
     comment:
-      "Menu line while macOS's own System Audio Recording dialog is unanswered; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows. Also shown in the Subtitles panel, where it wraps."
+      "Menu line while macOS's own System Audio Recording dialog is unanswered; also spoken by VoiceOver when it appears. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
   )
   private static let microphoneNotOpened = LocalizedStringResource(
     "meeting.status.microphoneNotOpened",
@@ -221,7 +221,7 @@ extension MenuCopy {
     defaultValue:
       "Vocula hasn't heard any other app yet. If your call has sound, check System Audio Recording in Privacy & Security.",
     comment:
-      "Menu line after a minute without any sound from other apps; worded to be true whether or not permission was denied. \"System Audio Recording\" and \"Privacy & Security\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). Also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows. Also shown in the Subtitles panel, where it wraps."
+      "Menu line after a minute without any sound from other apps; worded to be true whether or not permission was denied. \"System Audio Recording\" and \"Privacy & Security\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). Also spoken by VoiceOver. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
   )
   private static let autoStopSoon = LocalizedStringResource(
     "meeting.status.autoStopSoon",
@@ -596,25 +596,25 @@ extension MenuCopy {
   static let liveSubtitles = LocalizedStringResource(
     "menu.item.liveSubtitles", defaultValue: "Live Subtitles (Beta)",
     comment:
-      "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, while a meeting records, a floating panel shows what the other people on the call say as text, and what the user says if they tick Show My Speech in the panel, translated if the user chose a language. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
+      "Checkable item in Vocula's menu bar menu, directly under the item that records a meeting. When checked, a floating panel shows the speech other apps play, a call or a video, as text, translated if the user chose a language; while a meeting records it also shows what the user says if they tick Show My Speech in the panel. \"(Beta)\" marks unfinished work. Drawn on one menu line that does not wrap: a longer translation widens the whole menu, so keep it as short as the meaning allows."
   )
 
   static let subtitlesTitle = LocalizedStringResource(
     "subtitles.panel.title", defaultValue: "Subtitles",
     comment:
-      "Title of the floating panel that shows, while a meeting records, what the other people on the call say as text, and what the user says if they tick Show My Speech, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two."
+      "Title of the floating panel that shows the speech other apps play, a call or a video, as text, translated if the user chose a language. Drawn in the panel's small title bar on one line: a long translation is cut off with an ellipsis when the panel is narrow, so keep it to a word or two."
   )
 
   static let subtitlesSourceLabel = LocalizedStringResource(
     "subtitles.source.label", defaultValue: "Speech",
     comment:
-      "Name of the picker in the footer of the Subtitles panel that says which language the other people on the call speak: a language name, or Automatic. Not drawn in the footer: spoken by VoiceOver and shown as the picker's tooltip, which wraps rather than clips."
+      "Name of the picker in the footer of the Subtitles panel that says which language is spoken in the call or video being subtitled: a language name, or Automatic. Not drawn in the footer: spoken by VoiceOver and shown as the picker's tooltip, which wraps rather than clips."
   )
 
   static let subtitlesDetect = LocalizedStringResource(
     "subtitles.source.detect", defaultValue: "Automatic",
     comment:
-      "Choice in the picker of the Subtitles panel that says which language the other people on the call speak: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
+      "Choice in the picker of the Subtitles panel that says which language is spoken in the call or video being subtitled: the language of each sentence is recognised by itself. Drawn on one line in the picker's menu, which widens to fit, and as the picker's value in the panel's footer, beside a second picker, a checkbox and two buttons, where it is cut off with an ellipsis when the panel is narrow: keep it to one short word."
   )
 
   static let subtitlesTargetLabel = LocalizedStringResource(
@@ -632,7 +632,7 @@ extension MenuCopy {
   static let subtitlesMine = LocalizedStringResource(
     "subtitles.mine", defaultValue: "Show My Speech",
     comment:
-      "Checkbox in the footer of the Subtitles panel. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
+      "Checkbox in the footer of the Subtitles panel, there only while a meeting records. When ticked, what the user says into the microphone also appears in the panel, translated like the other lines, each such line starting with the word for Me. Drawn on one line beside two pickers and two buttons, where a long translation is cut off with an ellipsis when the panel is narrow; the full text is also the checkbox's tooltip, which wraps rather than clips."
   )
 
   static let subtitlesTextSmaller = LocalizedStringResource(
@@ -660,14 +660,16 @@ extension MenuCopy {
   )
 
   static let subtitlesEmpty = LocalizedStringResource(
-    "subtitles.empty", defaultValue: "Listening to the other side…",
+    "subtitles.empty", defaultValue: "Listening to other apps…",
     comment:
-      "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the call's sound, the other people on the call; the user's own speech appears only once they tick Show My Speech. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+      "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the sound other apps play, a call or a video. A long translation wraps to three lines at most, then is cut off with an ellipsis."
   )
 
   static func subtitlesLine(_ line: SubtitlePanelLine) -> LocalizedStringResource? {
     switch line {
-    case .warning(let warning): meetingWarning(warning)
+    case .trouble(.waitingForPermission): subtitlesWaitingForPermission
+    case .trouble(.nothingDelivered): noSystemAudio
+    case .trouble(.nothingHeardYet): subtitlesNothingHeardYet
     case .status(.modelFailed): subtitlesModelFailed
     case .status(.cannotRecognise): subtitlesCannotRecognise
     case .downloading(let fraction): downloading(fraction)
@@ -688,6 +690,21 @@ extension MenuCopy {
     )
   }
 
+  static let subtitlesWaitingForPermission = LocalizedStringResource(
+    "subtitles.status.waitingForPermission",
+    defaultValue: "Waiting for permission to hear other apps. Answer the macOS dialog.",
+    comment:
+      "Line in the Subtitles panel while macOS's own System Audio Recording dialog is unanswered; also spoken by VoiceOver. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
+
+  static let subtitlesNothingHeardYet = LocalizedStringResource(
+    "subtitles.status.nothingHeardYet",
+    defaultValue:
+      "Vocula hasn't heard any other app yet. If something is playing, check System Audio Recording in Privacy & Security.",
+    comment:
+      "Line in the Subtitles panel after a minute without any sound from other apps; worded to be true whether or not permission was denied. \"System Audio Recording\" and \"Privacy & Security\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). Also spoken by VoiceOver. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
+
   static let subtitlesWaitingForNetwork = LocalizedStringResource(
     "subtitles.status.waitingForNetwork",
     defaultValue:
@@ -700,13 +717,13 @@ extension MenuCopy {
     "subtitles.status.downloadFailed",
     defaultValue: "The Parakeet model couldn't be downloaded. Subtitles will try again next time.",
     comment:
-      "Line in the Subtitles panel when the speech model subtitles use could not be downloaded; the download is tried again the next time subtitles start: at the next meeting, or when Live Subtitles is turned on again. \"Parakeet\" is a product name, never translated. A long translation wraps."
+      "Line in the Subtitles panel when the speech model subtitles use could not be downloaded; the download is tried again the next time subtitles start: when Vocula next opens, or when Live Subtitles is turned on again. \"Parakeet\" is a product name, never translated. A long translation wraps."
   )
 
   static let subtitlesModelFailed = LocalizedStringResource(
     "subtitles.status.modelFailed", defaultValue: "Subtitles couldn't load the Parakeet model.",
     comment:
-      "Line in the Subtitles panel when the speech model is on this Mac but could not be opened, so no subtitles appear in this meeting. \"Parakeet\" is a product name, never translated. A long translation wraps."
+      "Line in the Subtitles panel when the speech model is on this Mac but could not be opened, so no subtitles appear. \"Parakeet\" is a product name, never translated. A long translation wraps."
   )
 
   static let subtitlesCannotRecognise = LocalizedStringResource(

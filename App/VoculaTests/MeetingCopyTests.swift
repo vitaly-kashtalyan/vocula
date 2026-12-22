@@ -41,6 +41,7 @@ import Testing
       MenuCopy.subtitlesModelFailed, MenuCopy.subtitlesCannotRecognise,
       MenuCopy.subtitlesNeedsLanguage, MenuCopy.subtitlesNotDownloaded,
       MenuCopy.subtitlesUnsupported, MenuCopy.subtitlesCouldNotTranslate,
+      MenuCopy.subtitlesWaitingForPermission, MenuCopy.subtitlesNothingHeardYet,
     ]
 
   private func text(_ resource: LocalizedStringResource, in identifier: String) -> String {
@@ -56,7 +57,9 @@ import Testing
       Bundle.main.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
     let key = "NSAudioCaptureUsageDescription"
     let englishValue = english.localizedString(forKey: key, value: nil, table: "InfoPlist")
-    #expect(englishValue == "Vocula records other apps' sound only while you record a meeting.")
+    #expect(
+      englishValue
+        == "Vocula hears other apps only while you record a meeting or have Live Subtitles on.")
     #expect(german.localizedString(forKey: key, value: nil, table: "InfoPlist") != englishValue)
     let localized = Bundle.main.localizedInfoDictionary?[key]
     #expect((localized as? String)?.isEmpty == false)

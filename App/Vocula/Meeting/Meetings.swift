@@ -14,7 +14,6 @@ final class Meetings {
   private let makeDependencies: MakeDependencies
   private let sleep: @Sendable (Duration) async throws -> Void
   private let subtitles: (any SubtitleMeetingHooks)?
-  private let listener = SubtitleListenerBox()
   private let myListener = SubtitleListenerBox()
   private var meetingSwitch = MeetingSwitch()
   private var concluded: Int?
@@ -49,9 +48,7 @@ final class Meetings {
     self.subtitles = subtitles
     parts = transcription
     playback = MeetingPlayback(load: transcription.playable, makePlayer: transcription.makePlayer)
-    subtitles?.listenerReady(
-      call: { [listener] in listener.drain() },
-      mine: { [myListener] in myListener.drain() })
+    subtitles?.listenerReady(mine: { [myListener] in myListener.drain() })
   }
 
   var holdsAMeeting: Bool { recorder != nil || follower != nil }
@@ -72,22 +69,15 @@ final class Meetings {
         _ = meetingSwitch.ended(meeting)
         return nil
       }
-      let (listener, myListener) = (self.listener, self.myListener)
-      listener.begin(meeting: meeting)
+      let (myListener, makeMicrophone) = (self.myListener, dependencies.makeMicrophone)
       myListener.begin(meeting: meeting)
-      let register:
-        @Sendable (any MeetingTrackSource, SubtitleListenerBox) -> any MeetingTrackSource = {
-          source, box in
-          if let heard = source as? any SubtitleListenerSource {
-            box.set(heard, for: meeting)
-          }
-          return source
+      dependencies.makeMicrophone = {
+        let microphone = makeMicrophone($0)
+        if let heard = microphone as? any SubtitleListenerSource {
+          myListener.set(heard, for: meeting)
         }
-      let (makeSystemAudio, makeMicrophone) = (
-        dependencies.makeSystemAudio, dependencies.makeMicrophone
-      )
-      dependencies.makeSystemAudio = { register(makeSystemAudio(), listener) }
-      dependencies.makeMicrophone = { register(makeMicrophone($0), myListener) }
+        return microphone
+      }
       dependencies.publish = { [weak self] in await self?.apply($0, of: meeting) }
       dependencies.ended = { [weak self] in await self?.ended(meeting) }
       status.clearTranscriptionOutcome()
@@ -366,12 +356,8 @@ final class Meetings {
 
   private func updateStatus(_ new: MeetingStatus) {
     let wasRecording = status.isRecording
-    let warnings = status.warnings
     status.update(new)
-    if new.warnings != warnings { subtitles?.warningsChanged(new.warnings) }
-    if let edge = SubtitleLifecycle.edge(wasRecording: wasRecording, isRecording: new.isRecording) {
-      subtitles?.recordingEdge(edge)
-    }
+    if new.isRecording != wasRecording { subtitles?.recordingChanged(new.isRecording) }
   }
 
   private func follow(_ signals: StreamFanout<DictationSignal>) {
@@ -382,7 +368,6 @@ final class Meetings {
   }
 
   private func release(_ meeting: Int) {
-    listener.clear(meeting: meeting)
     myListener.clear(meeting: meeting)
     let recorder = recorder
     let follower = follower

@@ -110,7 +110,7 @@ Whisper was not run on that test.
 | **No accidental commands** | 1 line per paste | line breaks become spaces, so a shell runs nothing by itself |
 | **An encrypted history** | 1 sealed file per day, kept a year | the key is in your login keychain |
 | **Calls written down** (beta) | speakers told apart in calls up to 2 hours | the recording is transcribed on your Mac when the call ends |
-| **Live subtitles** (beta) | 25 languages heard | a second Parakeet listens, and Apple's Translation translates on your Mac |
+| **Live subtitles** (beta) | 25 languages heard | a second Parakeet listens to any call or video, and Apple's Translation translates on your Mac |
 | **Code you can check** | 2084 tests | every decision lives in a kit that needs no hardware to test |
 
 ## Install
@@ -129,7 +129,7 @@ Whisper was not run on that test.
 | --- | --- |
 | Accessibility | to see the record key in other apps and paste with ⌘V |
 | Microphone | to hear you |
-| System Audio Recording | asked only when you first record a meeting |
+| System Audio Recording | asked only when you first record a meeting or turn on Live Subtitles |
 
 | On disk | Size |
 | --- | --- |

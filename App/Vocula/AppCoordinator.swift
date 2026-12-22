@@ -84,6 +84,7 @@ final class AppCoordinator: ObservableObject {
   private let signals = StreamFanout<DictationSignal>(bufferingPolicy: .unbounded)
   private var signalPump: Task<Void, Never>?
   private var pipelineTasks: [Task<Void, Never>] = []
+  private(set) var engineWarmUp: Task<Void, Never>?
   private var isStarting = false
   private var accessibilityPoll: (watch: AccessibilityWatch, timer: Timer)?
   @Published private(set) var bindingModel: BindingSettingsModel?
@@ -268,9 +269,11 @@ final class AppCoordinator: ObservableObject {
       if !installed { menu.iconState = .error(MenuBarController.tapInstallFailed) }
     }
 
+    let warmUp = Task { await engine.warmUp() }
+    engineWarmUp = warmUp
     pipelineTasks = [
       observe(controller),
-      Task { await engine.warmUp() },
+      warmUp,
       Task {
         let shape = await recorder.prewarm()
         logInputFormat(rate: shape.rate, channels: shape.channels)

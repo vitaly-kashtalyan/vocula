@@ -102,6 +102,14 @@ final class CallWatch {
     }
   }
 
+  nonisolated static func othersPlay() -> Bool {
+    let own = getpid()
+    return processObjects().contains { object in
+      read(object, kAudioProcessPropertyIsRunningOutput) == 1
+        && read(object, kAudioProcessPropertyPID).map({ Int32(bitPattern: $0) }) != own
+    }
+  }
+
   private nonisolated static func processObjects() -> [AudioObjectID] {
     let system = AudioObjectID(kAudioObjectSystemObject)
     var address = AudioObjectPropertyAddress(

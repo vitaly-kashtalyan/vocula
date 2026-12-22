@@ -101,8 +101,8 @@ stereo for the whole call — so when dictation's microphone is one of those, th
 meeting records other apps alone and says so.
 
 **The sound other apps play is captured through macOS's System Audio Recording
-permission**, which macOS asks for the first time you record a meeting. That is
-everything this Mac plays, from every app, except Vocula's own sounds.
+permission**, which macOS asks for the first time you record a meeting or turn on *Live
+Subtitles (Beta)*. That is everything this Mac plays, from every app, except Vocula's own sounds.
 
 **After a meeting ends, Vocula transcribes it on this Mac**, together with any
 earlier meeting still waiting, using its own copy of the recognition model
@@ -132,29 +132,44 @@ delete the meeting, and *Meetings (Beta)* can play it back and save a copy of
 it. *Recorded meetings*, below, says where the recordings and transcripts are
 kept, under which key, and how to play, save and delete them.
 
+## While Live Subtitles are on
+
 **With *Live Subtitles (Beta)* on** — a switch in Vocula's menu, below *Record
-Meeting (Beta)* — a recording also shows, in a floating *Subtitles* panel, what
-the other side says while they say it, and — only while *Show My Speech* is
-ticked in the panel's footer, which it is not at first — what you say into the
-microphone the meeting records, each such line starting with *Me*, whether or
+Meeting (Beta)* — a floating *Subtitles* panel shows what is said in the sound
+other apps play, a call or a video, while they play it, whether or not a meeting
+records. **The switch is remembered: while it is on, Vocula opens the panel and
+listens to other apps by itself every time it starts**, at login too if it opens
+at login, until you turn the switch off or close the panel, which turns it off.
+It captures only while another app holds the Mac's sound output open or a
+meeting records, checks for that twice a second, and stops ten seconds after
+the last of them ends; when subtitles start it captures for up to ten seconds
+either way. The Mac does not go to sleep by itself while it captures. The
+capture goes through the same System Audio Recording permission a meeting uses,
+which macOS asks for the first time you turn subtitles on or record a meeting.
+
+**Subtitles never open the microphone.** Only while a meeting records, and only
+while *Show My Speech* is ticked in the panel's footer — it is there only then,
+and not ticked at first — the panel also shows what you say into the microphone
+the meeting records, each such line starting with *Me*, whether or
 not you are muted in the call, since Vocula hears the microphone, not the call
 app; nothing you say is shown from the sentence under way when a dictation
-starts until about three seconds after it ends. Both are recognised on this Mac
+starts until about three seconds after it ends.
+
+What is heard is recognised on this Mac
 by a Parakeet model that subtitles load for themselves while they run, and
 translated on this Mac by Apple's Translation framework into a language macOS
-has installed, or not at all. The text is held in memory only — the last 500
-lines, until subtitles start again or Vocula quits — and is never written to
-disk, to the meeting or to the diagnostic log; the recording and its transcript
-are the same with subtitles or without. So that subtitles can be switched on in
-the middle of a call, every recording, subtitles on or off, keeps in memory a
-second buffer of the sound other apps play and another of the microphone's,
-which only subtitles read. The panel floats over every Space and over
+has installed, or not at all. The sound stays in memory, half a minute of it at
+most, and the text too — the last 500
+lines, until subtitles start again or Vocula quits; neither is ever written to
+disk, to the meeting or to the diagnostic log, and the recording and its
+transcript are the same with subtitles or without. So that *Show My Speech* can
+be ticked in the middle of a call, every recording, subtitles on or off, keeps
+in memory a second buffer of the microphone's sound, which only subtitles read.
+The panel floats over every Space and over
 full-screen apps; it carries macOS's flag asking that other apps not be shown
 its contents, but whether a screen share honours that has not been measured
-(see the last section). Closing the panel while a meeting records turns
-subtitles off, for later meetings too; the switch, the two languages, the text
-size, *Show My Speech* and where the panel sits are remembered in Vocula's
-settings.
+(see the last section). The switch, the two languages, the text size, *Show My
+Speech* and where the panel sits are remembered in Vocula's settings.
 
 ## Putting the text in place
 
@@ -309,8 +324,8 @@ speakers, a line says at which step and with which error code. Renaming, pinning
 exporting or deleting a meeting in *Meetings (Beta)*, and playing or saving its
 recording, writes a line only when it fails, saying which of those and the error
 code — never the meeting's name or text. *Live Subtitles (Beta)* write a line
-only when a step fails — fetching or loading their model, recognising,
-translating, or preparing a translation language — at most once per kind each
+only when a step fails — capturing other apps' sound, fetching or loading their
+model, recognising, translating, or preparing a translation language — at most once per kind each
 time they start, with the error code: never the text, and never a language.
 There is a line for each other problem it ran into. It holds the last 2,000 events.
 "Reveal the Diagnostic Log in Finder" in the menu takes you to it.
@@ -341,14 +356,13 @@ is fetched only at a meeting's start, the request tells GitHub, from your IP
 address, that a meeting began on this Mac at that moment, and the file's public
 download count shows how many copies have recorded one; nothing about the
 meeting travels with it. **Parakeet Ultra (555 MB), for *Live Subtitles (Beta)*,
-by itself, when a meeting starts recording with subtitles on, or subtitles are
-switched on during one, and it is not on this Mac** — whatever engine dictation
-uses. Subtitles fetch it with a downloader of their own, which, like the speech
+by itself, when subtitles start and it is not on this Mac** — when you switch
+them on, or when Vocula opens with them on — whatever engine dictation uses. Subtitles fetch it with a downloader of their own, which, like the speech
 model's, never uses a connection macOS marks as expensive or Low Data and waits
 for another (the panel says so), retries a failed transfer, and stops when
-subtitles stop. Like the speaker separation model, it is fetched only during a
-meeting, so the request tells GitHub, from your IP address, that a meeting began
-on this Mac. Each file is verified against a checksum built
+subtitles stop. The request tells GitHub, from your IP address, that this Mac
+fetched that model, which dictation uses too; it says nothing about a meeting.
+Each file is verified against a checksum built
 into the app, and a file that does not match it is deleted rather than used.
 
 **A version check, once a day**, while the switch on Settings → Permissions is

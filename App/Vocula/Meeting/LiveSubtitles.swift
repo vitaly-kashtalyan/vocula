@@ -28,6 +28,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var interfaceLocale: @MainActor () -> Locale = { .interface }
     var sleep: @Sendable (Duration) async throws -> Void
     var now: @Sendable () -> UInt64
+    var makeSource: @Sendable () -> any PausableTrackSource
+    var othersPlay: @Sendable () async -> Bool
     var showPanel: @MainActor (LiveSubtitles) -> Void
     var hidePanel: @MainActor () -> Void
     var log: @MainActor () -> DiagnosticLog?
@@ -47,7 +49,8 @@ final class LiveSubtitles: SubtitleMeetingHooks {
         discard: { _, _ in }, status: { _, _ in .unsupported }, identifiers: { [] },
         detect: { _ in nil }, preferredLanguages: { [] },
         sleep: { _ in throw CancellationError() }, now: { 0 },
-        showPanel: { _ in }, hidePanel: {}, log: { nil })
+        makeSource: { SystemAudioTap(queue: SystemAudioTap.subtitlesQueue) },
+        othersPlay: { false }, showPanel: { _ in }, hidePanel: {}, log: { nil })
     }
   }
 
@@ -64,12 +67,13 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private(set) var switchOn = false
   private(set) var running = false
+  private(set) var recording = false
   private(set) var listening = false
   private(set) var lines: [SubtitleLine] = []
   private(set) var pending = false
   private(set) var status: SubtitleStatus?
   private(set) var footer = false
-  private(set) var warnings: [MeetingWarning] = []
+  private(set) var trouble: SubtitleTrouble?
   private(set) var fetch = SubtitleModelFetch()
   private(set) var choice = SubtitleChoice(
     source: .language(SubtitleLanguages.english), target: nil)
@@ -82,7 +86,6 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   @ObservationIgnored private(set) var run: Task<Void, Never>?
   @ObservationIgnored private var environment: Environment
   @ObservationIgnored private var lifecycle = SubtitleLifecycle(switchOn: false)
-  @ObservationIgnored private var drain: (@Sendable () -> [MeetingRun]) = { [] }
   @ObservationIgnored private var drainMine: (@Sendable () -> [MeetingRun]) = { [] }
   @ObservationIgnored private var signals: StreamFanout<DictationSignal>?
   @ObservationIgnored private var follower: Task<Void, Never>?
@@ -108,6 +111,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     restoreStored()
     guard !environment.fixtureLines.isEmpty else { return }
     lines = environment.fixtureLines
+    recording = true
     _ = readLanguages()
     environment.showPanel(self)
   }
@@ -116,9 +120,11 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   var panelLine: SubtitlePanelLine {
     SubtitlePanelLine.decide(
-      warnings: warnings, status: status, fetch: fetch.state, hasLines: !lines.isEmpty,
+      trouble: trouble, status: status, fetch: fetch.state, hasLines: !lines.isEmpty,
       listening: listening)
   }
+
+  func launched() { handle(.launched) }
 
   func setSwitch(_ on: Bool) { handle(.switchSet(on)) }
 
@@ -172,7 +178,12 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func showMine(_ on: Bool) -> Task<Void, Never> {
     showsMine = on
     store([Keys.mine: on])
-    let (subtitler, previous) = (subtitler, showing)
+    return passMine()
+  }
+
+  @discardableResult
+  private func passMine() -> Task<Void, Never> {
+    let (subtitler, previous, on) = (subtitler, showing, hearsMine)
     let next = Task {
       await previous?.value
       await subtitler?.showMine(on)
@@ -188,9 +199,19 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     return SubtitleLanguages.promptPair(for: choice, status: status)
   }
 
-  func recordingEdge(_ event: SubtitleLifecycle.Event) { handle(event) }
+  private var hearsMine: Bool { showsMine && recording }
 
-  func warningsChanged(_ warnings: [MeetingWarning]) { self.warnings = warnings }
+  func recordingChanged(_ recording: Bool) {
+    self.recording = recording
+    passMine()
+  }
+
+  func stopForTermination() async {
+    stop()
+    guard let run else { return }
+    _ = await MeetingBound.wait(
+      for: run, atMost: MeetingBound.termination, sleep: environment.sleep)
+  }
 
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) {
     self.signals = signals
@@ -198,12 +219,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     follow()
   }
 
-  func listenerReady(
-    call: @escaping @Sendable () -> [MeetingRun], mine: @escaping @Sendable () -> [MeetingRun]
-  ) {
-    drain = call
-    drainMine = mine
-  }
+  func listenerReady(mine: @escaping @Sendable () -> [MeetingRun]) { drainMine = mine }
 
   private func restoreStored() {
     lifecycle = SubtitleLifecycle(
@@ -222,19 +238,16 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private func perform(_ effect: SubtitleLifecycle.Effect) {
     switch effect {
-    case .openPanel:
+    case .start:
       lines = []
       _ = readLanguages()
       watchLine()
       environment.showPanel(self)
-    case .emptyPanel:
-      lines = []
+      start()
+    case .stop:
+      stop()
     case .closePanel:
       environment.hidePanel()
-    case .startRunning:
-      start()
-    case .stopRunning:
-      stop()
     case .storeSwitch(let on):
       store([Keys.enabled: on])
     }
@@ -283,6 +296,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     pending = false
     status = nil
     footer = false
+    trouble = nil
     fetch = SubtitleModelFetch()
     failures = SubtitleFailures()
     announcements = SubtitleAnnouncements()
@@ -290,16 +304,23 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     let generation = generation
     run = Task {
       await previous?.value
-      guard await modelArrived() else { return }
-      let languages = await readLanguages().value
       guard !Task.isCancelled else { return }
-      let subtitler = LiveSubtitler(
-        dependencies(languages, generation), choice: choice, showsMine: showsMine)
-      self.subtitler = subtitler
-      await subtitler.run()
-      self.subtitler = nil
-      await environment.discardAll()
+      let capture = SubtitleCapture(captureDependencies(generation))
+      async let _: Void = capture.run()
+      await subtitle(from: capture, generation)
     }
+  }
+
+  private func subtitle(from capture: SubtitleCapture, _ generation: Int) async {
+    guard await modelArrived() else { return }
+    let languages = await readLanguages().value
+    guard !Task.isCancelled else { return }
+    let subtitler = LiveSubtitler(
+      dependencies(capture, languages, generation), choice: choice, showsMine: hearsMine)
+    self.subtitler = subtitler
+    await subtitler.run()
+    self.subtitler = nil
+    await environment.discardAll()
   }
 
   private func stop() {
@@ -354,12 +375,30 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     if next != fetch { fetch = next }
   }
 
-  private func dependencies(_ languages: [SubtitleLanguage], _ generation: Int)
-    -> LiveSubtitler.Dependencies
-  {
+  private func captureDependencies(_ generation: Int) -> SubtitleCapture.Dependencies {
+    let (sharedYield, now, othersPlay) = (sharedYield, environment.now, environment.othersPlay)
+    return SubtitleCapture.Dependencies(
+      makeSource: environment.makeSource,
+      isNeeded: { [weak self] in
+        if await self?.recording == true { return true }
+        return await othersPlay()
+      },
+      dictationActive: { sharedYield.isActive(at: now()) }, now: now, sleep: environment.sleep,
+      publish: { [weak self] in await self?.troubled($0, generation) },
+      failed: { [weak self] in await self?.logFailure(.capture, code: $0) })
+  }
+
+  private func troubled(_ trouble: SubtitleTrouble?, _ generation: Int) {
+    guard running, generation == self.generation else { return }
+    self.trouble = trouble
+  }
+
+  private func dependencies(
+    _ capture: SubtitleCapture, _ languages: [SubtitleLanguage], _ generation: Int
+  ) -> LiveSubtitler.Dependencies {
     let (sharedYield, now, load) = (sharedYield, environment.now, environment.loadRecognizer)
     return LiveSubtitler.Dependencies(
-      drain: drain,
+      drain: { capture.drain() },
       drainMine: drainMine,
       loadRecognizer: { [weak self] in
         let recognizer = try await load()
@@ -398,7 +437,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     } onChange: { [weak self] in
       Task { @MainActor in self?.announceLineChanges() }
     }
-    guard lifecycle.panelOpen else { return }
+    guard lifecycle.running else { return }
     for speech in announcements.speak(line, footer: footerShown) {
       if let spoken = Self.spoken(speech) { environment.announce(String(localized: spoken)) }
     }
@@ -425,15 +464,20 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 extension LiveSubtitles.Environment {
   static func live(
     services: SubtitleServices, store: ModelStore,
+    dictationMayFetch: @escaping @MainActor () -> Bool = { false },
+    dictationWarmUp: @escaping @MainActor () async -> Void = {},
     panel: @escaping @MainActor () -> SubtitlesPanel?,
     log: @escaping @MainActor () -> DiagnosticLog?
   ) -> Self {
     let model = store.url(for: .parakeetUltra)
     var environment = Self(
       defaults: .standard, isSecondCopy: VoculaAppDelegate.isSecondCopy,
-      loadRecognizer: { try await ParakeetMeetingRecognizer.load(modelDirectory: model) },
+      loadRecognizer: {
+        await dictationWarmUp()
+        return try await ParakeetMeetingRecognizer.load(modelDirectory: model)
+      },
       modelReady: { store.isReady([.parakeetUltra]) },
-      claimedElsewhere: { ModelClaims.shared.isClaimed(.parakeetUltra) },
+      claimedElsewhere: { dictationMayFetch() || ModelClaims.shared.isClaimed(.parakeetUltra) },
       fetch: { await services.fetcher().downloadAutomatically() },
       translate: { try await services.translating().translate($0, from: $1, to: $2) },
       discard: { await services.translator?.discard(from: $0, to: $1) },
@@ -442,6 +486,10 @@ extension LiveSubtitles.Environment {
       detect: { SubtitleDetector.detect($0) },
       preferredLanguages: { VoculaAppDelegate.systemLanguages },
       sleep: { try await Task.sleep(for: $0) }, now: { Meetings.hostNanos() },
+      makeSource: { SystemAudioTap(queue: SystemAudioTap.subtitlesQueue) },
+      othersPlay: {
+        await Task.detached(priority: .utility) { CallWatch.othersPlay() }.value
+      },
       showPanel: { panel()?.show($0) }, hidePanel: { panel()?.hide() }, log: log,
       cancelFetch: { services.downloader?.cancel() },
       discardAll: { await services.translator?.discardAll() },
