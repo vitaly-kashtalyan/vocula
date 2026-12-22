@@ -15,7 +15,13 @@ import Testing
 
   @Test func aVoiceThatHoldsSeventyPercentOfTheTalkNamesTheLine() {
     #expect(names([turn("0", 0, 7.1), turn("1", 7.1, 10)], in: 0...10) == [.numbered(1)])
+    #expect(names([turn("0", 0, 7), turn("1", 7, 10)], in: 0...10) == [.numbered(1)])
     #expect(names([turn("0", 0, 6.9), turn("1", 6.9, 10)], in: 0...10).isEmpty)
+  }
+
+  @Test func whenTwoTalkAtOnceBothCount() {
+    #expect(names([turn("0", 0, 10), turn("1", 2, 7)], in: 0...10).isEmpty)
+    #expect(names([turn("0", 0, 10), turn("1", 2, 6)], in: 0...10) == [.numbered(1)])
   }
 
   @Test func onlyTheTalkInsideTheLineCounts() {
@@ -38,7 +44,7 @@ import Testing
     #expect(speakers.hear(LiveTurns(turns: [turn("0", 1, 2.5)], heard: 2.5)).isEmpty)
     #expect(
       speakers.hear(LiveTurns(turns: [turn("0", 2.5, 4)], heard: 5))
-        == [SubtitleSpeakers.Named(line: 7, speaker: .numbered(1))])
+        == [SubtitleName(line: 7, speaker: .numbered(1))])
     #expect(speakers.hear(LiveTurns(turns: [turn("0", 5, 6)], heard: 7.5)).isEmpty)
   }
 
@@ -46,7 +52,7 @@ import Testing
     var speakers = SubtitleSpeakers(origin: 0)
     _ = speakers.hear(LiveTurns(turns: [turn("0", 1, 4)], heard: 5))
     #expect(
-      speakers.expect(3, in: 1...4) == [SubtitleSpeakers.Named(line: 3, speaker: .numbered(1))])
+      speakers.expect(3, in: 1...4) == [SubtitleName(line: 3, speaker: .numbered(1))])
   }
 
   @Test func aLineLeftWithoutANameIsNotNamedLater() {

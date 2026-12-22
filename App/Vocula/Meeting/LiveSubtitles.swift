@@ -429,7 +429,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       discard: environment.discard, status: environment.status, detect: environment.detect,
       dictationActive: { sharedYield.isActive(at: now()) },
       dictationStarts: { sharedYield.starts }, languages: languages,
-      sleep: environment.sleep,
+      sleep: environment.sleep, clock: { .now },
       publish: { [weak self] in await self?.receive($0, from: generation) },
       log: { [weak self] in await self?.currentLog() })
   }
@@ -477,6 +477,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     case .pending(let pending): self.pending = pending
     case .status(let status): self.status = status
     case .needsTranslationLanguage(let shown): footer = shown
+    case .named, .namesForgotten, .namesFailed: break
     }
   }
 }

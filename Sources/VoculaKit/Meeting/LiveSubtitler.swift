@@ -8,14 +8,21 @@ public struct SubtitleLine: Equatable, Sendable, Identifiable {
   public let id: Int
   public let text: String
   public let marker: SubtitleMarker?
-  public let mine: Bool
+  public internal(set) var speaker: MeetingSpeaker?
 
-  public init(id: Int, text: String, marker: SubtitleMarker?, mine: Bool = false) {
+  public var mine: Bool { speaker == .me }
+
+  public init(id: Int, text: String, marker: SubtitleMarker?, speaker: MeetingSpeaker? = nil) {
     self.id = id
     self.text = text
     self.marker = marker
-    self.mine = mine
+    self.speaker = speaker
   }
+}
+
+public struct SubtitleName: Equatable, Sendable {
+  public let line: Int
+  public let speaker: MeetingSpeaker
 }
 
 public enum SubtitleUpdate: Equatable, Sendable {
@@ -23,6 +30,9 @@ public enum SubtitleUpdate: Equatable, Sendable {
   case pending(Bool)
   case status(SubtitleStatus?)
   case needsTranslationLanguage(Bool)
+  case named([SubtitleName])
+  case namesForgotten
+  case namesFailed(code: Int)
 }
 
 public actor LiveSubtitler {
@@ -39,6 +49,7 @@ public actor LiveSubtitler {
     public var dictationStarts: @Sendable () async -> Int
     public var languages: [SubtitleLanguage]
     public var sleep: @Sendable (Duration) async throws -> Void
+    public var clock: @Sendable () -> ContinuousClock.Instant
     public var publish: @Sendable (SubtitleUpdate) async -> Void
     public var log: @Sendable () async -> DiagnosticLog?
 
@@ -56,6 +67,7 @@ public actor LiveSubtitler {
       dictationStarts: @escaping @Sendable () async -> Int,
       languages: [SubtitleLanguage],
       sleep: @escaping @Sendable (Duration) async throws -> Void,
+      clock: @escaping @Sendable () -> ContinuousClock.Instant,
       publish: @escaping @Sendable (SubtitleUpdate) async -> Void,
       log: @escaping @Sendable () async -> DiagnosticLog?
     ) {
@@ -70,6 +82,7 @@ public actor LiveSubtitler {
       self.dictationStarts = dictationStarts
       self.languages = languages
       self.sleep = sleep
+      self.clock = clock
       self.publish = publish
       self.log = log
     }
@@ -112,6 +125,9 @@ public actor LiveSubtitler {
   private var pending = false
   private var nextLine = 0
   private var lastStatus: [SubtitlePair: SubtitleAvailability] = [:]
+  private var voices: SubtitleVoices?
+  private var news: [SubtitleUpdate] = []
+  private(set) var feeding: Task<Void, Never>?
 
   public init(_ dependencies: Dependencies, choice: SubtitleChoice, showsMine: Bool) {
     deps = dependencies
@@ -126,6 +142,13 @@ public actor LiveSubtitler {
   public func showMine(_ on: Bool) {
     if on, !showsMine { mineHeld = true }
     showsMine = on
+  }
+
+  public func nameSpeakers(with diarizer: (any LiveDiarizing)?) async {
+    voices = nil
+    news = []
+    await feeding?.value
+    voices = diarizer.map { SubtitleVoices($0, from: streams.call.audio.end) }
   }
 
   public func run() async {
@@ -145,11 +168,13 @@ public actor LiveSubtitler {
       do { try await deps.sleep(Self.cadence) } catch { return }
       if !(await deps.dictationActive()) { await listenToOthers(recognizer) }
       await listenToMine(recognizer)
+      while !news.isEmpty { await deps.publish(news.removeFirst()) }
     }
   }
 
   private func listenToOthers(_ recognizer: any MeetingRecognizing) async {
     let call = deps.drain()
+    feedVoices(call)
     guard call.isEmpty else {
       emptyDrains = 0
       echo.hear(call)
@@ -183,6 +208,37 @@ public actor LiveSubtitler {
     guard !cleaned.isEmpty else { return }
     streams.mine.audio.append(cleaned)
     await advance(recognizer, mine: true)
+  }
+
+  private func feedVoices(_ call: [MeetingRun]) {
+    if voices?.hear(call, from: streams.call.audio.end, at: deps.clock()) == true { news = [] }
+    if voices?.isTooFarBehind == true { stopNaming(code: 0) }
+    guard feeding == nil, voices?.isWaiting == true else { return }
+    feeding = Task { await hearVoices() }
+  }
+
+  private func hearVoices() async {
+    defer { feeding = nil }
+    while voices?.isWaiting == true, !(await deps.dictationActive()),
+      let diarizer = voices?.diarizer, let piece = voices?.next()
+    {
+      do {
+        if piece.startsOver { await diarizer.startOver() }
+        let turns = try await diarizer.hear(piece.samples)
+        tell(voices?.hear(turns, in: piece.round))
+      } catch {
+        if voices?.round == piece.round { stopNaming(code: SubtitleFailures.code(of: error)) }
+      }
+    }
+  }
+
+  private func stopNaming(code: Int) {
+    voices = nil
+    news.append(.namesFailed(code: code))
+  }
+
+  private func tell(_ names: [SubtitleName]?) {
+    if let names, !names.isEmpty { news.append(.named(names)) }
   }
 
   private func advance(_ recognizer: any MeetingRecognizing, mine: Bool) async {
@@ -222,17 +278,22 @@ public actor LiveSubtitler {
       words: words, duration: audio.duration, quietTail: SubtitleAudio.quietTail(samples),
       ended: ended)
     streams[mine: mine].audio.drop(seconds: cut.dropSeconds)
-    if let text = cut.committed { await commit(text, mine: mine) }
+    if let text = cut.committed {
+      let span = cut.span.map { audio.start + $0.lowerBound...audio.start + $0.upperBound }
+      await commit(text, span: span, mine: mine)
+    }
     await setPending(cut.pending, mine: mine)
   }
 
-  private func commit(_ text: String, mine: Bool) async {
+  private func commit(_ text: String, span: ClosedRange<Double>?, mine: Bool) async {
     guard await yielded() else { return }
     let choice = mine ? SubtitleChoice(source: .detect, target: choice.target) : choice
     guard let (shown, marker) = await rendered(text, choice: choice, mine: mine) else { return }
-    let line = SubtitleLine(id: nextLine, text: shown, marker: marker, mine: mine)
+    let line = SubtitleLine(id: nextLine, text: shown, marker: marker, speaker: mine ? .me : nil)
     nextLine += 1
+    if !mine, voices?.forgetsNames() == true { await deps.publish(.namesForgotten) }
     await deps.publish(.line(line))
+    if !mine, let span { tell(voices?.expect(line.id, in: span)) }
   }
 
   private func rendered(_ text: String, choice: SubtitleChoice, mine: Bool) async

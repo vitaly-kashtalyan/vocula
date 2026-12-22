@@ -141,6 +141,7 @@ struct SubtitleContentionTests {
         dictationStarts: { rig.dictationStarts },
         languages: [SubtitleLanguages.english],
         sleep: { try await Task.sleep(for: $0) },
+        clock: { .now },
         publish: { _ in },
         log: { nil }),
       choice: SubtitleChoice(source: .language(SubtitleLanguages.english), target: nil),

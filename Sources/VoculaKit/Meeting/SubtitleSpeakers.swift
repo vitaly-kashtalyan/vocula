@@ -1,9 +1,4 @@
 struct SubtitleSpeakers: Sendable {
-  struct Named: Equatable, Sendable {
-    let line: Int
-    let speaker: MeetingSpeaker
-  }
-
   private static let share = 0.7
   private static let memory = 60.0
 
@@ -17,12 +12,12 @@ struct SubtitleSpeakers: Sendable {
     self.origin = origin
   }
 
-  mutating func expect(_ line: Int, in span: ClosedRange<Double>) -> [Named] {
+  mutating func expect(_ line: Int, in span: ClosedRange<Double>) -> [SubtitleName] {
     waiting.append((line, (span.lowerBound - origin)...(span.upperBound - origin)))
     return settle()
   }
 
-  mutating func hear(_ more: LiveTurns) -> [Named] {
+  mutating func hear(_ more: LiveTurns) -> [SubtitleName] {
     turns += more.turns
     heard = more.heard
     let named = settle()
@@ -31,11 +26,11 @@ struct SubtitleSpeakers: Sendable {
     return named
   }
 
-  private mutating func settle() -> [Named] {
+  private mutating func settle() -> [SubtitleName] {
     let ready = waiting.filter { $0.span.upperBound <= heard }
     waiting.removeAll { $0.span.upperBound <= heard }
     return ready.compactMap { line, span in
-      voice(in: span).map { Named(line: line, speaker: .numbered(number(of: $0))) }
+      voice(in: span).map { SubtitleName(line: line, speaker: .numbered(number(of: $0))) }
     }
   }
 
