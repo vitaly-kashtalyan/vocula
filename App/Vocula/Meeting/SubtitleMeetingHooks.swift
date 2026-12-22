@@ -4,11 +4,13 @@ import VoculaKit
 
 @MainActor
 protocol SubtitleMeetingHooks: AnyObject {
-  func recordingEdge(_ event: SubtitleLifecycle.Event)
-  func warningsChanged(_ warnings: [MeetingWarning])
+  func recordingChanged(_ recording: Bool)
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>)
-  func listenerReady(
-    call: @escaping @Sendable () -> [MeetingRun], mine: @escaping @Sendable () -> [MeetingRun])
+  func listenerReady(mine: @escaping @Sendable () -> [MeetingRun])
+}
+
+protocol SubtitleListenerSource: AnyObject, Sendable {
+  func drainListener() -> TrackDrain
 }
 
 final class SubtitleListenerBox: Sendable {

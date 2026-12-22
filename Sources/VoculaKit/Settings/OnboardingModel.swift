@@ -139,7 +139,7 @@ public enum OnboardingModel {
       return String(
         localized: "onboarding.microphone.explanation.granted",
         defaultValue:
-          "Switched on only while you dictate or record a meeting. The rest of the time the app hears nothing at all.",
+          "Switched on only while you dictate or record a meeting. The rest of the time it stays off.",
         bundle: .module,
         comment:
           "A PRIVACY statement: the microphone is open only during a dictation or a meeting recording the user started. Must keep saying so."

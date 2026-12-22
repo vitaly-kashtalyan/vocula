@@ -24,6 +24,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
     didSet { Task { presentOnboardingIfNeeded() } }
   }
   private var launchDidFinish = false
+  private var modelFetches = 0
   private var didDecideOnboarding = false
   private var relaunchedByUpdate = false
 
@@ -114,6 +115,7 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
       openSettingsIfTheMenuBarIconIsHidden()
       startUpdaterIfAllowed()
       coordinator.callWatch.start()
+      coordinator.subtitles.launched()
     }
   }
 
@@ -144,12 +146,20 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
     subtitles.install(
       .live(
         services: services, store: store,
+        dictationMayFetch: { [weak self] in self?.dictationFetchesParakeet == true },
+        dictationWarmUp: { [weak self] in await self?.coordinator.engineWarmUp?.value },
         panel: { [weak self] in self?.subtitlesPanel },
         log: { [weak self] in self?.coordinator.diagnosticLog }))
   }
 
+  private var dictationFetchesParakeet: Bool {
+    modelFetches > 0 && AppSettings().transcriptionModel == .parakeetUltra
+  }
+
   private func fetchMissingModels() {
+    modelFetches += 1
     Task {
+      defer { modelFetches -= 1 }
       guard await downloader.downloadAutomatically() else { return }
       await coordinator.modelsDidBecomeReady()
     }
@@ -207,8 +217,10 @@ final class VoculaAppDelegate: NSObject, NSApplicationDelegate {
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard !Self.isHostingTests else { return .terminateNow }
     Task { @MainActor in
+      async let subtitlesStopped: Void = self.coordinator.subtitles.stopForTermination()
       await self.coordinator.meetings.stopForTermination()
       await self.coordinator.finishInFlightWork()
+      await subtitlesStopped
       sender.reply(toApplicationShouldTerminate: true)
     }
     return .terminateLater

@@ -77,6 +77,7 @@ public actor LiveSubtitler {
 
   private static let cadence: Duration = .milliseconds(300)
   private static let translationBound: Duration = .seconds(3)
+  private static let endedAfter = 3
 
   private struct Stream {
     var audio: SubtitleAudio
@@ -103,6 +104,7 @@ public actor LiveSubtitler {
   private var showsMine: Bool
   private var streams = Streams()
   private var echo = SubtitleEcho()
+  private var emptyDrains = 0
   private var mineHeld = false
   private var startsSeen = 0
   private var failures = SubtitleFailures()
@@ -141,14 +143,25 @@ public actor LiveSubtitler {
     startsSeen = await deps.dictationStarts()
     while !Task.isCancelled {
       do { try await deps.sleep(Self.cadence) } catch { return }
-      if !(await deps.dictationActive()) {
-        let call = deps.drain()
-        echo.hear(call)
-        streams.call.audio.append(call)
-        await advance(recognizer, mine: false)
-      }
+      if !(await deps.dictationActive()) { await listenToOthers(recognizer) }
       await listenToMine(recognizer)
     }
+  }
+
+  private func listenToOthers(_ recognizer: any MeetingRecognizing) async {
+    let call = deps.drain()
+    guard call.isEmpty else {
+      emptyDrains = 0
+      echo.hear(call)
+      streams.call.audio.append(call)
+      await advance(recognizer, mine: false)
+      return
+    }
+    emptyDrains += 1
+    guard emptyDrains == Self.endedAfter else { return }
+    if streams.call.audio.canRecognise { await pass(recognizer, mine: false, ended: true) }
+    streams.call.audio.empty()
+    await setPending(false, mine: false)
   }
 
   private func listenToMine(_ recognizer: any MeetingRecognizing) async {
@@ -166,7 +179,9 @@ public actor LiveSubtitler {
       if !showsMine, streams.mine.needsLanguage { await needsLanguage(false, mine: true) }
       return
     }
-    streams.mine.audio.append(echo.clean(runs))
+    let cleaned = echo.clean(runs)
+    guard !cleaned.isEmpty else { return }
+    streams.mine.audio.append(cleaned)
     await advance(recognizer, mine: true)
   }
 
@@ -186,7 +201,9 @@ public actor LiveSubtitler {
     return !Task.isCancelled
   }
 
-  private func pass(_ recognizer: any MeetingRecognizing, mine: Bool) async {
+  private func pass(
+    _ recognizer: any MeetingRecognizing, mine: Bool, ended: Bool = false
+  ) async {
     let audio = streams[mine: mine].audio
     let samples = mine ? audio.samples : audio.boosted()
     let words: [TimedText]
@@ -202,7 +219,8 @@ public actor LiveSubtitler {
     failures.passSucceeded()
     await show(nil)
     let cut = SubtitleCut(
-      words: words, duration: audio.duration, quietTail: SubtitleAudio.quietTail(samples))
+      words: words, duration: audio.duration, quietTail: SubtitleAudio.quietTail(samples),
+      ended: ended)
     streams[mine: mine].audio.drop(seconds: cut.dropSeconds)
     if let text = cut.committed { await commit(text, mine: mine) }
     await setPending(cut.pending, mine: mine)

@@ -11,8 +11,8 @@ extension SubtitleCut {
   private static let forcedSeconds = 12.0
   private static let keptSeconds = 2.0
 
-  init(words: [TimedText], duration: Double, quietTail: Bool) {
-    if let last = words.last, quietTail, last.endsSentence {
+  init(words: [TimedText], duration: Double, quietTail: Bool, ended: Bool = false) {
+    if let last = words.last, ended || (quietTail && last.endsSentence) {
       self.init(committing: words.count, of: words, drop: duration)
     } else if let i = words.lastIndex(where: {
       $0.endsSentence && duration - $0.end >= Self.settledSeconds

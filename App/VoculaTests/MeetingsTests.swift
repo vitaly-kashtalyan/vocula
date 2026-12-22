@@ -1362,30 +1362,19 @@ struct MeetingsTests {
 
 @MainActor
 private final class SpyHooks: SubtitleMeetingHooks {
-  var events: [SubtitleLifecycle.Event] = []
-  var warnings: [[MeetingWarning]] = []
+  var recordings: [Bool] = []
   var handed: [StreamFanout<DictationSignal>] = []
-  var onEvent: (SubtitleLifecycle.Event) -> Void = { _ in }
-  private var drain: (@Sendable () -> [MeetingRun])?
+  var onRecording: (Bool) -> Void = { _ in }
   private var drainMine: (@Sendable () -> [MeetingRun])?
 
-  func recordingEdge(_ event: SubtitleLifecycle.Event) {
-    events.append(event)
-    onEvent(event)
+  func recordingChanged(_ recording: Bool) {
+    recordings.append(recording)
+    onRecording(recording)
   }
-
-  func warningsChanged(_ warnings: [MeetingWarning]) { self.warnings.append(warnings) }
 
   func pipelineStarted(_ signals: StreamFanout<DictationSignal>) { handed.append(signals) }
 
-  func listenerReady(
-    call: @escaping @Sendable () -> [MeetingRun], mine: @escaping @Sendable () -> [MeetingRun]
-  ) {
-    drain = call
-    drainMine = mine
-  }
-
-  func drained() -> [MeetingRun]? { drain?() }
+  func listenerReady(mine: @escaping @Sendable () -> [MeetingRun]) { drainMine = mine }
 
   func drainedMine() -> [MeetingRun]? { drainMine?() }
 }
@@ -1406,7 +1395,7 @@ struct MeetingSubtitleHookTests {
     let hooks = SpyHooks()
     let rig = Rig(hooks: hooks)
     try await rig.record()
-    #expect(hooks.events == [.recordingStarted])
+    #expect(hooks.recordings == [true])
     await finishes(rig.meetings.toggle())
   }
 
@@ -1415,9 +1404,9 @@ struct MeetingSubtitleHookTests {
     let rig = Rig(hooks: hooks)
     try await rig.record()
     let stop = rig.meetings.toggle()
-    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    #expect(hooks.recordings == [true, false])
     await finishes(stop)
-    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    #expect(hooks.recordings == [true, false])
   }
 
   @Test func theRecordersFinalPublishForwardsRecordingEnded() async throws {
@@ -1425,9 +1414,9 @@ struct MeetingSubtitleHookTests {
     let rig = Rig(hooks: hooks)
     try await rig.record()
     rig.meetings.apply(MeetingStatus(notice: .autoStopped), of: 1)
-    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    #expect(hooks.recordings == [true, false])
     await finishes(rig.meetings.toggle())
-    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    #expect(hooks.recordings == [true, false])
   }
 
   @Test func sleepForwardsRecordingEnded() async throws {
@@ -1435,7 +1424,7 @@ struct MeetingSubtitleHookTests {
     let rig = Rig(hooks: hooks)
     try await rig.record()
     await rig.power.sleep()
-    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    #expect(hooks.recordings == [true, false])
     await finishes(rig.meetings.stopping)
   }
 
@@ -1444,7 +1433,7 @@ struct MeetingSubtitleHookTests {
     let rig = Rig(hooks: hooks)
     try await rig.record()
     await rig.meetings.stopForTermination()
-    #expect(hooks.events == [.recordingStarted, .recordingEnded])
+    #expect(hooks.recordings == [true, false])
   }
 
   @Test func aRefusedStartForwardsNothing() async {
@@ -1452,22 +1441,8 @@ struct MeetingSubtitleHookTests {
     let rig = Rig(key: KeySource(failure: .failed(step: "key", code: -25308)), hooks: hooks)
     await finishes(rig.meetings.toggle())
     await finishes(rig.meetings.stopping)
-    #expect(hooks.events.isEmpty)
-    #expect(hooks.warnings.isEmpty)
-    #expect(hooks.drained() == [])
-  }
-
-  @Test func warningsAreForwarded() async throws {
-    let hooks = SpyHooks()
-    let rig = Rig(hooks: hooks)
-    try await rig.record()
-    rig.meetings.apply(
-      MeetingStatus(
-        isRecording: true, startedAt: rig.meetings.status.startedAt, warnings: [.noSystemAudio]),
-      of: 1)
-    #expect(hooks.warnings == [[.noSystemAudio]])
-    await finishes(rig.meetings.toggle())
-    #expect(hooks.warnings == [[.noSystemAudio], []])
+    #expect(hooks.recordings.isEmpty)
+    #expect(hooks.drainedMine() == [])
   }
 
   @Test func pipelineStartedHandsOverTheSignals() {
@@ -1477,16 +1452,6 @@ struct MeetingSubtitleHookTests {
     #expect(hooks.handed.count == 1)
     #expect(hooks.handed.first === rig.fanout)
     #expect(rig.fanout.subscriberCount == 0)
-  }
-
-  @Test func theListenerIsReadFromTheRecordersTap() async throws {
-    let hooks = SpyHooks()
-    let rig = Rig(hooks: hooks)
-    try await rig.record()
-    #expect(hooks.drained() == StubTrack.heard)
-    #expect(rig.system.listenerDrains == 1)
-    #expect(rig.mic.listenerDrains == 0)
-    await finishes(rig.meetings.toggle())
   }
 
   @Test func myListenerIsReadFromTheMicrophone() async throws {
@@ -1516,10 +1481,10 @@ struct MeetingSubtitleHookTests {
     let hooks = SpyHooks()
     let rig = Rig(key: KeySource(gated: true), hooks: hooks)
     _ = rig.meetings
-    #expect(hooks.drained() == [])
+    #expect(hooks.drainedMine() == [])
     let start = rig.meetings.toggle()
     await rig.key.called.wait()
-    #expect(hooks.drained() == [])
+    #expect(hooks.drainedMine() == [])
     rig.key.open()
     await finishes(start)
     await finishes(rig.meetings.toggle())
@@ -1528,13 +1493,13 @@ struct MeetingSubtitleHookTests {
   @Test func aStopBetweenThePublishAndTheTapLeavesTheBoxEmpty() async {
     let hooks = SpyHooks()
     let rig = Rig(hooks: hooks)
-    hooks.onEvent = { [weak rig] in
-      if $0 == .recordingStarted { rig?.meetings.toggle() }
+    hooks.onRecording = { [weak rig] recording in
+      if recording { rig?.meetings.toggle() }
     }
     await finishes(rig.meetings.toggle())
     await finishes(rig.meetings.stopping)
-    #expect(hooks.drained() == [])
-    #expect(rig.system.listenerDrains == 0)
+    #expect(hooks.drainedMine() == [])
+    #expect(rig.mic.listenerDrains == 0)
   }
 
   @Test func theTapIsReleasedAfterTheMeeting() async throws {
@@ -1544,7 +1509,7 @@ struct MeetingSubtitleHookTests {
     try await rig.record()
     #expect(rig.lastSystem != nil)
     await finishes(rig.meetings.toggle())
-    #expect(hooks.drained() == [])
+    #expect(hooks.drainedMine() == [])
     #expect(rig.lastSystem == nil)
   }
 }

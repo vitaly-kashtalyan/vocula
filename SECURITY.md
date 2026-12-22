@@ -18,11 +18,12 @@ can read. Please do not open a public issue for anything in the list below.
 - Getting text inserted somewhere that should have been refused — a password
   field, or anything reached while secure input is up.
 - Anything that makes the app record audio outside a dictation or a meeting you
-  started, keep recording after *Stop Meeting*, an automatic stop, sleep or
+  started, listen to other apps while neither a meeting records nor *Live
+  Subtitles (Beta)* are on, keep recording after *Stop Meeting*, an automatic stop, sleep or
   quit, or transmit audio or a transcript at all.
 - Subtitle text reaching the disk, the diagnostic log or the network, or *Live
-  Subtitles (Beta)* subtitling your microphone while *Show My Speech* is off, or
-  showing anything you say during a dictation.
+  Subtitles (Beta)* subtitling your microphone while *Show My Speech* is off or
+  no meeting records, or showing anything you say during a dictation.
 - Code execution through a model download, a build script, or a workflow here.
 
 ## Not in scope

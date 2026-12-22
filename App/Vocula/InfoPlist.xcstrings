@@ -8,55 +8,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula nimmt den Ton anderer Apps nur auf, während Sie ein Meeting aufnehmen."
+            "value" : "Vocula hört andere Apps nur, während Sie ein Meeting aufnehmen oder Live-Untertitel eingeschaltet sind."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vocula records other apps' sound only while you record a meeting."
+            "value" : "Vocula hears other apps only while you record a meeting or have Live Subtitles on."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula graba el sonido de otras apps solo mientras grabas una reunión."
+            "value" : "Vocula oye otras apps solo mientras grabas una reunión o tienes activados los subtítulos en directo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula n’enregistre le son des autres apps que pendant que vous enregistrez une réunion."
+            "value" : "Vocula n’écoute les autres apps que pendant que vous enregistrez une réunion ou que les sous-titres en direct sont activés."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula registra l’audio delle altre app solo mentre registri una riunione."
+            "value" : "Vocula ascolta le altre app solo mentre registri una riunione o hai attivi i sottotitoli dal vivo."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula nagrywa dźwięk innych programów tylko wtedy, gdy nagrywasz spotkanie."
+            "value" : "Vocula słucha innych programów tylko wtedy, gdy nagrywasz spotkanie lub masz włączone napisy na żywo."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Vocula grava o som de outros apps somente enquanto você grava uma reunião."
+            "value" : "O Vocula ouve outros apps somente enquanto você grava uma reunião ou está com as legendas ao vivo ativadas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula записывает звук других программ только во время записи встречи."
+            "value" : "Vocula слышит другие программы, только пока вы записываете встречу или включены живые субтитры."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vocula записує звук інших програм лише під час запису зустрічі."
+            "value" : "Vocula чує інші програми, лише поки ви записуєте зустріч або ввімкнено живі субтитри."
           }
         }
       }

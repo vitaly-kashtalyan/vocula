@@ -4,6 +4,22 @@ import VoculaKit
 @Suite struct CallOfferTests {
   private let call = [AudioClient(pid: 7, input: true, output: true)]
 
+  @Test func onlyAnotherProcessWithOutputCountsAsOthersPlaying() {
+    let pids: [UInt32: Int32] = [1: 10, 2: 20]
+    func othersPlay(_ processes: [UInt32]?, playing: Set<UInt32>) -> Bool {
+      AudioClient.othersPlay(
+        processes, own: 10, output: { playing.contains($0) }, pid: { pids[$0] })
+    }
+    #expect(!othersPlay([1, 2], playing: []))
+    #expect(!othersPlay([1, 2], playing: [1]))
+    #expect(othersPlay([1, 2], playing: [1, 2]))
+    #expect(!othersPlay([], playing: []))
+  }
+
+  @Test func aProcessListThatCannotBeReadIsNotSilence() {
+    #expect(AudioClient.othersPlay(nil, own: 10, output: { _ in false }, pid: { _ in 10 }))
+  }
+
   @Test func aCallIsOfferedOnceAfterTenSeconds() {
     var offer = CallOffer()
     #expect(offer.observe(call, at: 0, recording: false) == nil)

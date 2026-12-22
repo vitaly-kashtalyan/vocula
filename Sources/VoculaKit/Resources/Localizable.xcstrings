@@ -3548,55 +3548,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Nur eingeschaltet, während Sie diktieren oder ein Meeting aufnehmen. Die übrige Zeit hört die App überhaupt nichts."
+            "value" : "Nur eingeschaltet, während Sie diktieren oder ein Meeting aufnehmen. Die übrige Zeit bleibt es ausgeschaltet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Switched on only while you dictate or record a meeting. The rest of the time the app hears nothing at all."
+            "value" : "Switched on only while you dictate or record a meeting. The rest of the time it stays off."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Se activa solo mientras dictas o grabas una reunión. El resto del tiempo la app no oye nada."
+            "value" : "Se activa solo mientras dictas o grabas una reunión. El resto del tiempo permanece apagado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Activé uniquement pendant que vous dictez ou enregistrez une réunion. Le reste du temps, l’app n’entend rien du tout."
+            "value" : "Activé uniquement pendant que vous dictez ou enregistrez une réunion. Le reste du temps, il est désactivé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Attivo solo mentre detti o registri una riunione. Il resto del tempo l’app non sente nulla."
+            "value" : "Attivo solo mentre detti o registri una riunione. Per il resto del tempo è spento."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Włączony tylko wtedy, gdy dyktujesz lub nagrywasz spotkanie. Przez resztę czasu program nie słyszy nic."
+            "value" : "Włączony tylko wtedy, gdy dyktujesz lub nagrywasz spotkanie. Przez resztę czasu pozostaje wyłączony."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ligado somente enquanto você dita ou grava uma reunião. No resto do tempo o app não ouve absolutamente nada."
+            "value" : "Ligado somente enquanto você dita ou grava uma reunião. No resto do tempo ele fica desligado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Включается только на время диктовки или записи встречи. В остальное время программа не слышит ничего."
+            "value" : "Включается только на время диктовки или записи встречи. В остальное время он выключен."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Вмикається лише поки ви диктуєте або записуєте зустріч. Решту часу програма не чує нічого."
+            "value" : "Вмикається лише поки ви диктуєте або записуєте зустріч. Решту часу він вимкнений."
           }
         }
       }

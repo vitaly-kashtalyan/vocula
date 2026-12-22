@@ -41,7 +41,7 @@ These are read off a real Mac in the target language, never invented.
 | `System Settings → Screen Time → Content & Privacy` | `OnboardingModel.screenTimePath` |
 | `System Settings → Sound → Input` | `refusal.silentInput.volumeDown` |
 | `System Settings → General → Language & Region → Translation Languages` | `subtitles.status.needsLanguage` |
-| `System Audio Recording` | `meeting.status.noSystemAudioYet`, and the pane the system-audio prompt sends the user to |
+| `System Audio Recording` | `meeting.status.noSystemAudioYet`, `subtitles.status.nothingHeardYet`, and the pane the system-audio prompt sends the user to |
 | `login keychain` | `meeting.status.cannotStart` — Keychain Access's name for the keychain Vocula's meeting key lives in |
 | `Press 🌐 key to → Do Nothing` | The globe row's title, verbatim from the Keyboard pane |
 | `Finder` | Reveal in Finder, the diagnostics menu item, and the translocated placement footer |

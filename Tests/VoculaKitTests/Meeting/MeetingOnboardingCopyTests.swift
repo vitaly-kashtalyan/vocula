@@ -6,7 +6,7 @@ import Testing
   @Test func theMicrophoneLinesNameMeetings() {
     #expect(
       OnboardingModel.text(forKey: "onboarding.microphone.explanation.granted")
-        == "Switched on only while you dictate or record a meeting. The rest of the time the app hears nothing at all."
+        == "Switched on only while you dictate or record a meeting. The rest of the time it stays off."
     )
     #expect(
       OnboardingModel.text(forKey: "onboarding.microphone.explanation.willAsk")

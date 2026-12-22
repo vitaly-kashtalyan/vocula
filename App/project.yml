@@ -98,7 +98,7 @@ targets:
         CFBundleVersion: "1"
         LSUIElement: true
         NSAudioCaptureUsageDescription: >-
-          Vocula records other apps' sound only while you record a meeting.
+          Vocula hears other apps only while you record a meeting or have Live Subtitles on.
         NSMicrophoneUsageDescription: >-
           Vocula records audio only while you dictate or record a meeting.
         SUFeedURL: https://github.com/vitaly-kashtalyan/vocula/releases/latest/download/appcast.xml

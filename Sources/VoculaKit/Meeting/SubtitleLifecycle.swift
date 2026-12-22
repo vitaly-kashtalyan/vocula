@@ -2,73 +2,54 @@ import Foundation
 
 public struct SubtitleLifecycle: Equatable, Sendable {
   public enum Event: Equatable, Sendable {
+    case launched
     case switchSet(Bool)
-    case recordingStarted, recordingEnded, panelClosed
+    case panelClosed
+    case terminating
   }
 
   public enum Effect: Equatable, Sendable {
-    case openPanel, emptyPanel, closePanel, startRunning, stopRunning
+    case start, stop, closePanel
     case storeSwitch(Bool)
   }
 
   public private(set) var switchOn: Bool
-  public private(set) var recording = false
-  public private(set) var panelOpen = false
+  public private(set) var running = false
+  private var terminated = false
 
   public init(switchOn: Bool) {
     self.switchOn = switchOn
   }
 
-  init(switchOn: Bool, recording: Bool, panelOpen: Bool) {
-    self.switchOn = switchOn
-    self.recording = recording
-    self.panelOpen = panelOpen
-  }
-
   public mutating func handle(_ event: Event) -> [Effect] {
+    guard !terminated else { return [] }
     switch event {
+    case .launched:
+      return switchOn ? start() : []
     case .switchSet(let on):
       guard on != switchOn else { return [] }
       switchOn = on
-      guard on else { return [.storeSwitch(false)] + stop() + close() }
-      return [.storeSwitch(true)] + (recording ? start() : [])
-    case .recordingStarted:
-      guard !recording else { return [] }
-      recording = true
-      return switchOn ? start() : close()
-    case .recordingEnded:
-      guard recording else { return [] }
-      recording = false
-      return switchOn ? [.stopRunning] : []
+      return [.storeSwitch(on)] + (on ? start() : stop() + [.closePanel])
     case .panelClosed:
-      guard panelOpen else { return [] }
-      panelOpen = false
-      guard recording, switchOn else { return [] }
+      guard running else { return [] }
       switchOn = false
-      return [.storeSwitch(false), .stopRunning]
+      return [.storeSwitch(false)] + stop()
+    case .terminating:
+      terminated = true
+      return stop()
     }
   }
 
   private mutating func start() -> [Effect] {
-    defer { panelOpen = true }
-    return [panelOpen ? .emptyPanel : .openPanel, .startRunning]
+    guard !running else { return [] }
+    running = true
+    return [.start]
   }
 
-  private func stop() -> [Effect] {
-    recording ? [.stopRunning] : []
-  }
-
-  private mutating func close() -> [Effect] {
-    defer { panelOpen = false }
-    return panelOpen ? [.closePanel] : []
-  }
-
-  public static func edge(wasRecording: Bool, isRecording: Bool) -> Event? {
-    switch (wasRecording, isRecording) {
-    case (false, true): .recordingStarted
-    case (true, false): .recordingEnded
-    default: nil
-    }
+  private mutating func stop() -> [Effect] {
+    guard running else { return [] }
+    running = false
+    return [.stop]
   }
 }
 
@@ -77,17 +58,13 @@ public enum SubtitleStatus: Equatable, Sendable {
 }
 
 public enum SubtitlePanelLine: Equatable, Sendable {
-  case warning(MeetingWarning)
+  case trouble(SubtitleTrouble)
   case status(SubtitleStatus)
   case downloading(Double)
   case waitingForNetwork, downloadFailed, empty, none
 
-  private static let shownWarnings: [MeetingWarning] = [
-    .waitingForPermission, .noSystemAudio, .noSystemAudioYet,
-  ]
-
   public static func decide(
-    warnings: [MeetingWarning], status: SubtitleStatus?, fetch: SubtitleModelFetch.State,
+    trouble: SubtitleTrouble?, status: SubtitleStatus?, fetch: SubtitleModelFetch.State,
     hasLines: Bool, listening: Bool
   ) -> SubtitlePanelLine {
     switch fetch {
@@ -97,16 +74,20 @@ public enum SubtitlePanelLine: Equatable, Sendable {
     case .idle: break
     }
     if status == .modelFailed { return .status(.modelFailed) }
-    if let warning = shownWarnings.first(where: warnings.contains) { return .warning(warning) }
+    if let trouble { return .trouble(trouble) }
     if status == .cannotRecognise { return .status(.cannotRecognise) }
     return listening && !hasLines ? .empty : .none
   }
 
   var announces: Bool {
     switch self {
-    case .status, .downloading, .waitingForNetwork, .downloadFailed: true
-    case .warning, .empty, .none: false
+    case .trouble, .status, .downloading, .waitingForNetwork, .downloadFailed: true
+    case .empty, .none: false
     }
+  }
+
+  fileprivate var isTrouble: Bool {
+    if case .trouble = self { true } else { false }
   }
 
   fileprivate var kind: SubtitlePanelLine {
@@ -126,9 +107,11 @@ public struct SubtitleAnnouncements: Equatable, Sendable {
 
   public init() {}
 
-  public mutating func speak(_ line: SubtitlePanelLine, footer: Bool) -> [Speech] {
+  public mutating func speak(
+    _ line: SubtitlePanelLine, footer: Bool, recording: Bool = false
+  ) -> [Speech] {
     var speech: [Speech] = []
-    if line.announces, !spokenKinds.contains(line.kind) {
+    if line.announces, !(recording && line.isTrouble), !spokenKinds.contains(line.kind) {
       spokenKinds.append(line.kind)
       speech.append(.line(line))
     }

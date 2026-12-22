@@ -147,12 +147,14 @@ private struct SubtitlesFooter: View {
       .help(Text(MenuCopy.subtitlesTargetLabel))
       .accessibilityIdentifier("subtitles.target")
       .accessibilityLabel(Text(MenuCopy.subtitlesTargetLabel))
-      Toggle(isOn: mine) {
-        Text(MenuCopy.subtitlesMine).lineLimit(1)
+      if subtitles.recording {
+        Toggle(isOn: mine) {
+          Text(MenuCopy.subtitlesMine).lineLimit(1)
+        }
+        .toggleStyle(.checkbox)
+        .help(Text(MenuCopy.subtitlesMine))
+        .accessibilityIdentifier("subtitles.mine")
       }
-      .toggleStyle(.checkbox)
-      .help(Text(MenuCopy.subtitlesMine))
-      .accessibilityIdentifier("subtitles.mine")
       Spacer(minLength: 8)
       Button {
         subtitles.resize(larger: false)

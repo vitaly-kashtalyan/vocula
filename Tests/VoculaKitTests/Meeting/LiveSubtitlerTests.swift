@@ -248,6 +248,38 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
 }
 
 @Suite(.timeLimit(.minutes(1))) struct LiveSubtitlerTests {
+  @Test func aCaptureThatPausesMidSentenceEndsTheLineOnce() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.with {
+      $0.queued.append([sound(1.5)])
+      $0.passes = Array(repeating: .success([said("And then we", ending: 1.4)]), count: 20)
+    }
+    await rig.tick()
+    #expect(rig.lines.isEmpty)
+    for _ in 0..<10 { await rig.tick() }
+    #expect(rig.lines.map(\.text) == ["And then we"])
+    #expect(rig.pendings == [true, false])
+    #expect(rig.with { $0.heard } == [24_000, 24_000])
+    rig.hear(sound(2))
+    await rig.tick()
+    #expect(rig.with { $0.heard.last } == 32_000)
+    await rig.stop(run)
+  }
+
+  @Test func oneEmptyDrainNeitherEndsALineNorRepeatsAPass() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler())
+    rig.with {
+      $0.queued = [[sound(1.5)], [], [sound(0.5)]]
+      $0.passes = Array(repeating: .success([said("And then we", ending: 1.4)]), count: 20)
+    }
+    for _ in 0..<3 { await rig.tick() }
+    #expect(rig.lines.isEmpty)
+    #expect(rig.with { $0.heard } == [24_000, 32_000])
+    await rig.stop(run)
+  }
+
   @Test func aLoadWaitsWhileDictating() async {
     let rig = SubtitleRig()
     rig.with { $0.dictating = true }
@@ -377,9 +409,10 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.tick()
     #expect(rig.lines == [SubtitleLine(id: 0, text: "Hello.", marker: nil)])
     #expect(rig.pendings == [true])
+    rig.hear(sound(0.5, level: 0))
     await rig.tick()
     #expect(rig.pendings == [true, false])
-    #expect(rig.with { $0.heard } == [48_000, 32_000])
+    #expect(rig.with { $0.heard } == [48_000, 40_000])
     await rig.stop(run)
   }
 
@@ -726,6 +759,18 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.sayMine("Now.")
     await rig.tick()
     #expect(rig.lines == [SubtitleLine(id: 0, text: "Now.", marker: nil, mine: true)])
+    await rig.stop(run)
+  }
+
+  @Test func mySilentTickRepeatsNoPass() async {
+    let rig = SubtitleRig()
+    let run = await rig.start(rig.subtitler(showsMine: true))
+    rig.with {
+      $0.queuedMine.append([sound(1.5)])
+      $0.passes = Array(repeating: .success([said("And then we", ending: 1.4)]), count: 20)
+    }
+    for _ in 0..<5 { await rig.tick() }
+    #expect(rig.with { $0.heard } == [24_000])
     await rig.stop(run)
   }
 
