@@ -110,7 +110,7 @@ Whisper was not run on that test.
 | **No accidental commands** | 1 line per paste | line breaks become spaces, so a shell runs nothing by itself |
 | **An encrypted history** | 1 sealed file per day, kept a year | the key is in your login keychain |
 | **Calls written down** (beta) | speakers told apart in calls up to 2 hours | the recording is transcribed on your Mac when the call ends |
-| **Live subtitles** (beta) | 25 languages heard | a second Parakeet listens to any call or video, Apple's Translation translates on your Mac, and a third model names the speakers if you ask |
+| **Live subtitles** (beta) | 25 languages heard | a second Parakeet listens to any call or video, Apple's Translation translates on your Mac, and another model on your Mac numbers the speakers if you ask |
 | **Code you can check** | 2177 tests | every decision lives in a kit that needs no hardware to test |
 
 ## Install

@@ -52,9 +52,9 @@ Stated here rather than discovered later.
   launch, or with "Download what is missing" on Settings → Models. The speaker
   separation model has a downloader of its own, which starts when a meeting
   starts and can run beside these; Parakeet for *Live Subtitles (Beta)* has one
-  too, which starts when subtitles start, and so does the model that names
-  speakers in them: its download starts once Parakeet has loaded, if *Show
-  Speakers* is ticked. No model is fetched by two downloaders at once: while subtitles fetch
+  too, which starts when subtitles start. The model that names speakers in them
+  has its own as well, which starts once Parakeet has loaded, if *Show Speakers*
+  is ticked. No model is fetched by two downloaders at once: while subtitles fetch
   Parakeet, dictation's request for it is refused — Settings → Models says it is
   being downloaded for Live Subtitles, and dictation's own automatic download of
   it is not tried again until the next launch — and while dictation fetches it,
@@ -180,11 +180,13 @@ Stated here rather than discovered later.
   numbers need not match those in the meeting's transcript, which a different
   model writes from the whole recording. If the model cannot be downloaded, will
   not load or stops working, the panel says so, subtitles go on without names,
-  and unticking and ticking the box tries again. A copy that will not load is not
-  deleted: if the message keeps coming back, untick the box, delete
+  and unticking and ticking the box tries again. Unticking removes *Speaker 1*,
+  *Speaker 2*… from the lines already in the panel for good; ticking again names
+  only new lines, from *Speaker 1*. If the message keeps coming back, quit and
+  reopen Vocula. If it still does, the copy on disk may be damaged, and Vocula
+  does not delete it: untick the box, delete
   `~/Library/Application Support/app.vocula.mac/Models/live-diarizer-25a90f9`
-  and tick it again. Unticking alone leaves the model on disk. If the model
-  itself hangs, names come back only after you quit and reopen Vocula.
+  and tick it again. Unticking alone leaves the model on disk.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.
