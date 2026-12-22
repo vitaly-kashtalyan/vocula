@@ -158,6 +158,16 @@ muted in the call, since Vocula hears the microphone, not the call app; nothing
 you say is shown from the sentence under way when a dictation starts until about
 three seconds after it ends.
 
+**Voices are told apart only while *Show Speakers* is ticked** in the panel's
+footer; it is not ticked at first. A second model on this Mac then listens to
+the same sound of other apps, never to your microphone, and a line starts with
+*Speaker 1*, *Speaker 2*… in the order they are first named. It learns a number,
+not who anyone is, and recognises nobody from one time to the next. Nothing about
+a voice is written to disk, to the meeting or to the diagnostic log. What the
+model keeps to tell the voices apart stays in memory until you untick the box or
+turn subtitles off, or until the first sound that follows five minutes without
+any.
+
 What is heard is recognised on this Mac by a Parakeet model that subtitles load
 for themselves while they are on, and translated on this Mac by Apple's
 Translation framework into a language macOS has installed, or not at all. The
@@ -172,8 +182,8 @@ in memory a second buffer of the microphone's sound, which only subtitles read.
 The panel floats over every Space and over full-screen apps; it carries macOS's
 flag asking that other apps not be shown its contents, but whether a screen
 share honours that has not been measured (see *What this does not protect you from*). The switch, the
-two languages, the text size, *Show My Speech* and where the panel sits are
-remembered in Vocula's settings.
+two languages, the text size, *Show My Speech*, *Show Speakers* and where the
+panel sits are remembered in Vocula's settings.
 
 ## Putting the text in place
 
@@ -328,8 +338,9 @@ speakers, a line says at which step and with which error code. Renaming, pinning
 exporting or deleting a meeting in *Meetings (Beta)*, and playing or saving its
 recording, writes a line only when it fails, saying which of those and the error
 code — never the meeting's name or text. *Live Subtitles (Beta)* write a line
-only when a step fails — capturing other apps' sound, fetching or loading their
-model, recognising, translating, or preparing a translation language — at most once per kind each
+only when a step fails — capturing other apps' sound, fetching or loading one of
+their models, recognising, telling voices apart, translating, or preparing a
+translation language — at most once per kind each
 time they start, with the error code: never the text, and never a language.
 There is a line for each other problem it ran into. It holds the last 2,000 events.
 "Reveal the Diagnostic Log in Finder" in the menu takes you to it.
@@ -366,7 +377,10 @@ model's, never uses a connection macOS marks as expensive or Low Data and waits
 for another (the panel says so), retries a failed transfer, and stops when
 subtitles stop. The request tells GitHub, from your IP address, that this Mac
 fetched that model, which dictation may use too; it says nothing about a
-meeting.
+meeting. **The model that names speakers in subtitles (153 MB), only while *Show
+Speakers* is ticked, subtitles are on and it is not on this Mac**, over the same
+connections as Parakeet for subtitles. That request tells GitHub, from your IP
+address, that *Show Speakers* was ticked on this Mac.
 Each file is verified against a checksum built
 into the app, and a file that does not match it is deleted rather than used.
 
@@ -447,8 +461,8 @@ the files they open nothing.
 Settings and permissions are remembered elsewhere, and deleting the app does not
 clear them: `defaults delete app.vocula.mac` removes your languages, key
 bindings, microphone order, appearance, the *Live Subtitles (Beta)* switch with
-its two languages, text size and *Show My Speech*, and where the Subtitles
-panel sits, and `tccutil reset Microphone app.vocula.mac`, `tccutil reset
+its two languages, text size, *Show My Speech* and *Show Speakers*, and where the
+Subtitles panel sits, and `tccutil reset Microphone app.vocula.mac`, `tccutil reset
 Accessibility app.vocula.mac` and `tccutil reset AudioCapture app.vocula.mac`
 withdraw the three permissions — quit Vocula
 first: a reset under a running copy can stall the Mac's keyboard. If you built

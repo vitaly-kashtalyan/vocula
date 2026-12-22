@@ -7,7 +7,7 @@ Mac. That is checkable rather than promised: the app reaches the network for two
 things, both from this repository's own releases — it fetches a model when one it
 needs is missing (the speech model at launch, the speaker separation model when a
 meeting starts recording, Parakeet when Live Subtitles start without it, and the
-clean-up model if you ask for it), and asks once a day whether a newer
+clean-up model or the one that names speakers in subtitles if you ask for it), and asks once a day whether a newer
 version exists. A subtitle translation language this Mac lacks, picked or
 already chosen when the Subtitles panel opens, lets macOS offer to download it
 from Apple.

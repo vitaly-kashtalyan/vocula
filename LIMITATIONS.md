@@ -52,7 +52,9 @@ Stated here rather than discovered later.
   launch, or with "Download what is missing" on Settings → Models. The speaker
   separation model has a downloader of its own, which starts when a meeting
   starts and can run beside these; Parakeet for *Live Subtitles (Beta)* has one
-  too, which starts when subtitles start. No model is fetched by two downloaders at once: while subtitles fetch
+  too, which starts when subtitles start, and so does the model that names
+  speakers in them, which starts once Parakeet has loaded if *Show Speakers* is
+  ticked. No model is fetched by two downloaders at once: while subtitles fetch
   Parakeet, dictation's request for it is refused — Settings → Models says it is
   being downloaded for Live Subtitles, and dictation's own automatic download of
   it is not tried again until the next launch — and while dictation fetches it,
@@ -121,7 +123,7 @@ Stated here rather than discovered later.
   panel says when it cannot listen: after 15 seconds of an unanswered permission
   dialog, after a minute of listening if it has heard nothing but silence since it
   started, or when listening fails or delivers nothing; only then does it try again by
-  itself, at most once a minute. A model that failed to download or load is not
+  itself, at most once a minute. A Parakeet that failed to download or load is not
   tried again until you turn subtitles off and on, or restart Vocula. While a
   meeting records, *Show My Speech* appears in the panel's footer (it is not
   ticked at first) and adds what you say into the meeting's microphone, each such
@@ -147,8 +149,8 @@ Stated here rather than discovered later.
   status lines once each time subtitles start, except, while a meeting records,
   those about hearing other apps, and never the subtitles. The text stays in memory, the
   last 500 lines, and is never saved. The switch, the languages, the
-  text size, *Show My Speech* and where the panel sits are remembered. A
-  Parakeet that will not load says so in the panel and is not deleted. Once
+  text size, *Show My Speech*, *Show Speakers* and where the panel sits are
+  remembered. A Parakeet that will not load says so in the panel and is not deleted. Once
   subtitles have installed Parakeet, dictation may run it while its own model is
   not ready, and a dictation that finds it unreadable deletes the copy subtitles
   use. On speakers the microphone also hears the other side, so the panel
@@ -159,6 +161,23 @@ Stated here rather than discovered later.
   is not shown live either, though it is recorded and transcribed. While *Show
   My Speech* is ticked, the other side's lines can come a little later — about a
   tenth of a second, measured — as one model recognises both in turn.
+- **Speaker names in Live Subtitles are a guess, and they come late.** Tick *Show
+  Speakers (+3 s)* in the panel's footer and each line of the other side starts
+  with *Speaker 1*, *Speaker 2*… in the order they are first named. The line
+  itself appears when it always did; its name follows, up to about 3 seconds
+  later. A line in which no voice holds at least 70% of the talk, as when two
+  people speak at once, stays without a name. Measured on lines that one person
+  speaks: in three English meetings of four people 98.5% got a name and 98.2% of
+  those names were right; in 13 Russian phone calls, 95.0% and 94.1%. Counting
+  every line, 8% carried a wrong name, and 32% in the worst call, where one
+  person was given two numbers. Similar voices can share a number. At most eight
+  voices are told apart: a ninth takes somebody's number until you untick the box
+  and tick it again. After five minutes without sound from other apps the numbers
+  start from 1 again, and the older names go when the next line appears. The
+  numbers need not match those in the meeting's transcript, which a different
+  model writes from the whole recording. If the model cannot be downloaded, will
+  not load or stops working, the panel says so, subtitles go on without names,
+  and unticking and ticking the box tries again.
 - **A meeting keeps the Mac awake.** While one records, Vocula holds an
   assertion against idle sleep, `vocula.meeting` in `pmset -g assertions`;
   closing the lid or choosing Sleep still sleeps the Mac, and ends the meeting.
@@ -190,7 +209,8 @@ Stated here rather than discovered later.
   `Load` button. Recording a meeting adds about 22 MB for the speaker separation
   model (a 19 MB download), and *Live Subtitles (Beta)* need Parakeet Ultra — the
   same 630 MB dictation uses, downloaded for subtitles even when dictation uses
-  Whisper. A recorded meeting takes about 230 MB an hour, and that space
+  Whisper. Ticking *Show Speakers* there adds about 200 MB for the model that
+  names speakers (a 153 MB download). A recorded meeting takes about 230 MB an hour, and that space
   stays taken until you delete the meeting in *Meetings (Beta)*: each of its two
   tracks is stored whole as 16 kHz mono 16-bit samples, the other apps' track
   through its silences too, which is about 115 MB per track per hour, computed
