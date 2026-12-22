@@ -9,8 +9,8 @@ final class SubtitlesPanelUITests: XCTestCase {
       control("subtitles.source").waitForExistence(timeout: 20),
       "the subtitles panel never appeared")
     for identifier in [
-      "subtitles.source", "subtitles.target", "subtitles.mine", "subtitles.smaller",
-      "subtitles.larger",
+      "subtitles.source", "subtitles.target", "subtitles.speakers", "subtitles.mine",
+      "subtitles.smaller", "subtitles.larger",
     ] {
       XCTAssertTrue(control(identifier).exists, "\(identifier) is missing")
       XCTAssertFalse(control(identifier).label.isEmpty, "\(identifier) has no label")
@@ -34,6 +34,19 @@ final class SubtitlesPanelUITests: XCTestCase {
       XCTAssertTrue(
         items.firstMatch.waitForNonExistence(timeout: 5), "Escape left \(identifier) open")
     }
+  }
+
+  func testShowSpeakersTicksAndUnticks() throws {
+    let app = try launch(arguments: ["-VoculaSubtitlesFixture"])
+    let box = app.descendants(matching: .any)["subtitles.speakers"]
+    XCTAssertTrue(box.waitForExistence(timeout: 20), "the subtitles panel has no speakers box")
+    XCTAssertEqual(box.value as? Int, 0, "the box is ticked in a fixture that remembers nothing")
+    box.click()
+    expectation(for: NSPredicate(format: "value == 1"), evaluatedWith: box)
+    waitForExpectations(timeout: 5)
+    box.click()
+    expectation(for: NSPredicate(format: "value == 0"), evaluatedWith: box)
+    waitForExpectations(timeout: 5)
   }
 
   func testScrollingUpOffersNewLines() throws {

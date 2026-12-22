@@ -407,7 +407,7 @@ private final class Rig {
 
   func listen() async {
     sleeper.fire()
-    await until { sleeper.sleeping(for: .milliseconds(300)) }
+    await until { sleeper.sleeping(for: .milliseconds(300)) && capturing.sleeping > 0 }
   }
 
   func stop(_ subtitles: LiveSubtitles) async {
@@ -667,6 +667,15 @@ struct LiveSubtitlesTests {
     #expect(mine.runs.last?.foregroundColor == nil)
     let theirs = SubtitlesView.attributedLine(SubtitleLine(id: 0, text: "Hello.", marker: nil))
     #expect(theirs == AttributedString("Hello."))
+  }
+
+  @Test func aSpeakersNameIsDrawnLikeMe() {
+    let name = MenuCopy.meetingSpeakerLabel(.numbered(2))
+    let line = SubtitlesView.attributedLine(
+      SubtitleLine(id: 0, text: "Hello.", marker: nil, speaker: .numbered(2)))
+    #expect(String(line.characters) == "\(name): Hello.")
+    #expect(line.runs.first?.foregroundColor == Theme.textSecondary)
+    #expect(line.runs.last?.foregroundColor == nil)
   }
 
   @Test func aNewPipelineLiftsTheYield() async {

@@ -21,6 +21,7 @@ final class SubtitlesPanel: NSPanel, NSWindowDelegate {
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     sharingType = .none
     hidesOnDeactivate = false
+    allowsToolTipsWhenApplicationIsInactive = true
     isReleasedWhenClosed = false
     delegate = self
     if let name = SubtitleFrame.autosaveName(isSecondCopy: isSecondCopy) {

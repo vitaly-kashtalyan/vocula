@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Vocula
@@ -48,6 +49,31 @@ struct SubtitlesPanelTests {
     try await Task.sleep(for: .milliseconds(300))
     #expect(panel.contentMinSize == small)
     #expect(panel.contentRect(forFrameRect: panel.frame).size == small)
+  }
+
+  @Test func tooltipsShowWhileAnotherAppIsActive() {
+    #expect(SubtitlesPanel(isSecondCopy: true).allowsToolTipsWhenApplicationIsInactive)
+  }
+
+  @Test(arguments: ["en", "de", "es", "fr", "it", "pl", "pt-BR", "ru", "uk"])
+  func theFooterFitsTheDefaultPanel(language: String) async throws {
+    let locale = Locale(identifier: language)
+    var environment = LiveSubtitles.Environment.fixture { nil }
+    environment.interfaceLocale = { locale }
+    environment.identifiers = { await SubtitleTranslator.identifiers() }
+    let subtitles = LiveSubtitles()
+    subtitles.install(environment)
+    while subtitles.targets.isEmpty { await Task.yield() }
+    let source = try #require(subtitles.sources.max { $0.name.count < $1.name.count })
+    let target = try #require(subtitles.targets.max { $0.name.count < $1.name.count })
+    _ = await subtitles.choose(
+      SubtitleChoice(source: .language(source.language), target: target.language))
+    #expect(subtitles.recording)
+    let footer = NSHostingView(
+      rootView: SubtitlesFooter(subtitles: subtitles).fixedSize().environment(\.locale, locale))
+    let width = footer.fittingSize.width
+    #expect(width > 200)
+    #expect(width <= SubtitleFrame.width)
   }
 
   @Test func aProgrammaticHideIsNotAUserClose() {
