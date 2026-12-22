@@ -96,6 +96,12 @@ public actor MeetingTranscriber {
     var start = 0
   }
 
+  private struct Heard {
+    var words: [TimedText] = []
+    var lifted: [ClosedRange<Double>] = []
+    var track: [Int16]?
+  }
+
   private struct EchoReference {
     var names: ArraySlice<String>
     var windows: MeetingTrackWindows
@@ -213,10 +219,12 @@ public actor MeetingTranscriber {
     let system = try await words(
       of: .system, in: header, end: end, model: model, cipher: cipher,
       gather: split == .on && refused == nil)
-    let speakers = try await speakers(of: system.words, in: system.track, refused: refused)
+    let theirs = MeetingTranscriptBuilder.withoutMyVoice(
+      system.words, lifted: system.lifted, mine: mic.words)
+    let speakers = try await speakers(of: theirs, in: system.track ?? [], refused: refused)
     let built = MeetingTranscriptBuilder.build(
       me: mic.words,
-      others: zip(system.words, speakers).map { (word: $0, speaker: $1) },
+      others: zip(theirs, speakers).map { (word: $0, speaker: $1) },
       dictations: MeetingTranscriptBuilder.dictationRanges(
         header.dictations, anchor: header.anchor))
     tally.echoDropped += built.echoDropped
@@ -311,7 +319,7 @@ public actor MeetingTranscriber {
   private func words(
     of track: MeetingTrack, in header: MeetingHeader, end: UInt64, model: MeetingModel,
     cipher: any HistoryCipher, gather: Bool
-  ) async throws -> (words: [TimedText], track: [Int16]) {
+  ) async throws -> Heard {
     let names: [String]
     do { names = try await deps.store.chunkNames(of: header.id, track: track) } catch {
       throw Self.meetingStop(error)
@@ -329,8 +337,7 @@ public actor MeetingTranscriber {
     }
     var opened = 0
     var carry = Carry()
-    var out: [TimedText] = []
-    var gathered: [Int16]? = gather ? [] : nil
+    var out = Heard(track: gather ? [] : nil)
     for name in names {
       if try await read(name, of: track, in: header, cipher: cipher, into: &windows) {
         opened += 1
@@ -338,23 +345,23 @@ public actor MeetingTranscriber {
         tally.skipped += 1
       }
       while let window = windows.next(final: false) {
-        let heard = try await withoutEcho(window, &echo, of: header, cipher: cipher)
-        out += try await handle(
-          heard, of: track, isLast: false, carry: &carry, gathered: &gathered, model: model)
+        let clean = try await withoutEcho(window, &echo, of: header, cipher: cipher)
+        try await handle(
+          clean, of: track, isLast: false, carry: &carry, into: &out, model: model)
       }
     }
     if !names.isEmpty && opened == 0 { throw Stop.meeting(step: "open", code: 0) }
     var next = windows.next(final: true)
     while let window = next {
       next = windows.next(final: true)
-      let heard = try await withoutEcho(window, &echo, of: header, cipher: cipher)
-      out += try await handle(
-        heard, of: track, isLast: next == nil, carry: &carry, gathered: &gathered, model: model)
+      let clean = try await withoutEcho(window, &echo, of: header, cipher: cipher)
+      try await handle(
+        clean, of: track, isLast: next == nil, carry: &carry, into: &out, model: model)
     }
     if !carry.samples.isEmpty {
-      out += try await recognize(carry.samples, at: carry.start, model: model)
+      out.words += try await recognize(carry.samples, at: carry.start, model: model)
     }
-    return (out, gathered ?? [])
+    return out
   }
 
   private func withoutEcho(
@@ -393,17 +400,20 @@ public actor MeetingTranscriber {
 
   private func handle(
     _ window: MeetingWindow, of track: MeetingTrack, isLast: Bool, carry: inout Carry,
-    gathered: inout [Int16]?, model: MeetingModel
-  ) async throws -> [TimedText] {
+    into heard: inout Heard, model: MeetingModel
+  ) async throws {
     var buffer = MeetingPieces.buffer(carry: carry.samples, window: window.samples)
     let start = carry.samples.isEmpty ? window.start : carry.start
     var segments = try await marked(buffer)
     let found =
       track == .system ? try await markedOnceLifted(&buffer, besides: segments) : []
     segments += found
-    gathered? +=
-      found.isEmpty
-      ? window.samples : buffer.suffix(window.samples.count).map(MeetingRun.sample)
+    if found.isEmpty {
+      heard.track? += window.samples
+    } else {
+      heard.track?.removeLast(carry.samples.count)
+      heard.track? += buffer.map(MeetingRun.sample)
+    }
     let plan = MeetingPieces.plan(segments: segments, count: buffer.count, isLast: isLast)
     var out: [TimedText] = []
     for piece in plan.pieces {
@@ -414,11 +424,13 @@ public actor MeetingTranscriber {
     read += window.samples.count
     await progress()
     let base = Double(start) / AudioFormat.sampleRate
-    let speech = segments.sorted { $0.start < $1.start }.map { segment in
+    let seconds = { (segment: SpeechSegment) -> ClosedRange<Double> in
       let from = base + Double(segment.start.milliseconds) / 1000
       return from...max(from, base + Double(segment.end.milliseconds) / 1000)
     }
-    return MeetingPieces.clamped(out, to: speech)
+    heard.words += MeetingPieces.clamped(
+      out, to: segments.sorted { $0.start < $1.start }.map(seconds))
+    heard.lifted += found.map(seconds)
   }
 
   private func marked(_ samples: [Float]) async throws -> [SpeechSegment] {

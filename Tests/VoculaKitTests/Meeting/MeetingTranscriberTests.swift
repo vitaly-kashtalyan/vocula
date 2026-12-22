@@ -58,6 +58,7 @@ final class DetectorLog: @unchecked Sendable {
   var failures: [Int: any Error] = [:]
   var always: (any Error)?
   var deafBelowPeak: Float = 0
+  var hearsNothingOn: Set<Int> = []
 
   var made: Int { lock.withLock { madeCount } }
   var released: Int { lock.withLock { releasedCount } }
@@ -65,11 +66,12 @@ final class DetectorLog: @unchecked Sendable {
   func didMake() { lock.withLock { madeCount += 1 } }
   func didRelease() { lock.withLock { releasedCount += 1 } }
 
-  func called() throws {
+  func called() throws -> Bool {
     try lock.withLock {
       callCount += 1
       if let always { throw always }
       if let failure = failures[callCount] { throw failure }
+      return !hearsNothingOn.contains(callCount)
     }
   }
 }
@@ -85,7 +87,9 @@ final class PassDetector: SpeechDetecting, @unchecked Sendable {
   deinit { log.didRelease() }
 
   func markup(_ samples: [Float]) async throws -> SpeechMarkup {
-    try log.called()
+    guard try log.called() else {
+      return SpeechMarkup(segments: [], totalDuration: .milliseconds(samples.count / 16))
+    }
     let floor = PCMSamples.peak(samples) * log.deafBelowPeak
     var segments: [SpeechSegment] = []
     var start: Int?
@@ -340,6 +344,22 @@ final class TranscriberRig: @unchecked Sendable {
     #expect(await rig.transcript(of: header)?.utterances.map(\.text) == ["w w w"])
     #expect(rig.recognizers.calls == [48_000, 32_000, 40_000])
     #expect(rig.recognizers.peaks[1] > 0.1)
+  }
+
+  @Test func myVoiceReturnedFaintlyByTheCallStaysMine() async throws {
+    let rig = TranscriberRig()
+    rig.detectors.deafBelowPeak = 0.05
+    rig.recognizers.words = [
+      TimedText(start: 0.6, end: 0.8, text: "hello"),
+      TimedText(start: 0.9, end: 1.1, text: "there"),
+    ]
+    let header = try rig.meeting(
+      lasting: 12, mic: [rig.speech(at: 8, for: 1)],
+      system: [rig.speech(at: 1, for: 1, value: 10_000), rig.speech(at: 8.3, for: 1, value: 100)])
+    await rig.run()
+    let lines = try #require(await rig.transcript(of: header)).utterances
+    #expect(lines.map(\.speaker) == [.others, .me])
+    #expect(lines.map(\.text) == ["hello there", "hello there"])
   }
 
   @Test func aQuietPlaceOnMyMicrophoneIsNotLiftedBesideMyVoice() async throws {

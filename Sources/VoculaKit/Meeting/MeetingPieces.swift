@@ -31,21 +31,15 @@ enum MeetingPieces {
 
   static func quietStretches(in buffer: [Float], besides segments: [SpeechSegment]) -> [Range<Int>]
   {
-    var stretches: [Range<Int>] = []
-    var from = 0
-    for marked in ranges(segments, count: buffer.count) + [buffer.count..<buffer.count] {
-      var start = from
-      for block in stride(from: from, to: marked.lowerBound, by: levelBlock) {
-        let end = min(block + levelBlock, marked.lowerBound)
-        if PCMSamples.peak(Array(buffer[block..<end])) >= loudPeak {
-          stretches.append(start..<block)
-          start = end
-        }
+    var quiet = RangeSet(0..<buffer.count)
+    for marked in ranges(segments, count: buffer.count) { quiet.remove(contentsOf: marked) }
+    for gap in quiet.ranges {
+      for from in stride(from: gap.lowerBound, to: gap.upperBound, by: levelBlock) {
+        let block = from..<min(from + levelBlock, gap.upperBound)
+        if PCMSamples.peak(Array(buffer[block])) >= loudPeak { quiet.remove(contentsOf: block) }
       }
-      stretches.append(start..<max(start, marked.lowerBound))
-      from = max(from, marked.upperBound)
     }
-    return stretches.filter { $0.count >= minStretch }
+    return quiet.ranges.filter { $0.count >= minStretch }
   }
 
   public static func plan(segments: [SpeechSegment], count: Int, isLast: Bool) -> Plan {

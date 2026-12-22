@@ -3,6 +3,7 @@ import Foundation
 enum MeetingTranscriptBuilder {
   static let echoReach = 1.5
   static let echoRun = 2
+  static let echoLead = 0.2
 
   private static let trimmed = CharacterSet.punctuationCharacters.union(.symbols)
 
@@ -19,7 +20,7 @@ enum MeetingTranscriptBuilder {
     dictations: [ClosedRange<Double>]
   ) -> (utterances: [MeetingUtterance], echoDropped: Int) {
     let spoken = me.sorted { $0.start < $1.start }.filter { word in
-      let middle = (word.start + word.end) / 2
+      let middle = middle(of: word)
       return !dictations.contains { $0.contains(middle) }
     }
     let theirs = others.sorted { $0.word.start < $1.word.start }
@@ -30,6 +31,24 @@ enum MeetingTranscriptBuilder {
     }
     return (lines(words.map(\.element)), dropped)
   }
+
+  static func withoutMyVoice(
+    _ theirs: [TimedText], lifted: [ClosedRange<Double>], mine: [TimedText]
+  ) -> [TimedText] {
+    let returned = lifted.filter { stretch in
+      let said = theirs.filter { stretch.contains(middle(of: $0)) }
+      let repeated = said.filter { word in
+        let text = normalized(word.text)
+        return mine.contains {
+          (-echoLead...echoReach).contains(word.start - $0.start) && normalized($0.text) == text
+        }
+      }
+      return repeated.count >= echoRun && 2 * repeated.count >= said.count
+    }
+    return theirs.filter { word in !returned.contains { $0.contains(middle(of: word)) } }
+  }
+
+  private static func middle(of word: TimedText) -> Double { (word.start + word.end) / 2 }
 
   static func normalized(_ word: String) -> String {
     word.lowercased(with: .invariant).trimmingCharacters(in: trimmed)

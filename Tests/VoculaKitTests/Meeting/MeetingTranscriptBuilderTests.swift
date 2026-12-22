@@ -52,6 +52,34 @@ import Testing
     #expect(result.echoDropped == 4)
   }
 
+  @Test func myVoiceReturnedByTheCallIsNotTheirs() {
+    let theirs = words("fine", from: 1) + words("we ship on tuesday", from: 10.4)
+    let kept = MeetingTranscriptBuilder.withoutMyVoice(
+      theirs, lifted: [10...12], mine: words("We ship on Thursday.", from: 10))
+    #expect(kept.map(\.text) == ["fine"])
+  }
+
+  @Test func onlyALiftedStretchCanBeMyVoice() {
+    let theirs = words("we ship on tuesday", from: 10.4)
+    let mine = words("we ship on tuesday", from: 10)
+    #expect(
+      MeetingTranscriptBuilder.withoutMyVoice(theirs, lifted: [20...22], mine: mine) == theirs)
+  }
+
+  @Test func aQuietAnswerInItsOwnWordsIsTheirs() {
+    let theirs = words("we could but on friday instead", from: 11.2)
+    let kept = MeetingTranscriptBuilder.withoutMyVoice(
+      theirs, lifted: [11...13], mine: words("can we ship on tuesday", from: 10))
+    #expect(kept == theirs)
+  }
+
+  @Test func whatTheySaidBeforeMeIsTheirs() {
+    let theirs = words("we ship on tuesday", from: 10)
+    let kept = MeetingTranscriptBuilder.withoutMyVoice(
+      theirs, lifted: [10...11], mine: words("we ship on tuesday", from: 10.6))
+    #expect(kept == theirs)
+  }
+
   @Test func echoIsCutOutAndMyWordsStay() {
     let result = build(
       me: words("radio electronic warfare right now I am speaking", from: 0.1),
