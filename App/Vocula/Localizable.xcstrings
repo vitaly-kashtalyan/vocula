@@ -21409,6 +21409,66 @@
         }
       }
     },
+    "subtitles.downloadLanguage" : {
+      "comment" : "Button at the bottom of the Subtitles panel, under the sentence that says a language needed for translation isn't on this Mac yet. It opens macOS's own window that offers to download the language; the ellipsis says that a window follows. Drawn on one line: a long translation is cut off with an ellipsis when the panel is narrow.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprache laden…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Download Language…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Descargar idioma…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Télécharger la langue…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Scarica la lingua…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pobierz język…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Baixar idioma…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Загрузить язык…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Завантажити мову…"
+          }
+        }
+      }
+    },
     "subtitles.empty" : {
       "comment" : "Line in the Subtitles panel while subtitles run and nothing has been shown yet: Vocula is listening to the sound other apps play, a call or a video. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
       "extractionState" : "extracted_with_value",
@@ -22610,61 +22670,61 @@
       }
     },
     "subtitles.status.needsLanguage" : {
-      "comment" : "Sentence at the bottom of the Subtitles panel while a language chosen for translation is not on this Mac: it has to be downloaded in macOS's own settings. \"System Settings\", \"General\", \"Language & Region\" and \"Translation Languages\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). A long translation wraps.",
+      "comment" : "Sentence at the bottom of the Subtitles panel, above the button Download Language…, while macOS does not have a language it needs to translate what was just said. It also stays while that language downloads, so it must be true before and during the download, and it must not sound as if a download were already under way: VoiceOver speaks it without the button. Lines already shown stay untranslated. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Laden Sie zum Übersetzen die Sprache unter Systemeinstellungen → Allgemein → Sprache & Region → Übersetzungssprachen herunter."
+            "value" : "Auf diesem Mac fehlt noch eine Sprache für die Übersetzung. Sobald Sie sie heruntergeladen haben, werden neue Zeilen übersetzt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "To translate, download the language in System Settings → General → Language & Region → Translation Languages."
+            "value" : "A language needed for translation isn't on this Mac yet. New lines will be translated once you download it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Para traducir, descarga el idioma en Ajustes del Sistema → General → Idioma y región → Idiomas de traducción."
+            "value" : "En este Mac aún falta un idioma necesario para traducir. Cuando lo descargues, se traducirán las líneas nuevas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pour traduire, téléchargez la langue dans Réglages Système → Général → Langue et région → Langues de traduction."
+            "value" : "Il manque encore sur ce Mac une langue pour traduire. Une fois que vous l’aurez téléchargée, les nouvelles lignes seront traduites."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Per tradurre, scarica la lingua in Impostazioni di Sistema → Generali → Lingua e zona → Lingue di traduzione."
+            "value" : "Su questo Mac manca ancora una lingua necessaria per tradurre. Quando l’avrai scaricata, le nuove righe verranno tradotte."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aby tłumaczyć, pobierz język w Ustawienia systemowe → Ogólne → Język i region → Języki tłumaczenia."
+            "value" : "Na tym Macu nie ma jeszcze języka potrzebnego do tłumaczenia. Gdy go pobierzesz, nowe wiersze będą tłumaczone."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Para traduzir, baixe o idioma em Ajustes do Sistema → Geral → Idioma e Região → Idiomas de Tradução."
+            "value" : "Um idioma necessário para a tradução ainda não está neste Mac. Depois que você o baixar, as novas linhas serão traduzidas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Чтобы переводить, загрузите язык: Системные настройки → Основные → Язык и регион → Языки перевода."
+            "value" : "На этом Mac пока нет языка, нужного для перевода. Когда вы его загрузите, новые строки будут переводиться."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Щоб перекладати, завантажте мову: Системні параметри → Загальні → Мова й регіон → Мови перекладу."
+            "value" : "На цьому Mac ще немає мови, потрібної для перекладу. Коли ви її завантажите, нові рядки перекладатимуться."
           }
         }
       }

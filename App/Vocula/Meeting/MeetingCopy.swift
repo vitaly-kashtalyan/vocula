@@ -793,9 +793,15 @@ extension MenuCopy {
   static let subtitlesNeedsLanguage = LocalizedStringResource(
     "subtitles.status.needsLanguage",
     defaultValue:
-      "To translate, download the language in System Settings → General → Language & Region → Translation Languages.",
+      "A language needed for translation isn't on this Mac yet. New lines will be translated once you download it.",
     comment:
-      "Sentence at the bottom of the Subtitles panel while a language chosen for translation is not on this Mac: it has to be downloaded in macOS's own settings. \"System Settings\", \"General\", \"Language & Region\" and \"Translation Languages\" are Apple's names: write them as a Mac set to this language shows them (see Localization/glossary.md). A long translation wraps."
+      "Sentence at the bottom of the Subtitles panel, above the button Download Language…, while macOS does not have a language it needs to translate what was just said. It also stays while that language downloads, so it must be true before and during the download, and it must not sound as if a download were already under way: VoiceOver speaks it without the button. Lines already shown stay untranslated. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+  )
+
+  static let subtitlesDownloadLanguage = LocalizedStringResource(
+    "subtitles.downloadLanguage", defaultValue: "Download Language…",
+    comment:
+      "Button at the bottom of the Subtitles panel, under the sentence that says a language needed for translation isn't on this Mac yet. It opens macOS's own window that offers to download the language; the ellipsis says that a window follows. Drawn on one line: a long translation is cut off with an ellipsis when the panel is narrow."
   )
 
   static let subtitlesNotDownloaded = LocalizedStringResource(

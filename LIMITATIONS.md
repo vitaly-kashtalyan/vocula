@@ -131,7 +131,9 @@ Stated here rather than discovered later.
   Other apps' sound and your speech are both recognised by a Parakeet Ultra of its own (never Whisper, whatever
   dictation uses, so only Parakeet's 25 languages) and translated by
   Apple's Translation framework into a language macOS has installed; a line it
-  cannot translate is shown as said, with a note saying why. *Speech* tells the
+  cannot translate is shown as said, with a note saying why. When a language is
+  missing, *Download Language…* opens macOS's own offer; macOS does not say how
+  far a download has got, so the panel cannot either. *Speech* tells the
   translator what is spoken — English unless you pick another — and never steers
   recognition; *Automatic* never detects Estonian, Latvian,
   Lithuanian, Maltese or Slovenian, and gives a sentence under 30 characters the

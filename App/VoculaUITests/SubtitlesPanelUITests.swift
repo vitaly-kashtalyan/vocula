@@ -10,7 +10,7 @@ final class SubtitlesPanelUITests: XCTestCase {
       "the subtitles panel never appeared")
     for identifier in [
       "subtitles.source", "subtitles.target", "subtitles.speakers", "subtitles.mine",
-      "subtitles.smaller", "subtitles.larger",
+      "subtitles.smaller", "subtitles.larger", "subtitles.download",
     ] {
       XCTAssertTrue(control(identifier).exists, "\(identifier) is missing")
       XCTAssertFalse(control(identifier).label.isEmpty, "\(identifier) has no label")

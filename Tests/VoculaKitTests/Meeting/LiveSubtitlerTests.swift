@@ -56,6 +56,11 @@ final class SubtitleRig: @unchecked Sendable {
   static let toGerman = SubtitleChoice(
     source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "de"))
 
+  static func pair(_ source: String, _ target: String) -> SubtitlePair {
+    SubtitlePair(
+      source: SubtitleLanguage(identifier: source)!, target: SubtitleLanguage(identifier: target)!)
+  }
+
   let ticks = TestClock()
   let timers = TestClock()
   let hung = Gate()
@@ -96,8 +101,10 @@ final class SubtitleRig: @unchecked Sendable {
 
   func pass(_ seconds: Double) { with { $0.instant += .seconds(seconds) } }
 
-  var footers: [Bool] {
-    updates.compactMap { if case .needsTranslationLanguage(let shown) = $0 { shown } else { nil } }
+  var missing: [SubtitlePair?] {
+    updates.compactMap {
+      if case .needsTranslationLanguage(let pair) = $0 { .some(pair) } else { nil }
+    }
   }
 
   var failures: [String] {
@@ -451,8 +458,8 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(rig.with { $0.translated } == ["en>de One.", "en>de Two."])
     #expect(
       rig.updates == [
-        .needsTranslationLanguage(false), .line(SubtitleLine(id: 0, text: "de:One.", marker: nil)),
-        .needsTranslationLanguage(false), .line(SubtitleLine(id: 1, text: "de:Two.", marker: nil)),
+        .needsTranslationLanguage(nil), .line(SubtitleLine(id: 0, text: "de:One.", marker: nil)),
+        .needsTranslationLanguage(nil), .line(SubtitleLine(id: 1, text: "de:Two.", marker: nil)),
       ])
     await rig.stop(run)
   }
@@ -465,7 +472,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     #expect(rig.with { $0.asked } == 0)
     #expect(rig.with { $0.translated }.isEmpty)
     #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: nil)])
-    #expect(rig.footers == [false])
+    #expect(rig.missing == [nil])
     await rig.stop(run)
   }
 
@@ -490,7 +497,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.say("One.")
     await rig.tick()
     #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .notDownloaded)])
-    #expect(rig.footers == [true])
+    #expect(rig.missing == [SubtitleRig.pair("en", "de")])
     #expect(rig.with { $0.translated }.isEmpty)
     await rig.stop(run)
   }
@@ -502,7 +509,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.say("One.")
     await rig.tick()
     #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .unsupported)])
-    #expect(rig.footers == [false])
+    #expect(rig.missing == [nil])
     #expect(rig.with { $0.translated }.isEmpty)
     await rig.stop(run)
   }
@@ -515,7 +522,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.tick()
     rig.say("Two.")
     await rig.tick()
-    #expect(rig.footers == [true, false])
+    #expect(rig.missing == [SubtitleRig.pair("en", "de"), nil])
     #expect(rig.lines.map(\.text) == ["One.", "de:Two."])
     await rig.stop(run)
   }
@@ -643,7 +650,7 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.say("One.")
     await rig.tick()
     #expect(rig.lines == [SubtitleLine(id: 0, text: "One.", marker: .couldNotTranslate)])
-    #expect(rig.footers == [false])
+    #expect(rig.missing == [nil])
     #expect(rig.with { $0.translated }.isEmpty)
     await rig.stop(run)
   }
@@ -944,10 +951,10 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     let run = await rig.start(subtitler)
     rig.sayMine(long)
     await rig.tick()
-    #expect(rig.footers == [true])
+    #expect(rig.missing == [SubtitleRig.pair("ru", "de")])
     await subtitler.showMine(false)
     await rig.tick()
-    #expect(rig.footers == [true, false])
+    #expect(rig.missing == [SubtitleRig.pair("ru", "de"), nil])
     await rig.stop(run)
   }
 
@@ -974,7 +981,61 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     rig.sayMine(long)
     await rig.tick()
     #expect(rig.lines.map(\.marker) == [.notDownloaded, nil])
-    #expect(rig.footers == [true, true])
+    #expect(rig.missing == [SubtitleRig.pair("en", "de"), SubtitleRig.pair("en", "de")])
     await rig.stop(run)
+  }
+
+  @Test func aHeardLanguageThatIsNotDownloadedIsTheOneMissing() async {
+    let rig = SubtitleRig()
+    rig.with {
+      $0.answers = [.status(.supported)]
+      $0.detections = ["ru"]
+    }
+    let toEnglish = SubtitleChoice(source: .detect, target: SubtitleLanguages.english)
+    let run = await rig.start(rig.subtitler(toEnglish))
+    rig.say(long)
+    await rig.tick()
+    #expect(rig.missing == [SubtitleRig.pair("ru", "en")])
+    await rig.stop(run)
+  }
+
+  @Test(arguments: [false, true])
+  func aNewChoiceForgetsWhatTheOldOneMissed(iSpeakNext: Bool) async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler(SubtitleRig.toGerman, showsMine: true)
+    let run = await rig.start(subtitler)
+    await bothSidesMissALanguage(rig)
+    await subtitler.choose(
+      SubtitleChoice(
+        source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "pl")))
+    rig.with { $0.answers = [.status(.installed)] }
+    if iSpeakNext { rig.sayMine("Mine.") } else { rig.say("Theirs.") }
+    await rig.tick()
+    #expect(rig.missing.count == 3)
+    #expect(rig.missing.last == .some(nil))
+    await rig.stop(run)
+  }
+
+  @Test func aDownloadedLanguageIsNoLongerMissingOnEitherSide() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler(SubtitleRig.toGerman, showsMine: true)
+    let run = await rig.start(subtitler)
+    await bothSidesMissALanguage(rig)
+    await subtitler.downloaded(SubtitleRig.pair("en", "de"))
+    #expect(rig.missing.last == SubtitleRig.pair("ru", "de"))
+    await subtitler.downloaded(SubtitleRig.pair("ru", "de"))
+    #expect(rig.missing.last == .some(nil))
+    await rig.stop(run)
+  }
+
+  private func bothSidesMissALanguage(_ rig: SubtitleRig) async {
+    rig.with {
+      $0.answers = [.status(.supported), .status(.supported)]
+      $0.detections = ["ru"]
+    }
+    rig.say("Theirs.")
+    rig.sayMine(long)
+    await rig.tick()
+    #expect(rig.missing == [SubtitleRig.pair("en", "de"), SubtitleRig.pair("en", "de")])
   }
 }

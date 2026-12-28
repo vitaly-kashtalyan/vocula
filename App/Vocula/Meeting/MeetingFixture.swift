@@ -97,6 +97,9 @@ extension LiveSubtitles.Environment {
     environment.isSecondCopy = true
     environment.identifiers = { ["de", "en", "fr", "ru", "zh-Hans", "zh-Hant"] }
     environment.fixtureLines = MeetingFixture.subtitleLines
+    environment.fixtureMissing = SubtitleLanguage(identifier: "de").map {
+      SubtitlePair(source: SubtitleLanguages.english, target: $0)
+    }
     environment.showPanel = { panel()?.show($0) }
     environment.hidePanel = { panel()?.hide() }
     return environment

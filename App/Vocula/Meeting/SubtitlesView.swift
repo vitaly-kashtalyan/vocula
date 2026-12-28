@@ -62,18 +62,10 @@ struct SubtitlesView: View {
           .accessibilityIdentifier("subtitles.newLines")
         }
       }
-      VStack(alignment: .leading, spacing: 6) {
-        statusLine
-        if subtitles.footer {
-          Text(MenuCopy.subtitlesNeedsLanguage).help(Text(MenuCopy.subtitlesNeedsLanguage))
-        }
-      }
-      .font(.callout)
-      .lineLimit(3)
-      .foregroundStyle(Theme.textSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.horizontal, 14)
-      .padding(.bottom, 8)
+      statusLine
+        .subtitleNote()
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
       Divider()
       SubtitlesFooter(subtitles: subtitles)
     }
@@ -116,12 +108,22 @@ struct SubtitlesView: View {
   }
 }
 
+extension View {
+  fileprivate func subtitleNote() -> some View {
+    font(.callout)
+      .lineLimit(3)
+      .foregroundStyle(Theme.textSecondary)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
 struct SubtitlesFooter: View {
   let subtitles: LiveSubtitles
   @State private var prompt: TranslationSession.Configuration?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
+      if let pair = subtitles.missing { download(pair) }
       languages
       boxes
     }
@@ -130,11 +132,27 @@ struct SubtitlesFooter: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 8)
     .translationTask(prompt) { session in
-      do { try await session.prepareTranslation() } catch { subtitles.preparationFailed(error) }
+      do {
+        try await session.prepareTranslation()
+        await subtitles.languagePrepared()
+      } catch {
+        subtitles.preparationFailed(error)
+      }
     }
     .task {
       if let pair = await subtitles.downloadOffer() { offer(pair) }
     }
+  }
+
+  @ViewBuilder
+  private func download(_ pair: SubtitlePair) -> some View {
+    Text(MenuCopy.subtitlesNeedsLanguage)
+      .subtitleNote()
+      .help(Text(MenuCopy.subtitlesNeedsLanguage))
+    Button(MenuCopy.subtitlesDownloadLanguage) { offer(pair) }
+      .lineLimit(1)
+      .buttonStyle(.bordered)
+      .accessibilityIdentifier("subtitles.download")
   }
 
   private var languages: some View {

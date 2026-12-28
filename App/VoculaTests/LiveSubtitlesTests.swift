@@ -1497,7 +1497,7 @@ struct LiveSubtitlesAnnouncementTests {
       rig.probe.with { $0.statuses = ["en>de": status ? .supported : .installed] }
       rig.probe.say(text)
       await rig.listen()
-      #expect(subtitles.footer == status)
+      #expect(subtitles.missing?.target.code == (status ? "de" : nil))
     }
     for _ in 0..<100 { await Task.yield() }
     #expect(rig.announced == [String(localized: MenuCopy.subtitlesNeedsLanguage)])
@@ -1604,6 +1604,46 @@ struct LiveSubtitlesChoiceTests {
     rig.probe.with { $0.statuses = ["en>ru": .supported] }
     rig.defaults.set(SubtitleLanguages.encode(target: nil), forKey: targetKey)
     #expect(await rig.subtitles().downloadOffer() == nil)
+  }
+
+  private func missingGerman(_ rig: Rig) async -> LiveSubtitles {
+    rig.defaults.set(true, forKey: enabledKey)
+    rig.defaults.set(SubtitleLanguages.encode(target: german), forKey: targetKey)
+    rig.defaults.set(true, forKey: mineKey)
+    rig.probe.with { $0.statuses = ["en>de": .supported] }
+    let subtitles = rig.subtitles()
+    subtitles.launched()
+    subtitles.recordingChanged(true)
+    await rig.listen()
+    rig.probe.say("One.")
+    await rig.listen()
+    #expect(subtitles.missing == SubtitlePair(source: english, target: german))
+    return subtitles
+  }
+
+  @Test func theOfferGoesOnceTheLanguageIsDownloaded() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await missingGerman(rig)
+    await subtitles.languagePrepared()
+    #expect(subtitles.missing == SubtitlePair(source: english, target: german))
+    rig.probe.with { $0.statuses = [:] }
+    await subtitles.languagePrepared()
+    #expect(subtitles.missing == nil)
+    rig.probe.sayMine("Mine.")
+    await rig.listen()
+    #expect(subtitles.lines.map(\.text) == ["One.", "de:Mine."])
+    #expect(subtitles.missing == nil)
+    await rig.stop(subtitles)
+  }
+
+  @Test func aNewChoiceTakesTheOldOfferAway() async {
+    let rig = Rig()
+    defer { rig.cleanUp() }
+    let subtitles = await missingGerman(rig)
+    _ = await subtitles.choose(SubtitleChoice(source: .language(english), target: russian))
+    #expect(subtitles.missing == nil)
+    await rig.stop(subtitles)
   }
 
   @Test func aChoiceReachesTheRunningSubtitles() async {
