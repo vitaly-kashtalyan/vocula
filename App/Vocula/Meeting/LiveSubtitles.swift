@@ -192,6 +192,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
       missing == pair
     else { return }
     missing = nil
+    await subtitler?.downloaded(pair)
   }
 
   func downloadOffer() async -> SubtitlePair? {

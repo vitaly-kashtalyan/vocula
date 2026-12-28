@@ -793,9 +793,9 @@ extension MenuCopy {
   static let subtitlesNeedsLanguage = LocalizedStringResource(
     "subtitles.status.needsLanguage",
     defaultValue:
-      "A language needed for translation isn't on this Mac yet. New lines will be translated once it has downloaded.",
+      "A language needed for translation isn't on this Mac yet. New lines will be translated once you download it.",
     comment:
-      "Sentence at the bottom of the Subtitles panel, above the button Download Language…, while macOS does not have a language it needs to translate what was just said. It also stays while that language downloads, so it must be true before and during the download. Lines already shown stay untranslated. Also spoken by VoiceOver. A long translation wraps to three lines at most, then is cut off with an ellipsis."
+      "Sentence at the bottom of the Subtitles panel, above the button Download Language…, while macOS does not have a language it needs to translate what was just said. It also stays while that language downloads, so it must be true before and during the download, and it must not sound as if a download were already under way: VoiceOver speaks it without the button. Lines already shown stay untranslated. A long translation wraps to three lines at most, then is cut off with an ellipsis."
   )
 
   static let subtitlesDownloadLanguage = LocalizedStringResource(

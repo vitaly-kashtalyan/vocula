@@ -1609,10 +1609,12 @@ struct LiveSubtitlesChoiceTests {
   private func missingGerman(_ rig: Rig) async -> LiveSubtitles {
     rig.defaults.set(true, forKey: enabledKey)
     rig.defaults.set(SubtitleLanguages.encode(target: german), forKey: targetKey)
+    rig.defaults.set(true, forKey: mineKey)
     rig.probe.with { $0.statuses = ["en>de": .supported] }
     let subtitles = rig.subtitles()
     subtitles.launched()
-    await rig.untilSleeping()
+    subtitles.recordingChanged(true)
+    await rig.listen()
     rig.probe.say("One.")
     await rig.listen()
     #expect(subtitles.missing == SubtitlePair(source: english, target: german))
@@ -1627,6 +1629,10 @@ struct LiveSubtitlesChoiceTests {
     #expect(subtitles.missing == SubtitlePair(source: english, target: german))
     rig.probe.with { $0.statuses = [:] }
     await subtitles.languagePrepared()
+    #expect(subtitles.missing == nil)
+    rig.probe.sayMine("Mine.")
+    await rig.listen()
+    #expect(subtitles.lines.map(\.text) == ["One.", "de:Mine."])
     #expect(subtitles.missing == nil)
     await rig.stop(subtitles)
   }

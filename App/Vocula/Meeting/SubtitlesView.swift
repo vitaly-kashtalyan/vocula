@@ -150,6 +150,7 @@ struct SubtitlesFooter: View {
       .subtitleNote()
       .help(Text(MenuCopy.subtitlesNeedsLanguage))
     Button(MenuCopy.subtitlesDownloadLanguage) { offer(pair) }
+      .lineLimit(1)
       .buttonStyle(.bordered)
       .accessibilityIdentifier("subtitles.download")
   }

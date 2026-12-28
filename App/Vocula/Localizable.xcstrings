@@ -22670,61 +22670,61 @@
       }
     },
     "subtitles.status.needsLanguage" : {
-      "comment" : "Sentence at the bottom of the Subtitles panel, above the button Download Language…, while macOS does not have a language it needs to translate what was just said. It also stays while that language downloads, so it must be true before and during the download. Lines already shown stay untranslated. Also spoken by VoiceOver. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
+      "comment" : "Sentence at the bottom of the Subtitles panel, above the button Download Language…, while macOS does not have a language it needs to translate what was just said. It also stays while that language downloads, so it must be true before and during the download, and it must not sound as if a download were already under way: VoiceOver speaks it without the button. Lines already shown stay untranslated. A long translation wraps to three lines at most, then is cut off with an ellipsis.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Eine für die Übersetzung nötige Sprache ist noch nicht auf diesem Mac. Ist sie geladen, werden neue Zeilen übersetzt."
+            "value" : "Auf diesem Mac fehlt noch eine Sprache für die Übersetzung. Sobald Sie sie heruntergeladen haben, werden neue Zeilen übersetzt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "A language needed for translation isn't on this Mac yet. New lines will be translated once it has downloaded."
+            "value" : "A language needed for translation isn't on this Mac yet. New lines will be translated once you download it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "En este Mac aún falta un idioma necesario para traducir. Cuando se descargue, se traducirán las líneas nuevas."
+            "value" : "En este Mac aún falta un idioma necesario para traducir. Cuando lo descargues, se traducirán las líneas nuevas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Il manque encore sur ce Mac une langue nécessaire à la traduction. Une fois téléchargée, elle servira à traduire les nouvelles lignes."
+            "value" : "Il manque encore sur ce Mac une langue pour traduire. Une fois que vous l’aurez téléchargée, les nouvelles lignes seront traduites."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Su questo Mac manca ancora una lingua necessaria per tradurre. Dopo il download verranno tradotte le nuove righe."
+            "value" : "Su questo Mac manca ancora una lingua necessaria per tradurre. Quando l’avrai scaricata, le nuove righe verranno tradotte."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Na tym Macu nie ma jeszcze języka potrzebnego do tłumaczenia. Gdy zostanie pobrany, nowe wiersze będą tłumaczone."
+            "value" : "Na tym Macu nie ma jeszcze języka potrzebnego do tłumaczenia. Gdy go pobierzesz, nowe wiersze będą tłumaczone."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um idioma necessário para a tradução ainda não está neste Mac. Depois do download, as novas linhas serão traduzidas."
+            "value" : "Um idioma necessário para a tradução ainda não está neste Mac. Depois que você o baixar, as novas linhas serão traduzidas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "На этом Mac пока нет языка, нужного для перевода. Когда он загрузится, новые строки будут переводиться."
+            "value" : "На этом Mac пока нет языка, нужного для перевода. Когда вы его загрузите, новые строки будут переводиться."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "На цьому Mac ще немає мови, потрібної для перекладу. Коли її буде завантажено, нові рядки перекладатимуться."
+            "value" : "На цьому Mac ще немає мови, потрібної для перекладу. Коли ви її завантажите, нові рядки перекладатимуться."
           }
         }
       }

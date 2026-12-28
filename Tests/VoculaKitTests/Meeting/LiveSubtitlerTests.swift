@@ -999,22 +999,43 @@ final class SubtitleRecognizer: MeetingRecognizing, @unchecked Sendable {
     await rig.stop(run)
   }
 
-  @Test func aNewChoiceForgetsWhatTheOldOneMissed() async {
+  @Test(arguments: [false, true])
+  func aNewChoiceForgetsWhatTheOldOneMissed(iSpeakNext: Bool) async {
     let rig = SubtitleRig()
-    rig.with {
-      $0.answers = [.status(.supported), .status(.installed)]
-      $0.detections = ["ru"]
-    }
     let subtitler = rig.subtitler(SubtitleRig.toGerman, showsMine: true)
     let run = await rig.start(subtitler)
-    rig.sayMine(long)
-    await rig.tick()
+    await bothSidesMissALanguage(rig)
     await subtitler.choose(
       SubtitleChoice(
         source: .language(SubtitleLanguages.english), target: SubtitleLanguage(identifier: "pl")))
-    rig.say("Theirs.")
+    rig.with { $0.answers = [.status(.installed)] }
+    if iSpeakNext { rig.sayMine("Mine.") } else { rig.say("Theirs.") }
     await rig.tick()
-    #expect(rig.missing == [SubtitleRig.pair("ru", "de"), nil])
+    #expect(rig.missing.count == 3)
+    #expect(rig.missing.last == .some(nil))
     await rig.stop(run)
+  }
+
+  @Test func aDownloadedLanguageIsNoLongerMissingOnEitherSide() async {
+    let rig = SubtitleRig()
+    let subtitler = rig.subtitler(SubtitleRig.toGerman, showsMine: true)
+    let run = await rig.start(subtitler)
+    await bothSidesMissALanguage(rig)
+    await subtitler.downloaded(SubtitleRig.pair("en", "de"))
+    #expect(rig.missing.last == SubtitleRig.pair("ru", "de"))
+    await subtitler.downloaded(SubtitleRig.pair("ru", "de"))
+    #expect(rig.missing.last == .some(nil))
+    await rig.stop(run)
+  }
+
+  private func bothSidesMissALanguage(_ rig: SubtitleRig) async {
+    rig.with {
+      $0.answers = [.status(.supported), .status(.supported)]
+      $0.detections = ["ru"]
+    }
+    rig.say("Theirs.")
+    rig.sayMine(long)
+    await rig.tick()
+    #expect(rig.missing == [SubtitleRig.pair("en", "de"), SubtitleRig.pair("en", "de")])
   }
 }

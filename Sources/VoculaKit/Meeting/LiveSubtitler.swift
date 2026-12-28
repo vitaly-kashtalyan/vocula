@@ -141,6 +141,12 @@ public actor LiveSubtitler {
     streams.mine.missing = nil
   }
 
+  public func downloaded(_ pair: SubtitlePair) async {
+    if streams.call.missing == pair { streams.call.missing = nil }
+    if streams.mine.missing == pair { streams.mine.missing = nil }
+    await deps.publish(.needsTranslationLanguage(streams.missing))
+  }
+
   public func showMine(_ on: Bool) {
     if on, !showsMine { mineHeld = true }
     showsMine = on
