@@ -18,10 +18,10 @@ pinned to the version this build actually carries, not to a moving branch:
   Silero VAD      https://github.com/snakers4/silero-vad/blob/v5.1.2/LICENSE
   OpenAI Whisper  https://github.com/openai/whisper/blob/v20250625/LICENSE
   Sparkle         https://github.com/sparkle-project/Sparkle/blob/2.9.6/LICENSE
-  FluidAudio      https://github.com/FluidInference/FluidAudio/blob/v0.18.3/LICENSE
+  FluidAudio      https://github.com/FluidInference/FluidAudio/blob/v0.18.8/LICENSE
   Parakeet Ultra  https://creativecommons.org/licenses/by/4.0/legalcode.txt
-  fastcluster     https://github.com/FluidInference/FluidAudio/blob/v0.18.3/ThirdPartyLicenses/fastcluster-LICENSE.md
-  VBx             https://github.com/FluidInference/FluidAudio/blob/v0.18.3/ThirdPartyLicenses/vbx-LICENSE.md
+  fastcluster     https://github.com/FluidInference/FluidAudio/blob/v0.18.8/ThirdPartyLicenses/fastcluster-LICENSE.md
+  VBx             https://github.com/FluidInference/FluidAudio/blob/v0.18.8/ThirdPartyLicenses/vbx-LICENSE.md
   NVIDIA NeMo     https://github.com/NVIDIA/NeMo/blob/v3.0.0/LICENSE
   Speaker separation https://huggingface.co/FluidInference/speaker-diarization-coreml/blob/df2625ac79a7ac6b65ad868fee6d80f320da4232/LICENSE
   Live speakers   https://github.com/OpenMDW/OpenMDW/blob/9067ba54b2f84bc9e15a05734f570ec88e9f445d/1.1/LICENSE.OpenMDW-1.1
@@ -876,7 +876,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 -------------------------------------------------------------------------------
 VBx — the speaker clustering FluidAudio's speaker separation runs, from the
 original VBx project by BUT Speech@FIT. Copied from FluidAudio's
-ThirdPartyLicenses/vbx-LICENSE.md at v0.18.3.
+ThirdPartyLicenses/vbx-LICENSE.md at v0.18.8.
 -------------------------------------------------------------------------------
 
                                  Apache License

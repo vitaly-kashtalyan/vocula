@@ -75,6 +75,7 @@ private func fakeUltra(at model: URL) throws {
     }
     let weights = url.appendingPathComponent("weights", isDirectory: true)
     try FileManager.default.createDirectory(at: weights, withIntermediateDirectories: true)
+    try Data("{}".utf8).write(to: url.appendingPathComponent("model.mil"))
     try Data("junk".utf8).write(to: url.appendingPathComponent("coremldata.bin"))
     try Data("junk".utf8).write(to: weights.appendingPathComponent("weight.bin"))
   }
@@ -161,7 +162,7 @@ struct ParakeetUnloadableModelTests {
     defer { try? FileManager.default.removeItem(at: root) }
     try fakeUltra(at: model)
     let before = snapshot(of: model)
-    #expect(before.count == 9)
+    #expect(before.count == 13)
     let host = ModelRegistry.baseURL
     ModelRegistry.baseURL = "http://127.0.0.1:9"
     defer { ModelRegistry.baseURL = host }
