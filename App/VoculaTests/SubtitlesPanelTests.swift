@@ -61,6 +61,7 @@ struct SubtitlesPanelTests {
     let locale = Locale(identifier: language)
     var environment = LiveSubtitles.Environment.fixture { nil }
     environment.interfaceLocale = { locale }
+    environment.fixtureMissing = nil
     environment.identifiers = { ["da", "fi", "nl", "pt", "zh-Hans", "zh-Hant"] }
     let subtitles = LiveSubtitles()
     subtitles.install(environment)
@@ -75,6 +76,26 @@ struct SubtitlesPanelTests {
     let width = footer.fittingSize.width
     #expect(width > 200)
     #expect(width <= SubtitleFrame.width)
+  }
+
+  @Test(arguments: ["en", "de", "es", "fr", "it", "pl", "pt-BR", "ru", "uk"])
+  func theDownloadOfferFitsTheNarrowestPanel(language: String) {
+    let panel = SubtitlesPanel(isSecondCopy: true)
+    panel.show(LiveSubtitles())
+    defer { panel.hide() }
+    let width = panel.contentMinSize.width - 28
+    func size(_ view: some View) -> NSSize {
+      NSHostingView(rootView: view.environment(\.locale, Locale(identifier: language))).fittingSize
+    }
+    func sentence(lines: Int?) -> CGFloat {
+      size(
+        Text(MenuCopy.subtitlesNeedsLanguage).font(.callout).lineLimit(lines).frame(width: width)
+      ).height
+    }
+    #expect(sentence(lines: 3) == sentence(lines: nil))
+    let button = Button(MenuCopy.subtitlesDownloadLanguage) {}
+      .buttonStyle(.bordered).controlSize(.small).fixedSize()
+    #expect((40...width).contains(size(button).width))
   }
 
   @Test func aProgrammaticHideIsNotAUserClose() {

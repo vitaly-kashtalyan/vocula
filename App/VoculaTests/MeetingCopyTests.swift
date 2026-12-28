@@ -39,7 +39,8 @@ import Testing
       MenuCopy.subtitlesDontTranslate, MenuCopy.subtitlesEmpty, MenuCopy.downloading(0.42),
       MenuCopy.subtitlesWaitingForNetwork, MenuCopy.subtitlesDownloadFailed,
       MenuCopy.subtitlesModelFailed, MenuCopy.subtitlesCannotRecognise,
-      MenuCopy.subtitlesNeedsLanguage, MenuCopy.subtitlesNotDownloaded,
+      MenuCopy.subtitlesNeedsLanguage, MenuCopy.subtitlesDownloadLanguage,
+      MenuCopy.subtitlesNotDownloaded,
       MenuCopy.subtitlesUnsupported, MenuCopy.subtitlesCouldNotTranslate,
       MenuCopy.subtitlesWaitingForPermission, MenuCopy.subtitlesNothingHeardYet,
     ]

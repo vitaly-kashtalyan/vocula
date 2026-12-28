@@ -29,7 +29,7 @@ public enum SubtitleUpdate: Equatable, Sendable {
   case line(SubtitleLine)
   case pending(Bool)
   case status(SubtitleStatus?)
-  case needsTranslationLanguage(Bool)
+  case needsTranslationLanguage(SubtitlePair?)
   case named([SubtitleName])
   case namesForgotten
   case namesFailed(code: Int)
@@ -96,7 +96,7 @@ public actor LiveSubtitler {
     var audio: SubtitleAudio
     var pending = false
     var lastDetected: String?
-    var needsLanguage = false
+    var missing: SubtitlePair?
   }
 
   private struct Streams {
@@ -109,7 +109,7 @@ public actor LiveSubtitler {
     }
 
     var pending: Bool { call.pending || mine.pending }
-    var needsLanguage: Bool { call.needsLanguage || mine.needsLanguage }
+    var missing: SubtitlePair? { call.missing ?? mine.missing }
   }
 
   private let deps: Dependencies
@@ -137,6 +137,8 @@ public actor LiveSubtitler {
 
   public func choose(_ choice: SubtitleChoice) {
     self.choice = choice
+    streams.call.missing = nil
+    streams.mine.missing = nil
   }
 
   public func showMine(_ on: Bool) {
@@ -201,7 +203,7 @@ public actor LiveSubtitler {
       echo.forget()
       streams.mine.audio.empty()
       await setPending(false, mine: true)
-      if !showsMine, streams.mine.needsLanguage { await needsLanguage(false, mine: true) }
+      if !showsMine, streams.mine.missing != nil { await needsLanguage(nil, mine: true) }
       return
     }
     let cleaned = echo.clean(runs)
@@ -303,12 +305,12 @@ public actor LiveSubtitler {
       choice.source, detected: detected(text, for: choice.source, mine: mine),
       among: deps.languages)
     guard let target = choice.target, target != source else {
-      await needsLanguage(false, mine: mine)
+      await needsLanguage(nil, mine: mine)
       return (text, nil)
     }
     let pair = SubtitlePair(source: source, target: target)
     let status = await availability(of: pair)
-    await needsLanguage(status == .supported, mine: mine)
+    await needsLanguage(status == .supported ? pair : nil, mine: mine)
     guard let status else { return (text, .couldNotTranslate) }
     switch status {
     case .installed: return await translation(of: text, pair)
@@ -365,9 +367,9 @@ public actor LiveSubtitler {
     await deps.publish(.pending(self.pending))
   }
 
-  private func needsLanguage(_ needs: Bool, mine: Bool) async {
-    streams[mine: mine].needsLanguage = needs
-    await deps.publish(.needsTranslationLanguage(streams.needsLanguage))
+  private func needsLanguage(_ pair: SubtitlePair?, mine: Bool) async {
+    streams[mine: mine].missing = pair
+    await deps.publish(.needsTranslationLanguage(streams.missing))
   }
 
   private func show(_ status: SubtitleStatus?) async {

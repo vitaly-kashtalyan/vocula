@@ -53,6 +53,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     var discardAll: @Sendable () async -> Void = {}
     var announce: @MainActor (String) -> Void = { _ in }
     var fixtureLines: [SubtitleLine] = []
+    var fixtureMissing: SubtitlePair?
 
     static var inert: Environment {
       Environment(
@@ -87,7 +88,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   private var history = SubtitleHistory()
   private(set) var pending = false
   private(set) var status: SubtitleStatus?
-  private(set) var footer = false
+  private(set) var missing: SubtitlePair?
   private(set) var trouble: SubtitleTrouble?
   private(set) var fetch = SubtitleModelFetch()
   private(set) var choice = SubtitleChoice(
@@ -133,6 +134,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     restoreStored()
     guard !environment.fixtureLines.isEmpty else { return }
     history = SubtitleHistory(environment.fixtureLines)
+    missing = environment.fixtureMissing
     recording = true
     _ = readLanguages()
     environment.showPanel(self)
@@ -184,6 +186,14 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     logFailure(.prepare, code: SubtitleFailures.code(of: error))
   }
 
+  func languagePrepared() async {
+    guard let pair = missing,
+      await pair.availability(reading: environment.status, sleep: environment.sleep) == .installed,
+      missing == pair
+    else { return }
+    missing = nil
+  }
+
   func downloadOffer() async -> SubtitlePair? {
     _ = await readLanguages().value
     return await offer(for: choice)
@@ -192,6 +202,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
   func choose(_ choice: SubtitleChoice) async -> SubtitlePair? {
     let previous = self.choice
     self.choice = choice
+    missing = nil
     var changed: [String: Any] = [:]
     if choice.source != previous.source {
       changed[Keys.source] = SubtitleLanguages.encode(source: choice.source)
@@ -382,7 +393,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     listening = false
     pending = false
     status = nil
-    footer = false
+    missing = nil
     trouble = nil
     explainsDelay = false
     fetch = SubtitleModelFetch()
@@ -548,7 +559,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
 
   private func announceLineChanges() {
     let (line, footerShown) = withObservationTracking {
-      (panelLine, footer)
+      (panelLine, missing != nil)
     } onChange: { [weak self] in
       Task { @MainActor in self?.announceLineChanges() }
     }
@@ -571,7 +582,7 @@ final class LiveSubtitles: SubtitleMeetingHooks {
     case .line(let line): history.add(line)
     case .pending(let pending): self.pending = pending
     case .status(let status): self.status = status
-    case .needsTranslationLanguage(let shown): footer = shown
+    case .needsTranslationLanguage(let pair): missing = pair
     case .named(let names) where named != nil:
       explainsDelay = false
       history.name(names)

@@ -412,7 +412,8 @@ and no crash reporting.
 
 **A translation language, from Apple, only when you accept it.** Subtitles
 translate only between languages macOS has installed. When the Subtitles panel
-opens with a pair that is not installed, or you choose one there, macOS offers
+opens with a pair that is not installed, or you choose one there or press
+*Download Language…*, macOS offers
 to download it from Apple; nothing downloads unless you accept, and the request is macOS's,
 not Vocula's — Apple's terms cover it, not this document.
 
